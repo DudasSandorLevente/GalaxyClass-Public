@@ -76,8 +76,6 @@ class NeuralGasEpoch:
                     connection_strength[j][i] = connection_strength[i][j]
         return connection_strength
     
-
-
 class NeuralGas:
 
     def __init__(self, params, random_state=None):
@@ -121,6 +119,7 @@ class NeuralGas:
 
         # Load and preprocess data
         points, dimensions = data.shape  # Number of data points and dimensions
+        self.__tmax = self.__MaxIt * points
 
         data = data.copy()
         self._rng.shuffle(data)         # Randomly shuffle the input data

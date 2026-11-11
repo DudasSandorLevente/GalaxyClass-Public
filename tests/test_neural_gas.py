@@ -128,7 +128,7 @@ def test_neuron_weights_stay_within_input_range(ng_params):
     assert np.all(weights <= 255)
 
 def test_neural_gas_supports_three_dimensions(ng_params):
-    
+
     rng = np.random.default_rng(42)
     points = rng.uniform(0, 255, size=(20, 3))
 
@@ -138,3 +138,14 @@ def test_neural_gas_supports_three_dimensions(ng_params):
     assert weights.shape == (ng_params["N"], 3)
     assert np.all(np.isfinite(weights))
     assert connections.shape == (ng_params["N"], ng_params["N"])
+
+def test_tmax_matches_training_steps(ng_params, sample_points):
+    params = ng_params.copy()
+    params["tmax"] = 5000
+
+    model = NeuralGas(params, random_state=42)
+    model.fit(sample_points, PlotFlag=False)
+
+    expected_tmax = params["MaxIt"] * len(sample_points)
+
+    assert model._NeuralGas__tmax == expected_tmax
