@@ -80,7 +80,7 @@ class NeuralGasEpoch:
 
 class NeuralGas:
 
-    def __init__(self, params):
+    def __init__(self, params, random_state=None):
         self.__N = params['N']
         self.__MaxIt = params['MaxIt']
         self.__tmax = params['tmax']
@@ -90,6 +90,7 @@ class NeuralGas:
         self.__lambda_final = params['lambda_final']
         self.__T_initial = params['T_initial']
         self.__T_final = params['T_final']
+        self._rng = np.random.default_rng(random_state)
 
     def __distance(self, x, w):
         return np.linalg.norm(x - w, axis=1)
@@ -98,12 +99,12 @@ class NeuralGas:
 
         # Load and preprocess data
         points, dimensions = data.shape  # Number of data points and dimensions
-        
+
         data = data.copy()
-        np.random.shuffle(data)          # Randomly shuffle the input data
+        self._rng.shuffle(data)         # Randomly shuffle the input data
 
         # Initialize weights (neurons)
-        weight = np.random.uniform(0.0, 255.0, (self.__N, dimensions))
+        weight = self._rng.uniform(0, 255, (self.__N, dimensions))
         initial_weight = np.copy(weight)
 
         # Initialize connection matrix and age matrix
@@ -134,9 +135,9 @@ class NeuralGas:
                     i = SortOrder[ki]
                     weight[i, :] += eps * np.exp(-ki / lam) * (x - weight[i, :])
                     if weight[i][0] < 0.0 or weight[i][0] > 255.0: 
-                        weight[i][0] = np.random.uniform(0.0, 255.0)
+                        weight[i][0] = self._rng.uniform(0.0, 255.0)
                     if weight[i][1] < 0.0 or weight[i][1] > 255.0: 
-                        weight[i][1] = np.random.uniform(0.0, 255.0)
+                        weight[i][1] = self._rng.uniform(0.0, 255.0)
 
                 # Update time step
                 tt += 1
