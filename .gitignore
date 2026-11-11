@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code local settings
+.vscode/
+
+# Large dataset
+Galaxy/*.h5
+
+# Temporary files
+*.tmp
+
+# Generated training and test data
+Save/*.csv
