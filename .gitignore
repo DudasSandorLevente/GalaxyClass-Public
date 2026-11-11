@@ -21,3 +21,5 @@ Galaxy/*.h5
 
 # Generated training and test data
 Save/*.csv
+
+.pytest_cache/
