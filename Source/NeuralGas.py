@@ -98,6 +98,8 @@ class NeuralGas:
 
         # Load and preprocess data
         points, dimensions = data.shape  # Number of data points and dimensions
+        
+        data = data.copy()
         np.random.shuffle(data)          # Randomly shuffle the input data
 
         # Initialize weights (neurons)
