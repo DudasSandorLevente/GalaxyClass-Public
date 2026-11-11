@@ -156,10 +156,6 @@ class NeuralGas:
                 for ki in range(self.__N):
                     i = SortOrder[ki]
                     weight[i, :] += eps * np.exp(-ki / lam) * (x - weight[i, :])
-                    if weight[i][0] < 0.0 or weight[i][0] > 255.0: 
-                        weight[i][0] = self._rng.uniform(0.0, 255.0)
-                    if weight[i][1] < 0.0 or weight[i][1] > 255.0: 
-                        weight[i][1] = self._rng.uniform(0.0, 255.0)
 
                 # Update time step
                 tt += 1

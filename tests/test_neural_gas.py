@@ -89,7 +89,7 @@ def test_new_connection_starts_at_age_zero():
     assert age[1, 0] == 0
 
 def test_old_connections_are_removed():
-    
+
     connection = np.zeros((3, 3), dtype=int)
     age = np.zeros((3, 3), dtype=int)
 
@@ -115,3 +115,26 @@ def test_old_connections_are_removed():
     # New connection must remain
     assert connection[0, 1] == 1
     assert connection[1, 0] == 1
+
+def test_neuron_weights_stay_within_input_range(ng_params):
+
+    rng = np.random.default_rng(42)
+    points = rng.uniform(50, 100, size=(20, 2))
+
+    model = NeuralGas(ng_params, random_state=42)
+    weights, _ = model.fit(points, PlotFlag=False)
+
+    assert np.all(weights >= 0)
+    assert np.all(weights <= 255)
+
+def test_neural_gas_supports_three_dimensions(ng_params):
+    
+    rng = np.random.default_rng(42)
+    points = rng.uniform(0, 255, size=(20, 3))
+
+    model = NeuralGas(ng_params, random_state=42)
+    weights, connections = model.fit(points, PlotFlag=False)
+
+    assert weights.shape == (ng_params["N"], 3)
+    assert np.all(np.isfinite(weights))
+    assert connections.shape == (ng_params["N"], ng_params["N"])
