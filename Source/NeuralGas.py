@@ -79,15 +79,63 @@ class NeuralGasEpoch:
 class NeuralGas:
 
     def __init__(self, params, random_state=None):
+
         self.__N = params['N']
+        if not isinstance(self.__N, (int, np.integer)) or isinstance(self.__N, (bool, np.bool_)) or self.__N < 2:
+            raise ValueError("N must be an integer greater than or equal to 2")
+        
         self.__MaxIt = params['MaxIt']
+        if (
+            isinstance(self.__MaxIt, (bool, np.bool_))
+            or not isinstance(self.__MaxIt, (int, np.integer))
+            or self.__MaxIt < 1
+        ):
+            raise ValueError("MaxIt must be a positive integer")
+        
         self.__tmax = params['tmax']
+
         self.__epsilon_initial = params['epsilon_initial']
         self.__epsilon_final = params['epsilon_final']
+        for name, value in (
+            ("epsilon_initial", self.__epsilon_initial),
+            ("epsilon_final", self.__epsilon_final),
+        ):
+            if (
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))
+                or not np.isfinite(value)
+                or not 0 < value <= 1
+            ):
+                raise ValueError(f"{name} must be between 0 (exclusive) and 1 (inclusive)")
+        
         self.__lambda_initial = params['lambda_initial']
         self.__lambda_final = params['lambda_final']
+        for name, value in (
+            ("lambda_initial", self.__lambda_initial),
+            ("lambda_final", self.__lambda_final),
+        ):
+            if (
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))
+                or not np.isfinite(value)
+                or value <= 0
+            ):
+                raise ValueError(f"{name} must be a positive finite number")
+    
         self.__T_initial = params['T_initial']
         self.__T_final = params['T_final']
+        for name, value in (
+            ("T_initial", self.__T_initial),
+            ("T_final", self.__T_final),
+        ):
+            if (
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))
+                or not np.isfinite(value)
+                or value <= 0
+            ):
+                raise ValueError(f"{name} must be a positive finite number")
+    
         self._rng = np.random.default_rng(random_state)
 
     def __distance(self, x, w):

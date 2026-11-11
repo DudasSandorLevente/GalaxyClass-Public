@@ -140,6 +140,7 @@ def test_neural_gas_supports_three_dimensions(ng_params):
     assert connections.shape == (ng_params["N"], ng_params["N"])
 
 def test_tmax_matches_training_steps(ng_params, sample_points):
+
     params = ng_params.copy()
     params["tmax"] = 5000
 
@@ -149,3 +150,51 @@ def test_tmax_matches_training_steps(ng_params, sample_points):
     expected_tmax = params["MaxIt"] * len(sample_points)
 
     assert model._NeuralGas__tmax == expected_tmax
+
+@pytest.mark.parametrize("invalid_n", [0, 1, -1, 2.5, True])
+def test_invalid_neuron_count_raises_value_error(ng_params, invalid_n):
+
+    params = ng_params.copy()
+    params["N"] = invalid_n
+
+    with pytest.raises(ValueError, match="N must be an integer"):
+        NeuralGas(params, random_state=42)
+
+@pytest.mark.parametrize("parameter", ["epsilon_initial","epsilon_final",])
+@pytest.mark.parametrize("invalid_value", [-0.1, 0, 1.5, float("nan"), float("inf"), True, "invalid"])
+def test_invalid_learning_rate_raises_value_error(ng_params, parameter, invalid_value):
+
+    params = ng_params.copy()
+    params[parameter] = invalid_value
+
+    with pytest.raises(ValueError, match="must be between"):
+        NeuralGas(params, random_state=42)
+
+@pytest.mark.parametrize("parameter", ["lambda_initial","lambda_final"])
+@pytest.mark.parametrize("invalid_value", [-1, 0, -0.5, float("nan"), float("inf"), True, "invalid"])
+def test_invalid_lambda_raises_value_error(ng_params, parameter, invalid_value):
+
+    params = ng_params.copy()
+    params[parameter] = invalid_value
+
+    with pytest.raises(ValueError, match="must be a positive finite number"):
+        NeuralGas(params, random_state=42)
+
+@pytest.mark.parametrize("parameter", ["T_initial","T_final"])
+@pytest.mark.parametrize("invalid_value", [-1, 0, -0.5, float("nan"), float("inf"), True, "invalid"])
+def test_invalid_connection_age_raises_value_error(ng_params, parameter, invalid_value):
+
+    params = ng_params.copy()
+    params[parameter] = invalid_value
+
+    with pytest.raises(ValueError, match="must be a positive finite number"):
+        NeuralGas(params, random_state=42)
+
+@pytest.mark.parametrize("invalid_value", [-1, 0, 2.5, True, "invalid",  None])
+def test_invalid_max_iterations_raises_value_error(ng_params, invalid_value):
+    
+    params = ng_params.copy()
+    params["MaxIt"] = invalid_value
+
+    with pytest.raises(ValueError, match="MaxIt must be a positive integer"):
+        NeuralGas(params, random_state=42)
