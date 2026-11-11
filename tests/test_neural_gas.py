@@ -61,13 +61,16 @@ def test_neural_gas_is_reproducible(ng_params, sample_points):
     np.testing.assert_array_equal(weights1, weights2)
     np.testing.assert_array_equal(connections1, connections2)
 
-def test_fit_does_not_modify_input(ng_params, sample_points):
+def test_tmax_parameter_is_not_required(ng_params, sample_points):
+    
+    params = ng_params.copy()
+    params.pop("tmax")
 
-    original_points = sample_points.copy()
-    model = NeuralGas(ng_params, random_state=42)
-    model.fit(sample_points, PlotFlag=False)
+    model = NeuralGas(params, random_state=42)
+    weights, connections = model.fit(sample_points, PlotFlag=False)
 
-    np.testing.assert_array_equal(sample_points, original_points)
+    assert weights.shape == (params["N"], 2)
+    assert connections.shape == (params["N"], params["N"])
 
 def test_new_connection_starts_at_age_zero():
 
@@ -139,17 +142,16 @@ def test_neural_gas_supports_three_dimensions(ng_params):
     assert np.all(np.isfinite(weights))
     assert connections.shape == (ng_params["N"], ng_params["N"])
 
-def test_tmax_matches_training_steps(ng_params, sample_points):
+def test_tmax_parameter_is_not_required(ng_params, sample_points):
 
     params = ng_params.copy()
-    params["tmax"] = 5000
+    params.pop("tmax")
 
     model = NeuralGas(params, random_state=42)
-    model.fit(sample_points, PlotFlag=False)
+    weights, connections = model.fit(sample_points, PlotFlag=False)
 
-    expected_tmax = params["MaxIt"] * len(sample_points)
-
-    assert model._NeuralGas__tmax == expected_tmax
+    assert weights.shape == (params["N"], 2)
+    assert connections.shape == (params["N"], params["N"])
 
 @pytest.mark.parametrize("invalid_n", [0, 1, -1, 2.5, True])
 def test_invalid_neuron_count_raises_value_error(ng_params, invalid_n):
@@ -198,3 +200,12 @@ def test_invalid_max_iterations_raises_value_error(ng_params, invalid_value):
 
     with pytest.raises(ValueError, match="MaxIt must be a positive integer"):
         NeuralGas(params, random_state=42)
+
+def test_fit_does_not_modify_input(ng_params, sample_points):
+    
+    original_points = sample_points.copy()
+
+    model = NeuralGas(ng_params, random_state=42)
+    model.fit(sample_points, PlotFlag=False)
+
+    np.testing.assert_array_equal(sample_points, original_points)

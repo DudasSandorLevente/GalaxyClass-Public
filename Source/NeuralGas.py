@@ -92,8 +92,6 @@ class NeuralGas:
         ):
             raise ValueError("MaxIt must be a positive integer")
         
-        self.__tmax = params['tmax']
-
         self.__epsilon_initial = params['epsilon_initial']
         self.__epsilon_final = params['epsilon_final']
         for name, value in (
@@ -167,7 +165,7 @@ class NeuralGas:
 
         # Load and preprocess data
         points, dimensions = data.shape  # Number of data points and dimensions
-        self.__tmax = self.__MaxIt * points
+        tmax = self.__MaxIt * points
 
         data = data.copy()
         self._rng.shuffle(data)         # Randomly shuffle the input data
@@ -195,9 +193,9 @@ class NeuralGas:
                 SortOrder = np.argsort(d)       # Get indices of neurons sorted by distance
 
                 # Calculate parameters
-                eps = self.__epsilon_initial * (self.__epsilon_final / self.__epsilon_initial) ** (tt / self.__tmax)
-                lam = self.__lambda_initial * (self.__lambda_final / self.__lambda_initial) ** (tt / self.__tmax)
-                T = self.__T_initial * (self.__T_final / self.__T_initial) ** (tt / self.__tmax)
+                eps = self.__epsilon_initial * (self.__epsilon_final / self.__epsilon_initial) ** (tt / tmax)
+                lam = self.__lambda_initial * (self.__lambda_final / self.__lambda_initial) ** (tt / tmax)
+                T = self.__T_initial * (self.__T_final / self.__T_initial) ** (tt / tmax)
 
                 # Adaptation
                 for ki in range(self.__N):
