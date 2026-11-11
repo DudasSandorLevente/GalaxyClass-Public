@@ -94,6 +94,28 @@ class NeuralGas:
 
     def __distance(self, x, w):
         return np.linalg.norm(x - w, axis=1)
+
+    @staticmethod
+    def _update_connections(connection, age, best, second, max_age):
+
+        # Age existing connections
+        age[best, :] += 1
+        age[:, best] += 1
+
+        # Create or refresh the connection
+        connection[best, second] = 1
+        connection[second, best] = 1
+        age[best, second] = 0
+        age[second, best] = 0
+
+        # Remove expired connections
+        old_links = age[best, :] > max_age
+        connection[best, old_links] = 0
+        connection[old_links, best] = 0
+
+        # Self-connections are not allowed
+        connection[best, best] = 0
+        age[best, best] = 0
     
     def fit(self, data, PlotFlag):
 
@@ -142,23 +164,10 @@ class NeuralGas:
                 # Update time step
                 tt += 1
 
-                # Creating Links
-                best = SortOrder[0]                # Best matching neuron
-                second = SortOrder[1]                # Second best matching neuron
-
-                connection[best, second] = 1     # Create link
-                connection[second, best] = 1     # Create link
-                age[best, second] = 0                   # Reset age for the link
-                age[second, best] = 0                   # Reset age for the link
-
-                # Aging
-                age[best, :] += 1                  # Increase age for all links from neuron i
-                age[:, best] += 1                  # Increase age for all links to neuron i
-
-                # Remove Old Links
-                OldLinks = age[best, :] > T        # Identify links older than threshold T
-                connection[best, OldLinks] = 0     # Remove old links
-                connection[OldLinks, best] = 0     # Remove old links
+                # Update graph connections
+                best = SortOrder[0]
+                second = SortOrder[1]
+                self._update_connections(connection, age, best, second, T)
 
                 if PlotFlag:
                     self.__plotData(data)

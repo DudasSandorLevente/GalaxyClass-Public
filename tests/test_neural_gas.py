@@ -68,3 +68,50 @@ def test_fit_does_not_modify_input(ng_params, sample_points):
     model.fit(sample_points, PlotFlag=False)
 
     np.testing.assert_array_equal(sample_points, original_points)
+
+def test_new_connection_starts_at_age_zero():
+
+    connection = np.zeros((3, 3), dtype=int)
+    age = np.zeros((3, 3), dtype=int)
+
+    NeuralGas._update_connections(
+        connection=connection,
+        age=age,
+        best=0,
+        second=1,
+        max_age=5,
+    )
+
+    assert connection[0, 1] == 1
+    assert connection[1, 0] == 1
+
+    assert age[0, 1] == 0
+    assert age[1, 0] == 0
+
+def test_old_connections_are_removed():
+    
+    connection = np.zeros((3, 3), dtype=int)
+    age = np.zeros((3, 3), dtype=int)
+
+    # Existing connection between neurons 0 and 2
+    connection[0, 2] = 1
+    connection[2, 0] = 1
+
+    age[0, 2] = 5
+    age[2, 0] = 5
+
+    NeuralGas._update_connections(
+        connection=connection,
+        age=age,
+        best=0,
+        second=1,
+        max_age=5,
+    )
+
+    # Old connection must be removed
+    assert connection[0, 2] == 0
+    assert connection[2, 0] == 0
+
+    # New connection must remain
+    assert connection[0, 1] == 1
+    assert connection[1, 0] == 1
