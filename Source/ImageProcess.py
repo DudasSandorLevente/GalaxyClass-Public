@@ -4,8 +4,9 @@ import matplotlib.pyplot as plt
 
 class ImageProcess:
      
-    def __init__(self, image):
+    def __init__(self, image, random_state=None):
         self.__image = image
+        self._rng = np.random.default_rng(random_state)
     
     def __prepare(self, image, bottom, top):
         size_x, size_y = image.shape
@@ -27,7 +28,7 @@ class ImageProcess:
             for j in range(window, size_y-window):
                 w = clahed[i-window:i+window+1, j-window:j+window+1]
                 v = np.median(w/255.0)
-                r = np.random.rand()
+                r = self._rng.random()
                 if r < v*v*v*0.3:
                     copy[i][j] = 255
         return copy.astype(np.uint8)
@@ -54,8 +55,8 @@ class ImageProcess:
             for j in range(size_y):
                 v = norm[i][j]
                 if v > 0:
-                    collection[idx][0] = i + np.random.uniform(-1, 1)
-                    collection[idx][1] = j + np.random.uniform(-1, 1)
+                    collection[idx][0] = i + self._rng.uniform(-1, 1)
+                    collection[idx][1] = j + self._rng.uniform(-1, 1)
                     idx += 1
         print("collection shape: ", collection.shape)
         return collection
