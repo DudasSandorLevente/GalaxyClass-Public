@@ -31,3 +31,17 @@ def test_collect_data_is_reproducible():
     collection2 = processor2.collectData(selection)
 
     np.testing.assert_array_equal(collection1, collection2)
+
+def test_collect_data_handles_partial_pixel_values():
+    
+    image = np.zeros((32, 32), dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    selection = np.zeros((32, 32), dtype=np.uint8)
+    selection[10, 10] = 128
+    selection[15, 15] = 128
+    selection[20, 20] = 128
+
+    collection = processor.collectData(selection)
+
+    assert collection.shape == (3, 2)

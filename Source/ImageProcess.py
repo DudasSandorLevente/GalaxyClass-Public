@@ -46,8 +46,8 @@ class ImageProcess:
 
     def collectData(self, selection):
         idx = 0
-        norm = selection/255
-        length = round(np.sum(norm))
+        norm = selection / 255
+        length = np.count_nonzero(norm)
         print("data length: ", length)
         collection = np.zeros((length, 2), dtype=float)
         size_x, size_y = norm.shape
