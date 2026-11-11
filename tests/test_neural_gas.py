@@ -17,59 +17,54 @@ def ng_params():
         "T_final": 8,
     }
 
-def test_connection_matrix_is_symmetric(ng_params):
-
+@pytest.fixture
+def sample_points():
     rng = np.random.default_rng(42)
-    points = rng.uniform(0, 255, size=(20, 2))
+    return rng.uniform(0, 255, size=(20, 2))
+
+def test_connection_matrix_is_symmetric(ng_params, sample_points):
+
     model = NeuralGas(ng_params, random_state=42)
-    _, connections = model.fit(points, PlotFlag=False)
+    _, connections = model.fit(sample_points, PlotFlag=False)
 
     np.testing.assert_array_equal(connections, connections.T)
 
-def test_neuron_coordinates_are_valid(ng_params):
+def test_neuron_coordinates_are_valid(ng_params, sample_points):
     
-    rng = np.random.default_rng(42)
-    points = rng.uniform(0, 255, size=(20, 2))
     model = NeuralGas(ng_params, random_state=42)
-    weights, _ = model.fit(points, PlotFlag=False)
+    weights, _ = model.fit(sample_points, PlotFlag=False)
 
     assert weights.shape == (10, 2)
     assert np.all(np.isfinite(weights))
     assert np.all(weights >= 0)
     assert np.all(weights <= 255)
 
-def test_neurons_have_no_self_connections(ng_params):
+def test_neurons_have_no_self_connections(ng_params, sample_points):
     
-    rng = np.random.default_rng(42)
-    points = rng.uniform(0, 255, size=(20, 2))
     model = NeuralGas(ng_params, random_state=42)
-    _, connections = model.fit(points, PlotFlag=False)
+    _, connections = model.fit(sample_points, PlotFlag=False)
 
     assert np.all(np.diag(connections) == 0)
 
-def test_neural_gas_is_reproducible(ng_params):
+def test_neural_gas_is_reproducible(ng_params, sample_points):
 
-    rng = np.random.default_rng(42)
-    points = rng.uniform(0, 255, size=(20, 2))
     model1 = NeuralGas(ng_params, random_state=42)
-
     weights1, connections1 = model1.fit(
-        points.copy(), PlotFlag=False
+        sample_points.copy(), PlotFlag=False
     )
+
     model2 = NeuralGas(ng_params, random_state=42)
     weights2, connections2 = model2.fit(
-        points.copy(), PlotFlag=False
+        sample_points.copy(), PlotFlag=False
     )
 
     np.testing.assert_array_equal(weights1, weights2)
     np.testing.assert_array_equal(connections1, connections2)
 
-def test_fit_does_not_modify_input(ng_params):
+def test_fit_does_not_modify_input(ng_params, sample_points):
 
-    rng = np.random.default_rng(42)
-    points = rng.uniform(0, 255, size=(20, 2))
-    original_points = points.copy()
+    original_points = sample_points.copy()
     model = NeuralGas(ng_params, random_state=42)
-    model.fit(points, PlotFlag=False)
+    model.fit(sample_points, PlotFlag=False)
 
-    np.testing.assert_array_equal(points, original_points)
+    np.testing.assert_array_equal(sample_points, original_points)
