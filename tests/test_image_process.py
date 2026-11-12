@@ -97,6 +97,7 @@ def test_select_data_rejects_invalid_clahed_shape(invalid_shape):
 
 @pytest.mark.parametrize("invalid_dtype", [np.int16, np.float32, np.float64, np.bool_])
 def test_select_data_rejects_invalid_clahed_dtype(invalid_dtype):
+
     image = np.full((8, 8), 128, dtype=np.uint8)
     clahed = np.full((8, 8), 128, dtype=invalid_dtype)
 
@@ -104,3 +105,16 @@ def test_select_data_rejects_invalid_clahed_dtype(invalid_dtype):
 
     with pytest.raises(ValueError):
         processor.selectData(clahed, window=1)
+
+@pytest.mark.parametrize("window", [1, 2, 4])
+def test_select_data_keeps_border_pixels_zero(window):
+    
+    image = np.full((16, 16), 255, dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    result = processor.selectData(image, window=window)
+
+    assert np.all(result[:window, :] == 0)
+    assert np.all(result[-window:, :] == 0)
+    assert np.all(result[:, :window] == 0)
+    assert np.all(result[:, -window:] == 0)
