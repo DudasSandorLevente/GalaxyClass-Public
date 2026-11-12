@@ -108,7 +108,7 @@ def test_select_data_rejects_invalid_clahed_dtype(invalid_dtype):
 
 @pytest.mark.parametrize("window", [1, 2, 4])
 def test_select_data_keeps_border_pixels_zero(window):
-    
+
     image = np.full((16, 16), 255, dtype=np.uint8)
     processor = ImageProcess(image, random_state=42)
 
@@ -118,3 +118,34 @@ def test_select_data_keeps_border_pixels_zero(window):
     assert np.all(result[-window:, :] == 0)
     assert np.all(result[:, :window] == 0)
     assert np.all(result[:, -window:] == 0)
+
+@pytest.mark.parametrize("window", [1, 2, 4])
+def test_select_data_returns_empty_selection_for_black_image(window):
+
+    image = np.zeros((16, 16), dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    result = processor.selectData(image, window=window)
+
+    assert result.shape == image.shape
+    assert result.dtype == np.uint8
+    assert np.count_nonzero(result) == 0
+
+@pytest.mark.parametrize("window", [1, 2, 4])
+def test_select_data_white_image_matches_expected_probability(window):
+
+    image = np.full((16, 16), 255, dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    result = processor.selectData(image, window=window)
+
+    rng = np.random.default_rng(42)
+    inner_shape = (
+        image.shape[0] - 2 * window, image.shape[1] - 2 * window
+    )
+
+    expected = (rng.random(inner_shape) < 0.3).astype(np.uint8) * 255
+
+    assert np.array_equal(
+        result[window:-window, window:-window], expected
+    )
