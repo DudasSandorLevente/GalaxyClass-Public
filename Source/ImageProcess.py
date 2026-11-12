@@ -85,6 +85,9 @@ class ImageProcess:
         ):
             raise ValueError("selection must have a real numeric dtype")
 
+        if not np.all(np.isfinite(selection)):
+            raise ValueError("selection must contain only finite values")
+
         coordinates = np.argwhere(selection > 0)
         collection = coordinates.astype(float)
 

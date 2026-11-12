@@ -280,3 +280,16 @@ def test_collect_data_rejects_complex_dtypes(dtype):
 
     with pytest.raises(ValueError):
         processor.collectData(selection)
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_collect_data_rejects_non_finite_values(invalid_value):
+
+    image = np.zeros((8, 8), dtype=np.uint8)
+    selection = np.zeros((8, 8), dtype=np.float64)
+
+    selection[3, 4] = invalid_value
+
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.collectData(selection)
