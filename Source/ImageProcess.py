@@ -2,7 +2,7 @@ import numpy as np
 import cv2
 import matplotlib.pyplot as plt
 
-from numpy.lib.stride_tricks import sliding_window_view
+from scipy.ndimage import median_filter
 
 class ImageProcess:
      
@@ -27,12 +27,9 @@ class ImageProcess:
         result = np.zeros(self.__image.shape, dtype=np.uint8)
         window_size = 2 * window + 1
 
-        windows = sliding_window_view(
-            clahed,
-            (window_size, window_size)
-        )
-
-        medians = np.median(windows, axis=(-2, -1)) / 255.0
+        medians = median_filter(clahed, size=window_size)[
+            window:-window, window:-window
+        ] / 255.0
         probabilities = medians ** 3 * 0.3
 
         random_values = self._rng.random(probabilities.shape)
