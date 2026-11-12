@@ -45,6 +45,9 @@ class ImageProcess:
         if clahed.shape != self.__image.shape:
             raise ValueError("clahed shape must match the image shape")
 
+        if clahed.dtype != np.uint8:
+            raise ValueError("clahed must have uint8 dtype")
+
         medians = median_filter(clahed, size=window_size)[
             window:-window, window:-window
         ] / 255.0
