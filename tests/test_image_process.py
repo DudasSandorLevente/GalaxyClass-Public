@@ -77,9 +77,20 @@ def test_select_data_matches_reference_implementation():
 
 @pytest.mark.parametrize("window", [0, -1, 1.5, True, 4])
 def test_select_data_rejects_invalid_window(window):
-    
+
     image = np.full((8, 8), 128, dtype=np.uint8)
     processor = ImageProcess(image, random_state=42)
 
     with pytest.raises(ValueError):
         processor.selectData(image, window=window)
+
+@pytest.mark.parametrize( "invalid_shape", [(8,), (8, 8, 3), (6, 8), (8, 6)])
+def test_select_data_rejects_invalid_clahed_shape(invalid_shape):
+    
+    image = np.full((8, 8), 128, dtype=np.uint8)
+    clahed = np.full(invalid_shape, 128, dtype=np.uint8)
+
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.selectData(clahed, window=1)

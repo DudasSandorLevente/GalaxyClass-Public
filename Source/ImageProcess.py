@@ -39,6 +39,12 @@ class ImageProcess:
         result = np.zeros(self.__image.shape, dtype=np.uint8)
         window_size = 2 * window + 1
 
+        if not isinstance(clahed, np.ndarray):
+            raise ValueError("clahed must be a NumPy array")
+
+        if clahed.shape != self.__image.shape:
+            raise ValueError("clahed shape must match the image shape")
+
         medians = median_filter(clahed, size=window_size)[
             window:-window, window:-window
         ] / 255.0
