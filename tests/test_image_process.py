@@ -33,7 +33,7 @@ def test_collect_data_is_reproducible():
     np.testing.assert_array_equal(collection1, collection2)
 
 def test_collect_data_handles_partial_pixel_values():
-    
+
     image = np.zeros((32, 32), dtype=np.uint8)
     processor = ImageProcess(image, random_state=42)
 
@@ -45,3 +45,31 @@ def test_collect_data_handles_partial_pixel_values():
     collection = processor.collectData(selection)
 
     assert collection.shape == (3, 2)
+
+def test_select_data_matches_reference_implementation():
+
+    image = np.arange(64, dtype=np.uint8).reshape(8, 8) * 4
+    window = 1
+    seed = 42
+
+    processor = ImageProcess(image.copy(), random_state=seed)
+    actual = processor.selectData(image.copy(), window)
+
+    rng = np.random.default_rng(seed)
+    expected = np.zeros(image.shape, dtype=np.uint8)
+
+    height, width = image.shape
+
+    for i in range(window, height - window):
+        for j in range(window, width - window):
+            neighborhood = image[
+                i - window:i + window + 1, j - window:j + window + 1
+            ]
+
+            median = np.median(neighborhood) / 255.0
+            probability = median ** 3 * 0.3
+
+            if rng.random() < probability:
+                expected[i, j] = 255
+
+    np.testing.assert_array_equal(actual, expected)

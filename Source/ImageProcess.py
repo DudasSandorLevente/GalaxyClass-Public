@@ -2,6 +2,8 @@ import numpy as np
 import cv2
 import matplotlib.pyplot as plt
 
+from numpy.lib.stride_tricks import sliding_window_view
+
 class ImageProcess:
      
     def __init__(self, image, random_state=None):
@@ -21,17 +23,26 @@ class ImageProcess:
         return final.astype(np.uint8)
     
     def selectData(self, clahed, window):
-        copy = np.zeros(self.__image.shape, dtype=float)
-        shape = copy.shape
-        size_x, size_y = shape
-        for i in range(window, size_x-window):
-            for j in range(window, size_y-window):
-                w = clahed[i-window:i+window+1, j-window:j+window+1]
-                v = np.median(w/255.0)
-                r = self._rng.random()
-                if r < v*v*v*0.3:
-                    copy[i][j] = 255
-        return copy.astype(np.uint8)
+
+        result = np.zeros(self.__image.shape, dtype=np.uint8)
+        window_size = 2 * window + 1
+
+        windows = sliding_window_view(
+            clahed,
+            (window_size, window_size)
+        )
+
+        medians = np.median(windows, axis=(-2, -1)) / 255.0
+        probabilities = medians ** 3 * 0.3
+
+        random_values = self._rng.random(probabilities.shape)
+
+        result[
+            window:result.shape[0] - window,
+            window:result.shape[1] - window
+        ] = (random_values < probabilities).astype(np.uint8) * 255
+
+        return result
 
     def __calculateWindowSum(self, selection, px, py, window):
         wSize = float(2*window)
