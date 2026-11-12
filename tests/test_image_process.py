@@ -200,3 +200,36 @@ def test_select_data_matches_reference_on_random_image(window):
                 expected[i, j] = 255
 
     assert np.array_equal(result, expected)
+
+def test_collect_data_handles_empty_selection():
+
+    image = np.zeros((16, 16), dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    selection = np.zeros_like(image)
+
+    result = processor.collectData(selection)
+
+    assert isinstance(result, np.ndarray)
+    assert result.shape == (0, 2)
+    assert result.dtype == np.float64
+    assert result.size == 0
+
+def test_collect_data_offsets_are_within_expected_range():
+
+    image = np.zeros((16, 16), dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    selection = np.zeros_like(image)
+    selection[3, 5] = 255
+    selection[7, 9] = 255
+    selection[12, 4] = 255
+
+    result = processor.collectData(selection)
+
+    original_coordinates = np.argwhere(selection > 0)
+    offsets = result - original_coordinates
+
+    assert result.shape == (3, 2)
+    assert np.all(offsets >= -1.0)
+    assert np.all(offsets < 1.0)
