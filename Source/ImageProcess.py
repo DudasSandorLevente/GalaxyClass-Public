@@ -80,6 +80,11 @@ class ImageProcess:
         if selection.shape != self.__image.shape:
             raise ValueError("selection shape must match the image shape")
 
+        if not np.issubdtype(selection.dtype, np.integer) and not np.issubdtype(
+            selection.dtype, np.floating
+        ):
+            raise ValueError("selection must have a real numeric dtype")
+
         coordinates = np.argwhere(selection > 0)
         collection = coordinates.astype(float)
 

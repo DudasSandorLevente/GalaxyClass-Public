@@ -243,3 +243,40 @@ def test_collect_data_rejects_invalid_selection_shape(invalid_shape):
 
     with pytest.raises(ValueError):
         processor.collectData(selection)
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.int16, np.float32, np.float64])
+def test_collect_data_accepts_numeric_dtypes(dtype):
+
+    image = np.zeros((8, 8), dtype=np.uint8)
+    selection = np.zeros((8, 8), dtype=dtype)
+
+    selection[2, 3] = 1
+    selection[5, 6] = 128
+
+    processor = ImageProcess(image, random_state=42)
+    result = processor.collectData(selection)
+
+    assert result.shape == (2, 2)
+    assert result.dtype == np.float64
+
+@pytest.mark.parametrize("dtype",  [str, object])
+def test_collect_data_rejects_non_numeric_dtypes(dtype):
+
+    image = np.zeros((8, 8), dtype=np.uint8)
+    selection = np.full((8, 8), "invalid", dtype=dtype)
+
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.collectData(selection)
+
+@pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
+def test_collect_data_rejects_complex_dtypes(dtype):
+
+    image = np.zeros((8, 8), dtype=np.uint8)
+    selection = np.ones((8, 8), dtype=dtype)
+
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.collectData(selection)
