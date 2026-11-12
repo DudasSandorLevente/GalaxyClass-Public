@@ -171,3 +171,32 @@ def test_select_data_matches_probability_for_gray_image(intensity):
     assert np.array_equal(
         result[window:-window, window:-window], expected
     )
+
+@pytest.mark.parametrize("window", [1, 2, 4])
+def test_select_data_matches_reference_on_random_image(window):
+
+    rng = np.random.default_rng(123)
+
+    image = rng.integers(
+        0, 256, size=(32, 32), dtype=np.uint8
+    )
+
+    processor = ImageProcess(image, random_state=42)
+    result = processor.selectData(image, window=window)
+
+    expected = np.zeros_like(image)
+    selection_rng = np.random.default_rng(42)
+
+    for i in range(window, image.shape[0] - window):
+        for j in range(window, image.shape[1] - window):
+            neighborhood = image[
+                i - window:i + window + 1, j - window:j + window + 1,
+            ]
+
+            median = np.median(neighborhood / 255.0)
+            probability = 0.3 * median ** 3
+
+            if selection_rng.random() < probability:
+                expected[i, j] = 255
+
+    assert np.array_equal(result, expected)
