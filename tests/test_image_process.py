@@ -293,3 +293,21 @@ def test_collect_data_rejects_non_finite_values(invalid_value):
 
     with pytest.raises(ValueError):
         processor.collectData(selection)
+
+def test_collect_data_preserves_row_column_order():
+
+    image = np.zeros((16, 16), dtype=np.uint8)
+    selection = np.zeros_like(image)
+
+    selection[3, 12] = 255
+    selection[10, 4] = 255
+
+    processor = ImageProcess(image, random_state=42)
+    result = processor.collectData(selection)
+
+    original_coordinates = np.array([[3, 12], [10, 4]])
+
+    assert result.shape == (2, 2)
+
+    # A véletlen eltolás mindkét tengelyen [-1, 1).
+    assert np.all(np.abs(result - original_coordinates) <= 1)
