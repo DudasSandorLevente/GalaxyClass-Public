@@ -24,6 +24,18 @@ class ImageProcess:
     
     def selectData(self, clahed, window):
 
+        if (
+            isinstance(window, (bool, np.bool_))
+            or not isinstance(window, (int, np.integer))
+            or window < 1
+        ):
+            raise ValueError("window must be a positive integer")
+
+        height, width = self.__image.shape
+
+        if 2 * window >= min(height, width):
+            raise ValueError("window is too large for the image")
+
         result = np.zeros(self.__image.shape, dtype=np.uint8)
         window_size = 2 * window + 1
 

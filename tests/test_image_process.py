@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from Source.ImageProcess import ImageProcess
 
@@ -73,3 +74,12 @@ def test_select_data_matches_reference_implementation():
                 expected[i, j] = 255
 
     np.testing.assert_array_equal(actual, expected)
+
+@pytest.mark.parametrize("window", [0, -1, 1.5, True, 4])
+def test_select_data_rejects_invalid_window(window):
+    
+    image = np.full((8, 8), 128, dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.selectData(image, window=window)
