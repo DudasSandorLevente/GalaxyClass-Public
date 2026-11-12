@@ -43,24 +43,16 @@ class ImageProcess:
         ]
         return  np.sum(dataWindow/255.0, dtype=float)/(wSize*wSize)
 
-
     def collectData(self, selection):
-        idx = 0
-        norm = selection / 255
-        length = np.count_nonzero(norm)
-        print("data length: ", length)
-        collection = np.zeros((length, 2), dtype=float)
-        size_x, size_y = norm.shape
-        for i in range(size_x):
-            for j in range(size_y):
-                v = norm[i][j]
-                if v > 0:
-                    collection[idx][0] = i + self._rng.uniform(-1, 1)
-                    collection[idx][1] = j + self._rng.uniform(-1, 1)
-                    idx += 1
-        print("collection shape: ", collection.shape)
+
+        coordinates = np.argwhere(selection > 0)
+        collection = coordinates.astype(float)
+
+        offsets = self._rng.uniform(-1, 1, size=collection.shape)
+        collection += offsets
+
         return collection
-    
+
     def plotSlice(self, image, line):
         plt.figure(figsize=(20, 4))
         plt.bar(np.arange(0, 256, 1), image[line], label='Line', color='skyblue')
