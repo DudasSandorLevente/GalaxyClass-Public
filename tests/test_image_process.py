@@ -233,3 +233,13 @@ def test_collect_data_offsets_are_within_expected_range():
     assert result.shape == (3, 2)
     assert np.all(offsets >= -1.0)
     assert np.all(offsets < 1.0)
+
+@pytest.mark.parametrize("invalid_shape", [(16,), (16, 16, 3), (8, 16), (16, 8)])
+def test_collect_data_rejects_invalid_selection_shape(invalid_shape):
+    image = np.zeros((16, 16), dtype=np.uint8)
+    selection = np.zeros(invalid_shape, dtype=np.uint8)
+
+    processor = ImageProcess(image, random_state=42)
+
+    with pytest.raises(ValueError):
+        processor.collectData(selection)

@@ -74,6 +74,12 @@ class ImageProcess:
 
     def collectData(self, selection):
 
+        if not isinstance(selection, np.ndarray):
+            raise ValueError("selection must be a NumPy array")
+
+        if selection.shape != self.__image.shape:
+            raise ValueError("selection shape must match the image shape")
+
         coordinates = np.argwhere(selection > 0)
         collection = coordinates.astype(float)
 
