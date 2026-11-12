@@ -149,3 +149,25 @@ def test_select_data_white_image_matches_expected_probability(window):
     assert np.array_equal(
         result[window:-window, window:-window], expected
     )
+
+@pytest.mark.parametrize("intensity", [64, 128, 192])
+def test_select_data_matches_probability_for_gray_image(intensity):
+
+    image = np.full((32, 32), intensity, dtype=np.uint8)
+    processor = ImageProcess(image, random_state=42)
+
+    window = 2
+    result = processor.selectData(image, window=window)
+
+    probability = 0.3 * (intensity / 255.0) ** 3
+
+    rng = np.random.default_rng(42)
+    inner_shape = (28, 28)
+
+    expected = (
+        rng.random(inner_shape) < probability
+    ).astype(np.uint8) * 255
+
+    assert np.array_equal(
+        result[window:-window, window:-window], expected
+    )
