@@ -74,6 +74,12 @@ class ImageProcess:
 
     def collectData(self, selection):
 
+        """
+        Convert selected pixels into jittered coordinates.
+        Coordinates are returned in (row, column) order.
+        Each coordinate receives a random offset in [-1, 1).
+        """
+
         if not isinstance(selection, np.ndarray):
             raise ValueError("selection must be a NumPy array")
 

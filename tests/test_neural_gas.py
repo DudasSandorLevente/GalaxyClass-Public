@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from Source.NeuralGas import NeuralGas
+from unittest.mock import patch
 
 @pytest.fixture
 def ng_params():
@@ -209,3 +210,153 @@ def test_fit_does_not_modify_input(ng_params, sample_points):
     model.fit(sample_points, PlotFlag=False)
 
     np.testing.assert_array_equal(sample_points, original_points)
+
+def test_plot_data_uses_row_column_coordinates():
+
+    data = np.array([[10.0, 20.0], [30.0, 40.0]])
+
+    with patch("matplotlib.pyplot.scatter") as mock_scatter:
+        NeuralGas._NeuralGas__plotData(data)
+
+    args, _ = mock_scatter.call_args
+
+    np.testing.assert_array_equal(args[0], [20.0, 40.0])
+    np.testing.assert_array_equal(args[1], [245.0, 225.0])
+
+def test_plot_data_uses_row_column_coordinates():
+
+    data = np.array([[10.0, 20.0], [30.0, 40.0]])
+
+    with patch("matplotlib.pyplot.scatter") as mock_scatter:
+        NeuralGas.__new__(NeuralGas)._NeuralGas__plotData(data)
+
+    args, _ = mock_scatter.call_args
+
+    np.testing.assert_array_equal(args[0], [20.0, 40.0])
+    np.testing.assert_array_equal(args[1], [245.0, 225.0])
+
+def test_plot_data_with_custom_image_height():
+
+    data = np.array([[10.0, 20.0], [300.0, 40.0]])
+
+    with patch("matplotlib.pyplot.scatter") as mock_scatter:
+        NeuralGas.__new__(NeuralGas)._NeuralGas__plotData(
+            data,
+            image_height=512,
+        )
+
+    args, _ = mock_scatter.call_args
+
+    np.testing.assert_array_equal(args[0], [20.0, 40.0])
+    np.testing.assert_array_equal(args[1], [501.0, 211.0])
+
+def test_plot_graph_with_custom_image_height():
+
+    weight = np.array([[10.0, 20.0], [300.0, 40.0]])
+    strength = np.array([[0.0, 1.0], [1.0, 0.0]])
+    neural_gas = NeuralGas.__new__(NeuralGas)
+
+    with (
+        patch("matplotlib.pyplot.plot") as mock_plot,
+        patch("matplotlib.pyplot.scatter") as mock_scatter,
+    ):
+        neural_gas._NeuralGas__plotGraph(
+            weight, strength, image_height=512,
+        )
+
+    # A két neuront összekötő él
+    plot_args, _ = mock_plot.call_args
+    np.testing.assert_array_equal(plot_args[0], [20.0, 40.0])
+    np.testing.assert_array_equal(plot_args[1], [501.0, 211.0])
+
+    # A neuronok pozíciói
+    scatter_args, _ = mock_scatter.call_args
+    np.testing.assert_array_equal(scatter_args[0], [20.0, 40.0])
+    np.testing.assert_array_equal(scatter_args[1], [501.0, 211.0])
+
+    mock_plot.assert_called_once()
+    mock_scatter.assert_called_once()
+
+def test_show_result_passes_image_height():
+
+    neural_gas = NeuralGas.__new__(NeuralGas)
+
+    data = np.array([[10.0, 20.0]])
+    weight = np.array([[30.0, 40.0]])
+    strength = np.array([[0.0]])
+
+    with (
+        patch.object(neural_gas, "_NeuralGas__figurePlot"),
+        patch.object(neural_gas, "_NeuralGas__plotData") as mock_plot_data,
+        patch.object(neural_gas, "_NeuralGas__plotGraph") as mock_plot_graph,
+        patch.object(neural_gas, "_NeuralGas__showFigure"),
+    ):
+        neural_gas.showResult(
+            data,
+            weight,
+            strength,
+            image_height=512,
+        )
+
+    mock_plot_data.assert_called_once_with(
+        data,
+        image_height=512,
+    )
+
+    mock_plot_graph.assert_called_once_with(
+        weight,
+        strength,
+        image_height=512,
+    )
+
+def test_show_result_passes_image_dimensions():
+
+    neural_gas = NeuralGas.__new__(NeuralGas)
+
+    data = np.array([[10.0, 20.0]])
+    weight = np.array([[30.0, 40.0]])
+    strength = np.array([[0.0]])
+
+    with (
+        patch.object(neural_gas, "_NeuralGas__figurePlot"),
+        patch.object(neural_gas, "_NeuralGas__plotData"),
+        patch.object(neural_gas, "_NeuralGas__plotGraph"),
+        patch.object(
+            neural_gas,  "_NeuralGas__showFigure",
+        ) as mock_show_figure,
+    ):
+        neural_gas.showResult(
+            data, weight, strength,
+            image_height=512, image_width=768,
+        )
+
+    mock_show_figure.assert_called_once_with(
+        image_height=512, image_width=768,
+    )
+
+def test_show_figure_uses_image_dimensions():
+
+    neural_gas = NeuralGas.__new__(NeuralGas)
+
+    with (
+        patch("matplotlib.pyplot.gca") as mock_gca,
+        patch("matplotlib.pyplot.legend"),
+        patch("matplotlib.pyplot.xlim") as mock_xlim,
+        patch("matplotlib.pyplot.ylim") as mock_ylim,
+        patch("matplotlib.pyplot.title"),
+        patch("matplotlib.pyplot.xlabel"),
+        patch("matplotlib.pyplot.ylabel"),
+        patch("matplotlib.pyplot.axis"),
+        patch("matplotlib.pyplot.grid"),
+        patch("matplotlib.pyplot.show"),
+    ):
+        neural_gas._NeuralGas__showFigure(
+            image_height=512, image_width=768,
+        )
+
+    mock_xlim.assert_called_once_with(0, 767)
+    mock_ylim.assert_called_once_with(0, 511)
+    mock_gca.return_value.set_aspect.assert_called_once_with(
+        'equal',
+        adjustable='box',
+    )

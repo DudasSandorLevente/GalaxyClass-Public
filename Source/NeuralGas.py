@@ -219,52 +219,71 @@ class NeuralGas:
 
         return weight, connection
     
-    def __plotData(self, data):
-        plt.scatter(data[:, 1], 255-data[:, 0], color='blue', label='Input Data', alpha=0.3, s=10)
+    def __plotData(self, data, image_height=256):
+        plt.scatter(
+            data[:, 1], (image_height - 1) - data[:, 0],
+            color='blue', label='Input Data', alpha=0.3, s=10
+        )
       
-    def __plotGraph(self, weight, strength, StrengthFlag=True):
+    def __plotGraph(self, weight, strength, StrengthFlag=True, image_height=256):
+
         N = weight.shape[0]
         for i in range(N):
             for j in range(i + 1, N):
                 s = strength[i][j]
+
                 if s > 0:
                     lWidth = 0.5
-                    if StrengthFlag: lWidth = max(0.5, 10*min(s, strength[j][i]))
-                    plt.plot([weight[i, 1], weight[j, 1]], [255-weight[i, 0], 255-weight[j, 0]], 'r', linewidth=lWidth)
-        plt.scatter(weight[:, 1], 255-weight[:, 0], color='red', label='Neuron Weights', s=8)
+                    if StrengthFlag:
+                        lWidth = max(0.5, 10 * min(s, strength[j][i]))
+
+                    plt.plot(
+                        [weight[i, 1], weight[j, 1]],
+                        [
+                            (image_height - 1) - weight[i, 0],
+                            (image_height - 1) - weight[j, 0]
+                        ],
+                        'r',
+                        linewidth=lWidth,
+                    )
+
+        plt.scatter(
+            weight[:, 1],
+            (image_height - 1) - weight[:, 0],
+            color='red',
+            label='Neuron Weights',
+            s=8,
+        )
 
     def __figurePlot(self):
         plt.figure(figsize=(10, 10))
 
-    def showData(self, data):
+    def showData(self, data, image_height=256, image_width=256):
         self.__figurePlot()
-        self.__plotData(data)
-        self.__showFigure()
+        self.__plotData(data, image_height=image_height)
+        self.__showFigure(image_height=image_height, image_width=image_width)
 
-    def showGraph(self, weight, strength):
+    def showGraph(self, weight, strength, image_height=256, image_width=256):
         self.__figurePlot()
-        self.__plotGraph(weight, strength)
-        self.__showFigure()
+        self.__plotGraph(weight, strength, image_height=image_height)
+        self.__showFigure(image_height=image_height, image_width=image_width)
 
-    def showResult(self, data, weight, strength):
+    def showResult(self, data, weight, strength, image_height=256, image_width=256):
         self.__figurePlot()
-        self.__plotData(data)
-        self.__plotGraph(weight, strength)
-        self.__showFigure()
+        self.__plotData(data, image_height=image_height)
+        self.__plotGraph(weight, strength, image_height=image_height)
+        self.__showFigure(image_height=image_height, image_width=image_width)
 
-    def __showFigure(self):
+    def __showFigure(self, image_height=256, image_width=256):
         plt.gca().set_aspect('equal', adjustable='box')
         plt.legend()
-        plt.xlim(0, 255)
-        plt.ylim(0, 255)
-        plt.xlim(left=0)
-        plt.ylim(bottom=0)
+        plt.xlim(0, image_width - 1)
+        plt.ylim(0, image_height - 1)
         plt.title('Neural Gas Algorithm')
         plt.xlabel('Feature 1')
         plt.ylabel('Feature 2')
         plt.axis('equal')
         plt.grid()
-        plt.legend()
         plt.show()
 
     
