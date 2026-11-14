@@ -42,27 +42,58 @@ class NeuralGasEpoch:
         self.__neural_gas.showResult(collection, weight, connection)
 
     def __calculateWindowSum(self, selection, item, window):
+
+        """
+        Calculate the normalized selection density around a pixel.
+        Coordinates use (row, column) order.
+        The window is clipped to the image boundaries, but normalization
+        uses the full (2 * window + 1) squared area, effectively treating
+        out-of-bounds pixels as zero.
+        """
+
         wSize = float(2*window)
         itemX = int(round(item[0]))
         itemY = int(round(item[1]))
         dataWindow = selection[
-            max(itemX - window, 0) : min(itemX + window + 1, 255), 
-            max(itemY - window, 0) : min(itemY + window + 1, 255) 
+            max(itemX - window, 0) : min(itemX + window + 1, selection.shape[0]),
+            max(itemY - window, 0) : min(itemY + window + 1, selection.shape[1]),
         ]
         wSize += 1
+
         return  np.sum(dataWindow/255.0, dtype=float)/(wSize*wSize)
 
     def calculateDensity(self, selection, weight, window):
+
+        if not isinstance(selection, np.ndarray):
+            raise ValueError("selection must be a NumPy array")
+
+        if selection.ndim != 2:
+            raise ValueError("selection must be a 2D array")
+
+        if not (
+            np.issubdtype(selection.dtype, np.integer)
+            or np.issubdtype(selection.dtype, np.floating)
+        ):
+            raise ValueError("selection must have a real numeric dtype")
+
+        if not np.all(np.isfinite(selection)):
+            raise ValueError("selection must contain only finite values")
+
+        if selection.shape[0] < 2 or selection.shape[1] < 2:
+            raise ValueError("image dimensions must be at least 2x2")
+
         n = len(weight)
         weight_density = np.zeros((n, 3), dtype=float)
         for i in range(n):
-            weight_density[i][0] = float(weight[i][0]) / 255.0
-            weight_density[i][1] = float(weight[i][1]) / 255.0
+            weight_density[i][0] = float(weight[i][0]) / (selection.shape[0] - 1)
+            weight_density[i][1] = float(weight[i][1]) / (selection.shape[1] - 1)
             weight_density[i][2] = self.__calculateWindowSum(selection, weight[i], window)
+
         return weight_density
  
             
     def calculateStrengt(self, selection, weight, connection, window):
+
         shape = connection.shape
         connection_strength = np.zeros(shape, dtype=float)
         size_i, size_j = connection.shape
@@ -74,6 +105,7 @@ class NeuralGasEpoch:
                     jSum = self.__calculateWindowSum(selection, weight[j], window)
                     connection_strength[i][j] = min(iSum, jSum)
                     connection_strength[j][i] = connection_strength[i][j]
+
         return connection_strength
     
 class NeuralGas:

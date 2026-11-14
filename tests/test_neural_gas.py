@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.NeuralGas import NeuralGas
+from Source.NeuralGas import NeuralGas, NeuralGasEpoch
 from unittest.mock import patch
 
 @pytest.fixture
@@ -357,6 +357,122 @@ def test_show_figure_uses_image_dimensions():
     mock_xlim.assert_called_once_with(0, 767)
     mock_ylim.assert_called_once_with(0, 511)
     mock_gca.return_value.set_aspect.assert_called_once_with(
-        'equal',
-        adjustable='box',
+        'equal', adjustable='box'
     )
+
+def test_calculate_window_sum_includes_last_pixel():
+
+    selection = np.zeros((256, 256), dtype=np.uint8)
+    selection[255, 255] = 255
+
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    result = neural_gas._NeuralGasEpoch__calculateWindowSum(
+        selection, item=np.array([255.0, 255.0]), window=1
+    )
+
+    assert result == pytest.approx(1.0 / 9.0)
+
+def test_calculate_window_sum_with_rectangular_image():
+
+    selection = np.zeros((128, 320), dtype=np.uint8)
+    selection[127, 319] = 255
+
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas._NeuralGasEpoch__calculateWindowSum(
+        selection, item=np.array([127.0, 319.0]), window=1
+    )
+
+    assert result == pytest.approx(1.0 / 9.0)
+
+def test_calculate_window_sum_at_image_corner():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas._NeuralGasEpoch__calculateWindowSum(
+        selection,  item=np.array([0.0, 0.0]), window=1
+    )
+
+    assert result == pytest.approx(4.0 / 9.0)
+
+def test_calculate_density_with_rectangular_image():
+
+    selection = np.full((128, 320), 255, dtype=np.uint8)
+    weight = np.array([
+        [0.0, 0.0], [127.0, 319.0], [63.5, 159.5]
+    ])
+
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+    expected_coordinates = np.array([
+        [0.0, 0.0], [1.0, 1.0], [0.5, 0.5]
+    ])
+    np.testing.assert_allclose(
+        result[:, :2], expected_coordinates
+    )
+
+    assert result.shape == (3, 3)
+
+@pytest.mark.parametrize("shape", [(1, 10), (10, 1), (1, 1)])
+def test_calculate_density_rejects_single_pixel_dimensions(shape):
+
+    selection = np.full(shape, 255, dtype=np.uint8)
+    weight = np.array([[0.0, 0.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="image dimensions"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+def test_calculate_density_rejects_non_array_selection():
+
+    selection = [[255, 255], [255, 255]]
+    weight = np.array([[0.0, 0.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection must be a NumPy array"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("shape", [(10,), (2, 3, 4)])
+def test_calculate_density_rejects_non_2d_selection(shape):
+
+    selection = np.full(shape, 255, dtype=np.uint8)
+    weight = np.array([[0.0, 0.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection must be a 2D array"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("dtype", [np.str_, object])
+def test_calculate_density_rejects_non_numeric_selection(dtype):
+
+    selection = np.full((5, 5), "invalid", dtype=dtype)
+    weight = np.array([[2.0, 2.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection must have a real numeric dtype"):
+        neural_gas.calculateDensity(
+            selection,  weight, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan,  np.inf,  -np.inf])
+def test_calculate_density_rejects_non_finite_selection(invalid_value):
+
+    selection = np.full((5, 5), 255.0)
+    selection[2, 2] = invalid_value
+
+    weight = np.array([[2.0, 2.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection must contain only finite values"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
