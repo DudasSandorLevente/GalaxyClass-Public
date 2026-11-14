@@ -1327,3 +1327,204 @@ def test_calculate_strength_no_connections_skips_density(monkeypatch):
     )
 
     assert result.dtype == float
+
+def test_calculate_strength_with_zero_neurons():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.empty((0, 2), dtype=float)
+    connection = np.empty((0, 0), dtype=int)
+
+    result = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    assert result.shape == (0, 0)
+    assert result.dtype == float
+    assert result.size == 0
+
+def test_calculate_density_with_zero_neurons():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.empty((0, 2), dtype=float)
+
+    result = epoch.calculateDensity(
+        selection, weight, window=1
+    )
+
+    assert result.shape == (0, 3)
+    assert result.dtype == float
+    assert result.size == 0
+
+def test_calculate_density_does_not_modify_inputs():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [3.0, 3.0]])
+    selection_before = selection.copy()
+    weight_before = weight.copy()
+
+    epoch.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_array_equal(selection, selection_before)
+    np.testing.assert_array_equal(weight, weight_before)
+
+def test_calculate_density_normalizes_rectangular_image_coordinates():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 9), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 9), 255, dtype=np.uint8)
+
+    weight = np.array([
+        [0.0, 0.0], [2.0, 4.0], [4.0, 8.0]
+    ])
+
+    result = epoch.calculateDensity(
+        selection, weight, window=1
+    )
+
+    expected_coordinates = np.array([
+        [0.0, 0.0], [0.5, 0.5], [1.0, 1.0]
+    ])
+
+    np.testing.assert_allclose(
+        result[:, :2], expected_coordinates
+    )
+
+    assert result.shape == (3, 3)
+
+def test_calculate_density_values_on_rectangular_image():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 9), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 9), 255, dtype=np.uint8)
+
+    weight = np.array([
+        [0.0, 0.0], [2.0, 4.0], [4.0, 8.0]
+    ])
+
+    result = epoch.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result[:, 2], [4 / 9, 1.0, 4 / 9]
+    )
+
+def test_calculate_strength_uses_minimum_density():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 9), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 9), 255, dtype=np.uint8)
+
+    weight = np.array([
+        [0.0, 0.0],  # Corner: density = 4/9
+        [2.0, 4.0],  # Center: density = 1
+    ])
+
+    connection = np.array([
+        [0, 1], [1, 0]
+    ])
+
+    result = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    expected = np.array([
+        [0.0, 4 / 9], [4 / 9, 0.0]
+    ])
+
+    np.testing.assert_allclose(result, expected)
+
+def test_calculate_strength_zero_when_one_density_is_zero():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((7, 7), dtype=np.uint8)
+    )
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    selection[1, 1] = 255
+
+    weight = np.array([
+        [1.0, 1.0], [5.0, 5.0]
+    ])
+
+    connection = np.array([
+        [0, 1], [1, 0]
+    ])
+
+    result = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    expected = np.zeros((2, 2), dtype=float)
+
+    np.testing.assert_array_equal(result, expected)
+
+def test_calculate_strength_self_connection_uses_own_density():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+
+    weight = np.array([
+        [0.0, 0.0], [2.0, 2.0]
+    ])
+
+    connection = np.array([
+        [1, 0], [0, 1]
+    ])
+
+    result = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    expected = np.array([
+        [4 / 9, 0.0], [0.0, 1.0]
+    ])
+
+    np.testing.assert_allclose(result, expected)
