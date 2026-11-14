@@ -4,18 +4,29 @@ import h5py as h5
 
 class DataHandler:
 
-    def __init__(self, path):
-        self.__images, self.__labels, self.__ascension, self.__declination, self.__scale, self.__redshift  = self.__loadDataSet(path)
+    def __init__(self, path, random_state=None):
+
+        self._rng = np.random.default_rng(random_state)
+        self.__images, self.__labels, self.__ascension, self.__declination, self.__scale, self.__redshift = self.__loadDataSet(path)
         self.__size = self.__labels.shape[0]
 
+    @property
+    def size(self):
+        """Return the number of samples in the dataset."""
+        return self.__size
+
     def __select(self, idx):
+
         length = idx.shape[0]
-        images = np.zeros((length, 256, 256, 3), dtype=np.uint8)
+        images = np.empty(
+            (length, *self.__images.shape[1:]), dtype=self.__images.dtype,
+        )
         labels = np.zeros((length), dtype=float)
         ascension = np.zeros((length), dtype=float)
         declination = np.zeros((length), dtype=float)
         scale = np.zeros((length), dtype=float)
         redshift = np.zeros((length), dtype=float)
+
         print("idx:", idx)
         for i, r in enumerate(idx):
             images[i]      = self.__images[r]
@@ -29,11 +40,15 @@ class DataHandler:
         return images, labels, ascension, declination, scale, redshift
 
     def selectRandomByIds(self, bottom, top, length, ids):
-        ranIdx = np.random.randint(bottom, top, size=length)
+        ranIdx = self._rng.choice(
+            np.arange(bottom, top), size=length, replace=False
+        )
         return self.__select(ids[ranIdx])
 
     def selectRandom(self, length):
-        ranIdx = np.random.randint(0, self.__size, size=length)
+        ranIdx = self._rng.choice(
+            self.__size, size=length, replace=False
+        )
         return self.__select(ranIdx)
     
     def selectTests(self, testIdx):
