@@ -64,6 +64,13 @@ class NeuralGasEpoch:
 
     def calculateDensity(self, selection, weight, window):
 
+        if (
+            isinstance(window, (bool, np.bool_))
+            or not isinstance(window, (int, np.integer))
+            or window <= 0
+        ):
+            raise ValueError("window must be a positive integer")
+
         if not isinstance(selection, np.ndarray):
             raise ValueError("selection must be a NumPy array")
 
@@ -81,6 +88,21 @@ class NeuralGasEpoch:
 
         if selection.shape[0] < 2 or selection.shape[1] < 2:
             raise ValueError("image dimensions must be at least 2x2")
+
+        if not isinstance(weight, np.ndarray):
+            raise ValueError("weight must be a NumPy array")
+
+        if weight.ndim != 2 or weight.shape[1] != 2:
+            raise ValueError("weight must have shape (N, 2)")
+
+        if not (
+            np.issubdtype(weight.dtype, np.integer)
+            or np.issubdtype(weight.dtype, np.floating)
+        ):
+            raise ValueError("weight must have a real numeric dtype")
+
+        if not np.all(np.isfinite(weight)):
+            raise ValueError("weight must contain only finite values")
 
         n = len(weight)
         weight_density = np.zeros((n, 3), dtype=float)

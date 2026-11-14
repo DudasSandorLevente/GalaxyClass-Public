@@ -476,3 +476,89 @@ def test_calculate_density_rejects_non_finite_selection(invalid_value):
         neural_gas.calculateDensity(
             selection, weight, window=1
         )
+
+def test_calculate_density_rejects_non_array_weight():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = [[2.0, 2.0]]
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight must be a NumPy array"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("shape", [(2,), (2, 1), (2, 3), (2, 2, 2)])
+def test_calculate_density_rejects_invalid_weight_shape(shape):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.zeros(shape, dtype=float)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight must have shape"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("dtype", [np.str_, object])
+def test_calculate_density_rejects_non_numeric_weight(dtype):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.full((2, 2), "invalid", dtype=dtype)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight must have a real numeric dtype"):
+        neural_gas.calculateDensity(
+            selection, weight,  window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_calculate_density_rejects_non_finite_weight(invalid_value):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [2.0, 2.0]])
+    weight[0, 0] = invalid_value
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight must contain only finite values"):
+        neural_gas.calculateDensity(
+            selection, weight,  window=1
+        )
+
+@pytest.mark.parametrize("coordinates", [[-1.0, 2.0], [5.0, 2.0], [2.0, -1.0], [2.0, 5.0]])
+def test_calculate_density_handles_out_of_bounds_weight(coordinates):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([coordinates])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    assert result.shape == (1, 3)
+    assert np.all(np.isfinite(result))
+
+@pytest.mark.parametrize("window", [1.5, "2", None, True])
+def test_calculate_density_rejects_invalid_window_type(window):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="window must be a positive integer"):
+        neural_gas.calculateDensity(
+            selection, weight, window=window
+        )
+
+@pytest.mark.parametrize("window", [0, -1, -5])
+def test_calculate_density_rejects_non_positive_window(window):
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="window must be a positive integer"):
+        neural_gas.calculateDensity(
+            selection, weight, window=window
+        )
