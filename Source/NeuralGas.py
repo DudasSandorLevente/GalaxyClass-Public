@@ -163,14 +163,22 @@ class NeuralGasEpoch:
 
         shape = connection.shape
         connection_strength = np.zeros(shape, dtype=float)
+
+        # Cache neuron densities: compute each only when needed.
+        density = {}
+
         size_i, size_j = connection.shape
+
         for i in range(size_i):
             for j in range(i, size_j):
-                v = connection[i][j]
-                if v > 0:
-                    iSum = self.__calculateWindowSum(selection, weight[i], window)
-                    jSum = self.__calculateWindowSum(selection, weight[j], window)
-                    connection_strength[i][j] = min(iSum, jSum)
+                if connection[i][j] > 0:
+                    if i not in density:
+                        density[i] = self.__calculateWindowSum(selection, weight[i], window)
+
+                    if j not in density:
+                        density[j] = self.__calculateWindowSum(selection, weight[j], window)
+
+                    connection_strength[i][j] = min(density[i], density[j])
                     connection_strength[j][i] = connection_strength[i][j]
 
         return connection_strength

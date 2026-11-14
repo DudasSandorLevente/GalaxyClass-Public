@@ -1235,3 +1235,95 @@ def test_calculate_strength_matches_legacy_method():
     )
 
     np.testing.assert_array_equal(actual, expected)
+
+def test_calculate_strength_computes_density_once_per_neuron(monkeypatch):
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
+    connection = np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]])
+    calls = []
+    original = epoch._NeuralGasEpoch__calculateWindowSum
+
+    def counting_window_sum(selection, item, window):
+        calls.append(tuple(item))
+        return original(selection, item, window)
+
+    monkeypatch.setattr(
+        epoch, "_NeuralGasEpoch__calculateWindowSum", counting_window_sum,
+    )
+
+    epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    assert len(calls) == len(weight)
+
+def test_calculate_strength_skips_density_for_unconnected_neurons(monkeypatch):
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
+
+    # The third neuron has no active connections.
+    connection = np.array([[0, 1, 0], [1, 0, 0], [0, 0, 0]])
+    calls = []
+
+    original = epoch._NeuralGasEpoch__calculateWindowSum
+
+    def counting_window_sum(selection, item, window):
+        calls.append(tuple(item))
+        return original(selection, item, window)
+
+    monkeypatch.setattr(
+        epoch, "_NeuralGasEpoch__calculateWindowSum", counting_window_sum,
+    )
+
+    epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    assert len(calls) == 2
+    assert (3.0, 3.0) not in calls
+
+def test_calculate_strength_no_connections_skips_density(monkeypatch):
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(
+        gray_image=np.zeros((5, 5), dtype=np.uint8)
+    )
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
+
+    connection = np.zeros((3, 3), dtype=int)
+
+    def unexpected_window_sum(selection, item, window):
+        raise AssertionError(
+            "Density must not be calculated without active connections"
+        )
+
+    monkeypatch.setattr(
+        epoch, "_NeuralGasEpoch__calculateWindowSum", unexpected_window_sum,
+    )
+
+    result = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_array_equal(
+        result, np.zeros((3, 3), dtype=float),
+    )
+
+    assert result.dtype == float
