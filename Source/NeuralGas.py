@@ -286,15 +286,36 @@ class NeuralGas:
     
     def fit(self, data, PlotFlag):
 
+        # data validation
+        if not isinstance(data, np.ndarray) or data.ndim != 2:
+            raise ValueError("data must be a 2D array")
+
         # Load and preprocess data
         points, dimensions = data.shape  # Number of data points and dimensions
         tmax = self.__MaxIt * points
+
+        # points, dimensions validation
+        if points == 0:
+            raise ValueError("data must contain at least one point")
+        if dimensions == 0:
+            raise ValueError("data must contain at least one feature")
+        if not (
+            np.issubdtype(data.dtype, np.integer)
+            or np.issubdtype(data.dtype, np.floating)
+        ):
+            raise ValueError("data must have a real numeric dtype")
+        if not np.all(np.isfinite(data)):
+            raise ValueError("data must contain only finite values")
 
         data = data.copy()
         self._rng.shuffle(data)         # Randomly shuffle the input data
 
         # Initialize weights (neurons)
-        weight = self._rng.uniform(0, 255, (self.__N, dimensions))
+        data_min = np.min(data, axis=0)
+        data_max = np.max(data, axis=0)
+        weight = self._rng.uniform(
+            low=data_min, high=data_max, size=(self.__N, dimensions)
+        )
         initial_weight = np.copy(weight)
 
         # Initialize connection matrix and age matrix

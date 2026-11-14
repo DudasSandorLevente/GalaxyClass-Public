@@ -1630,3 +1630,309 @@ def test_calculate_local_densities_does_not_modify_inputs():
 
     np.testing.assert_array_equal(selection, selection_before)
     np.testing.assert_array_equal(weight, weight_before)
+
+import pytest
+import numpy as np
+from Source.NeuralGas import NeuralGas
+
+
+@pytest.mark.parametrize("data", [np.array([1.0, 2.0]), np.zeros((2, 2, 2))])
+def test_fit_rejects_non_2d_data(data):
+
+    params = {
+        "N": 2,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    with pytest.raises(ValueError, match="data must be a 2D array"):
+        gas.fit(data, PlotFlag=False)
+
+def test_fit_rejects_empty_data():
+    import numpy as np
+    import pytest
+    from Source.NeuralGas import NeuralGas
+
+    params = {
+        "N": 2,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.empty((0, 2), dtype=float)
+
+    with pytest.raises(ValueError, match="data must contain at least one point"):
+        gas.fit(data, PlotFlag=False)
+
+def test_fit_rejects_zero_feature_dimensions():
+
+    import numpy as np
+    import pytest
+    from Source.NeuralGas import NeuralGas
+
+    params = {
+        "N": 2,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.empty((3, 0), dtype=float)
+
+    with pytest.raises(ValueError, match="data must contain at least one feature"):
+        gas.fit(data, PlotFlag=False)
+
+def test_fit_rejects_non_numeric_data():
+
+    import numpy as np
+    import pytest
+    from Source.NeuralGas import NeuralGas
+
+    params = {
+        "N": 2,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        ["a", "b"], ["c", "d"]
+    ])
+
+    with pytest.raises(ValueError, match="data must have a real numeric dtype"):
+        gas.fit(data, PlotFlag=False)
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_fit_rejects_non_finite_data(invalid_value):
+
+    params = {
+        "N": 2,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [1.0, 2.0], [3.0, invalid_value]
+    ])
+
+    with pytest.raises(ValueError, match="data must contain only finite values"):
+        gas.fit(data, PlotFlag=False)
+
+def test_fit_initializes_weights_within_data_bounds():
+
+    params = {
+        "N": 3,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [10.0, 20.0], [10.0, 20.0]
+    ])
+
+    weight, _ = gas.fit(data, PlotFlag=False)
+
+    np.testing.assert_allclose(
+        weight,np.full((3, 2), [10.0, 20.0])
+    )
+
+def test_fit_initial_weights_respect_each_dimension():
+
+    params = {
+        "N": 3,
+        "MaxIt": 1,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [10.0, 100.0], [20.0, 300.0]
+    ])
+
+    weight, _ = gas.fit(data, PlotFlag=False)
+
+    assert np.all(weight[:, 0] >= 10.0)
+    assert np.all(weight[:, 0] <= 20.0)
+
+    assert np.all(weight[:, 1] >= 100.0)
+    assert np.all(weight[:, 1] <= 300.0)
+
+def test_fit_is_reproducible_with_same_random_state():
+
+    params = {
+        "N": 3,
+        "MaxIt": 2,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    data = np.array([
+        [10.0, 20.0], [30.0, 40.0], [50.0, 60.0], [70.0, 80.0]
+    ])
+
+    gas1 = NeuralGas(params, random_state=42)
+    gas2 = NeuralGas(params, random_state=42)
+
+    weight1, connection1 = gas1.fit(data, PlotFlag=False)
+    weight2, connection2 = gas2.fit(data, PlotFlag=False)
+
+    np.testing.assert_array_equal(weight1, weight2)
+    np.testing.assert_array_equal(connection1, connection2)
+
+def test_fit_returns_symmetric_connection_matrix():
+
+    params = {
+        "N": 4,
+        "MaxIt": 3,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [10.0, 20.0], [30.0, 40.0], [50.0, 60.0], [70.0, 80.0]
+    ])
+
+    _, connection = gas.fit(data, PlotFlag=False)
+
+    assert connection.shape == (4, 4)
+    np.testing.assert_array_equal(connection, connection.T)
+    assert np.all(np.diag(connection) == 0)
+
+def test_update_connections_removes_expired_links():
+
+    connection = np.zeros((3, 3), dtype=int)
+    age = np.zeros((3, 3), dtype=int)
+
+    # Meglévő kapcsolat a 0. és 2. neuron között.
+    connection[0, 2] = 1
+    connection[2, 0] = 1
+
+    # A kapcsolat a következő öregedéskor lejár.
+    age[0, 2] = 2
+    age[2, 0] = 2
+
+    NeuralGas._update_connections(
+        connection, age, best=0, second=1, max_age=2
+    )
+
+    # A régi kapcsolat megszűnik.
+    assert connection[0, 2] == 0
+    assert connection[2, 0] == 0
+
+    # Az új kapcsolat létrejön.
+    assert connection[0, 1] == 1
+    assert connection[1, 0] == 1
+
+    # Az új kapcsolat életkora nulla.
+    assert age[0, 1] == 0
+    assert age[1, 0] == 0
+
+def test_update_connections_preserves_links_at_max_age():
+
+    connection = np.zeros((3, 3), dtype=int)
+    age = np.zeros((3, 3), dtype=int)
+
+    # Meglévő kapcsolat a 0. és 2. neuron között.
+    connection[0, 2] = 1
+    connection[2, 0] = 1
+
+    # Egy öregedési lépés után pontosan eléri a határt.
+    age[0, 2] = 1
+    age[2, 0] = 1
+
+    NeuralGas._update_connections(
+        connection, age, best=0, second=1, max_age=2
+    )
+
+    # A régi kapcsolat még megmarad.
+    assert connection[0, 2] == 1
+    assert connection[2, 0] == 1
+
+    # Az életkor pontosan a maximális érték.
+    assert age[0, 2] == 2
+    assert age[2, 0] == 2
+
+    # Az új kapcsolat is létrejön.
+    assert connection[0, 1] == 1
+    assert connection[1, 0] == 1
+
+def test_fit_does_not_modify_input_data():
+
+    params = {
+        "N": 3,
+        "MaxIt": 2,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 2.0,
+        "T_final": 1.0,
+    }
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [10.0, 20.0], [30.0, 40.0], [50.0, 60.0], [70.0, 80.0]
+    ])
+
+    original_data = data.copy()
+
+    gas.fit(data, PlotFlag=False)
+
+    np.testing.assert_array_equal(data, original_data)
