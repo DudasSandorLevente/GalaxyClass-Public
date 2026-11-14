@@ -102,3 +102,96 @@ def test_extract_galaxy_features(monkeypatch):
     ])
 
     np.testing.assert_allclose(result, expected)
+
+def test_build_feature_vector_rejects_invalid_connection_shape():
+
+    weight_density = np.array([
+        [0.1, 0.2, 0.3], [0.4, 0.5, 0.6]
+    ])
+    connection_strength = np.zeros((3, 3))
+
+    with pytest.raises(ValueError, match="connection_strength must have shape"):
+        build_feature_vector(
+            label=2,
+            ascension=180.0,
+            declination=0.0,
+            scale=0.25,
+            redshift=0.05,
+            weight_density=weight_density,
+            connection_strength=connection_strength,
+        )
+
+def test_build_feature_vector_rejects_invalid_density_shape():
+
+    weight_density = np.array([
+        [0.1, 0.2], [0.3, 0.4]
+    ])
+    connection_strength = np.zeros((2, 2))
+
+    with pytest.raises(ValueError, match="weight_density must have shape"):
+        build_feature_vector(
+            label=2,
+            ascension=180.0,
+            declination=0.0,
+            scale=0.25,
+            redshift=0.05,
+            weight_density=weight_density,
+            connection_strength=connection_strength,
+        )
+
+def test_build_feature_vector_rejects_zero_neurons():
+
+    weight_density = np.empty((0, 3))
+    connection_strength = np.empty((0, 0))
+
+    with pytest.raises(ValueError, match="at least one neuron"):
+        build_feature_vector(
+            label=2,
+            ascension=180.0,
+            declination=0.0,
+            scale=0.25,
+            redshift=0.05,
+            weight_density=weight_density,
+            connection_strength=connection_strength,
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_build_feature_vector_rejects_non_finite_density(invalid_value):
+
+    weight_density = np.array([
+        [0.1, invalid_value, 0.3], [0.4, 0.5, 0.6]
+    ])
+    connection_strength = np.zeros((2, 2))
+
+    with pytest.raises(ValueError, match="weight_density must contain only finite values"):
+        build_feature_vector(
+            label=2,
+            ascension=180.0,
+            declination=0.0,
+            scale=0.25,
+            redshift=0.05,
+            weight_density=weight_density,
+            connection_strength=connection_strength,
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_build_feature_vector_rejects_non_finite_connections(invalid_value):
+
+    weight_density = np.array([
+        [0.1, 0.2, 0.3],  [0.4, 0.5, 0.6]
+    ])
+
+    connection_strength = np.array([
+        [0.0, invalid_value], [invalid_value, 0.0]
+    ])
+
+    with pytest.raises( ValueError, match="connection_strength must contain only finite values",):
+        build_feature_vector(
+            label=2,
+            ascension=180.0,
+            declination=0.0,
+            scale=0.25,
+            redshift=0.05,
+            weight_density=weight_density,
+            connection_strength=connection_strength,
+        )

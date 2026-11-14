@@ -1,6 +1,9 @@
 import numpy as np
 import cv2
 import csv
+import os
+import tempfile
+from pathlib import Path
 
 from Source.NeuralGas import NeuralGasEpoch
 
@@ -16,6 +19,26 @@ def build_feature_vector(
 
     """Build a flattened Neural Gas feature vector."""
     neuron_count = len(weight_density)
+
+    if neuron_count == 0:
+        raise ValueError("weight_density must contain at least one neuron")
+    if np.shape(weight_density) != (neuron_count, 3):
+        raise ValueError(
+            f"weight_density must have shape ({neuron_count}, 3)"
+        )
+    if not np.all(np.isfinite(weight_density)):
+        raise ValueError(
+            "weight_density must contain only finite values"
+        )
+    if np.shape(connection_strength) != (neuron_count, neuron_count):
+        raise ValueError(
+            f"connection_strength must have shape "
+            f"({neuron_count}, {neuron_count})"
+        )
+    if not np.all(np.isfinite(connection_strength)):
+        raise ValueError(
+            "connection_strength must contain only finite values"
+        )
 
     result = np.zeros(
         feature_vector_length(neuron_count),
@@ -80,8 +103,28 @@ def extract_galaxy_features(
 
 def save_feature_vectors(feature_vectors, path):
 
-    """Save feature vectors to CSV, replacing existing content."""
-    with open(path, "w", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerows(feature_vectors)
+    """Save feature vectors atomically, preserving existing data on error."""
+    path = Path(path)
+    temporary_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            newline="",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temporary_path = Path(file.name)
+            writer = csv.writer(file)
+            writer.writerows(feature_vectors)
+
+        os.replace(temporary_path, path)
+
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
 

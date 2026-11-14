@@ -1,5 +1,6 @@
 import csv
 import numpy as np
+import pytest
 
 from Source.FeatureExtraction import (
     extract_galaxy_features, save_feature_vectors
@@ -63,3 +64,47 @@ def fake_extract_galaxy_features(
     )
 
     assert calls == [2, 3]
+
+def test_save_feature_vectors_accepts_generator(tmp_path):
+
+    path = tmp_path / "features.csv"
+
+    def generate_features():
+        yield [0.1, 0.2, 0.3]
+        yield [0.4, 0.5, 0.6]
+
+    save_feature_vectors(generate_features(), path)
+
+    result = np.loadtxt(path, delimiter=",")
+
+    np.testing.assert_allclose(
+        result, [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+    )
+
+def test_save_feature_vectors_preserves_existing_file_on_error(tmp_path):
+
+    path = tmp_path / "features.csv"
+    path.write_text("1.0,2.0\n", encoding="utf-8")
+
+    def failing_features():
+        yield [3.0, 4.0]
+        raise RuntimeError("Feature extraction failed")
+
+    with pytest.raises(RuntimeError, match="Feature extraction failed"):
+        save_feature_vectors(failing_features(), path)
+
+    assert path.read_text(encoding="utf-8") == "1.0,2.0\n"
+
+def test_save_feature_vectors_removes_temp_file_on_error(tmp_path):
+
+    path = tmp_path / "features.csv"
+
+    def failing_features():
+        yield [1.0, 2.0]
+        raise RuntimeError("Processing failed")
+
+    with pytest.raises(RuntimeError, match="Processing failed"):
+        save_feature_vectors(failing_features(), path)
+
+    assert not path.exists()
+    assert list(tmp_path.iterdir()) == []
