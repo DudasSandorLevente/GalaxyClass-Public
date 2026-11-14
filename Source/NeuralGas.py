@@ -174,11 +174,6 @@ class NeuralGasEpoch:
                     connection_strength[j][i] = connection_strength[i][j]
 
         return connection_strength
-
-    def calculateStrengt(self, selection, weight, connection, window):
-        """Calculate connection strengths between neurons."""
-        return self.calculateStrength(selection, weight, connection, window)
-
     
 class NeuralGas:
 
