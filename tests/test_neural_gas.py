@@ -562,3 +562,136 @@ def test_calculate_density_rejects_non_positive_window(window):
         neural_gas.calculateDensity(
             selection, weight, window=window
         )
+
+def test_calculate_density_handles_empty_weight():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.empty((0, 2), dtype=float)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    assert result.shape == (0, 3)
+    assert result.dtype == float
+    assert result.size == 0
+
+def test_calculate_density_with_single_neuron():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 3.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    assert result.shape == (1, 3)
+
+    np.testing.assert_allclose(
+        result[0], [0.5, 0.75, 1.0]
+    )
+
+def test_calculate_density_with_multiple_neurons():
+
+    selection = np.zeros((5, 5), dtype=np.uint8)
+    selection[1, 1] = 255
+    weight = np.array([[1.0, 1.0], [3.0, 3.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight,  window=1
+    )
+
+    np.testing.assert_allclose(
+        result,[[0.25, 0.25, 1.0 / 9.0], [0.75, 0.75, 0.0]]
+    )
+
+def test_calculate_density_with_empty_selection():
+
+    selection = np.zeros((5, 5), dtype=np.uint8)
+    weight = np.array([[1.0, 1.0],[2.0, 3.0], [4.0, 4.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result,[[0.25, 0.25, 0.0], [0.50, 0.75, 0.0], [1.00, 1.00, 0.0]]
+    )
+
+def test_calculate_density_with_full_selection():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [0.0, 0.0], [4.0, 4.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, [[0.5, 0.5, 1.0], [0.0, 0.0, 4.0 / 9.0], [1.0, 1.0, 4.0 / 9.0]]
+    )
+
+@pytest.mark.parametrize("window, expected_density", [(1, 1.0 / 9.0), (2, 1.0 / 25.0), (3, 1.0 / 49.0)])
+def test_calculate_density_with_different_window_sizes(window, expected_density):
+
+    selection = np.zeros((9, 9), dtype=np.uint8)
+    selection[4, 4] = 255
+    weight = np.array([[4.0, 4.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=window
+    )
+
+    np.testing.assert_allclose(
+        result[0], [0.5, 0.5, expected_density]
+    )
+
+def test_calculate_density_preserves_row_column_order():
+
+    selection = np.zeros((6, 10), dtype=np.uint8)
+    selection[2, 7] = 255
+    weight = np.array([[2.0, 7.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result[0], [2.0 / 5.0, 7.0 / 9.0, 1.0 / 9.0]
+    )
+
+def test_calculate_density_rounds_fractional_coordinates():
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    selection[2, 4] = 255
+    weight = np.array([[2.4, 3.6]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result[0], [2.4 / 6.0, 3.6 / 6.0, 1.0 / 9.0]
+    )
+
+def test_calculate_density_rounds_half_coordinates_to_even():
+
+    selection = np.zeros((9, 9), dtype=np.uint8)
+    selection[2, 4] = 255
+    weight = np.array([[2.5, 3.5]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    result = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    np.testing.assert_allclose(
+        result[0], [2.5 / 8.0, 3.5 / 8.0, 1.0 / 9.0]
+    )
