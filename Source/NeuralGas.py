@@ -259,6 +259,16 @@ class NeuralGas:
     
         self._rng = np.random.default_rng(random_state)
 
+    @staticmethod
+    def _schedule_parameter(initial, final, step, total_steps):
+        """Exponentially interpolate between initial and final values."""
+        if total_steps == 1:
+            return float(final)
+
+        progress = step / (total_steps - 1)
+
+        return initial * (final / initial) ** progress
+
     def __distance(self, x, w):
         return np.linalg.norm(x - w, axis=1)
 
@@ -337,9 +347,15 @@ class NeuralGas:
                 SortOrder = np.argsort(d)       # Get indices of neurons sorted by distance
 
                 # Calculate parameters
-                eps = self.__epsilon_initial * (self.__epsilon_final / self.__epsilon_initial) ** (tt / tmax)
-                lam = self.__lambda_initial * (self.__lambda_final / self.__lambda_initial) ** (tt / tmax)
-                T = self.__T_initial * (self.__T_final / self.__T_initial) ** (tt / tmax)
+                eps = self._schedule_parameter(
+                    self.__epsilon_initial, self.__epsilon_final, tt, tmax
+                )
+                lam = self._schedule_parameter(
+                    self.__lambda_initial, self.__lambda_final, tt, tmax
+                )
+                T = self._schedule_parameter(
+                    self.__T_initial, self.__T_final, tt, tmax
+                )
 
                 # Adaptation
                 for ki in range(self.__N):

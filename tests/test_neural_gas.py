@@ -1936,3 +1936,56 @@ def test_fit_does_not_modify_input_data():
     gas.fit(data, PlotFlag=False)
 
     np.testing.assert_array_equal(data, original_data)
+
+def test_schedule_parameter_reaches_exact_endpoints():
+
+    from Source.NeuralGas import NeuralGas
+
+    assert NeuralGas._schedule_parameter(
+        initial=0.5, final=0.1, step=0, total_steps=10
+    ) == pytest.approx(0.5)
+
+    assert NeuralGas._schedule_parameter(
+        initial=0.5, final=0.1, step=9, total_steps=10
+    ) == pytest.approx(0.1)
+
+def test_fit_uses_schedule_for_all_parameters(monkeypatch):
+
+    params = {
+        "N": 2,
+        "MaxIt": 2,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 2.0,
+        "lambda_final": 0.5,
+        "T_initial": 3.0,
+        "T_final": 1.0,
+    }
+
+    calls = []
+    original = NeuralGas._schedule_parameter
+
+    def recording_schedule(initial, final, step, total_steps):
+        calls.append((initial, final, step, total_steps))
+        return original(initial, final, step, total_steps)
+
+    monkeypatch.setattr(
+        NeuralGas, "_schedule_parameter", staticmethod(recording_schedule),
+    )
+
+    gas = NeuralGas(params, random_state=42)
+
+    data = np.array([
+        [10.0, 20.0], [30.0, 40.0]
+    ])
+
+    gas.fit(data, PlotFlag=False)
+
+    assert calls == [
+        (initial, final, step, 4)
+        for step in range(4)
+        for initial, final in [
+            (0.5, 0.1), (2.0, 0.5), (3.0, 1.0)
+        ]
+    ]
+
