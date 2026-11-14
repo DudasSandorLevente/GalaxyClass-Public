@@ -116,6 +116,59 @@ class NeuralGasEpoch:
             
     def calculateStrengt(self, selection, weight, connection, window):
 
+        # window validation
+        if (
+            isinstance(window, (bool, np.bool_))
+            or not isinstance(window, (int, np.integer))
+            or window <= 0
+        ):
+            raise ValueError("window must be a positive integer")
+
+        # selection validation
+        if not isinstance(selection, np.ndarray):
+            raise ValueError("selection must be a NumPy array")
+        if selection.ndim != 2:
+            raise ValueError("selection must be a 2D array")
+        if not (
+            np.issubdtype(selection.dtype, np.integer)
+            or np.issubdtype(selection.dtype, np.floating)
+        ):
+            raise ValueError("selection must have a real numeric dtype")
+        if not np.all(np.isfinite(selection)):
+            raise ValueError("selection must contain only finite values")
+
+        if selection.shape[0] < 2 or selection.shape[1] < 2:
+            raise ValueError("image dimensions must be at least 2x2")
+
+        # weight validation
+        if not isinstance(weight, np.ndarray):
+            raise ValueError("weight must be a NumPy array")
+        if weight.ndim != 2 or weight.shape[1] != 2:
+            raise ValueError("weight must have shape (N, 2)")
+        if not (
+            np.issubdtype(weight.dtype, np.integer)
+            or np.issubdtype(weight.dtype, np.floating)
+        ):
+            raise ValueError("weight must have a real numeric dtype")
+        if not np.all(np.isfinite(weight)):
+            raise ValueError("weight must contain only finite values")
+
+        # connection validation
+        if not isinstance(connection, np.ndarray):
+            raise ValueError("connection must be a NumPy array")
+        if not (
+            np.issubdtype(connection.dtype, np.integer)
+            or np.issubdtype(connection.dtype, np.floating)
+        ):
+            raise ValueError("connection must have a real numeric dtype")
+        if not np.all(np.isfinite(connection)):
+            raise ValueError("connection must contain only finite values")
+        if connection.shape != (len(weight), len(weight)):
+            raise ValueError(
+                "connection must have shape (N, N), "
+                "where N is the number of neurons"
+            )
+
         shape = connection.shape
         connection_strength = np.zeros(shape, dtype=float)
         size_i, size_j = connection.shape

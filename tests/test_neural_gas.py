@@ -695,3 +695,367 @@ def test_calculate_density_rounds_half_coordinates_to_even():
     np.testing.assert_allclose(
         result[0], [2.5 / 8.0, 3.5 / 8.0, 1.0 / 9.0]
     )
+
+def test_calculate_strength_with_single_connection():
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+
+    selection[1, 1] = 255
+    selection[1, 2] = 255
+    selection[5, 5] = 255
+
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, [[0.0, 1.0 / 9.0], [1.0 / 9.0, 0.0]]
+    )
+
+def test_calculate_strength_without_connections():
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0],  [3.0, 3.0], [5.0, 5.0]])
+    connection = np.zeros((3, 3), dtype=int)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result,np.zeros((3, 3))
+    )
+
+def test_calculate_strength_with_multiple_connections():
+
+    selection = np.zeros((9, 9), dtype=np.uint8)
+
+    # Első neuron: 3 kijelölt pixel
+    selection[1, 1] = 255
+    selection[1, 2] = 255
+    selection[2, 1] = 255
+
+    # Második neuron: 2 kijelölt pixel
+    selection[4, 4] = 255
+    selection[4, 5] = 255
+
+    # Harmadik neuron: 1 kijelölt pixel
+    selection[7, 7] = 255
+
+    weight = np.array([[1.0, 1.0], [4.0, 4.0], [7.0, 7.0]])
+    connection = np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, [[0.0, 2.0 / 9.0, 1.0 / 9.0], [2.0 / 9.0, 0.0, 1.0 / 9.0], [1.0 / 9.0, 1.0 / 9.0, 0.0]]
+    )
+
+def test_calculate_strength_with_missing_connection():
+
+    selection = np.zeros((9, 9), dtype=np.uint8)
+
+    selection[1, 1] = 255
+    selection[4, 4] = 255
+    selection[7, 7] = 255
+
+    weight = np.array([[1.0, 1.0], [4.0, 4.0], [7.0, 7.0]])
+
+    # Csak a 0–1 és az 1–2 kapcsolat létezik.
+    connection = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, [[0.0, 1.0 / 9.0, 0.0], [1.0 / 9.0, 0.0, 1.0 / 9.0], [0.0, 1.0 / 9.0, 0.0]]
+    )
+
+def test_calculate_strength_with_different_connection_values():
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+
+    selection[1, 1] = 255
+    selection[5, 5] = 255
+
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    for connection_value in [1, 2, 5, 10]:
+        connection = np.array([[0, connection_value], [connection_value, 0]])
+        result = neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+        np.testing.assert_allclose(
+            result,  [[0.0, 1.0 / 9.0], [1.0 / 9.0, 0.0]]
+        )
+
+@pytest.mark.parametrize("connection_value", [-1, -2, -10])
+def test_calculate_strength_with_negative_connection_values(connection_value):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, connection_value], [connection_value, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection,  window=1
+    )
+
+    np.testing.assert_allclose(
+        result, np.zeros((2, 2))
+    )
+
+def test_calculate_strength_with_asymmetric_connections():
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    selection[1, 1] = 255
+    selection[5, 5] = 255
+
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    connection = np.array([[0, 1], [0, 0]])
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, [[0.0, 1.0 / 9.0], [1.0 / 9.0, 0.0]]
+    )
+
+def test_calculate_strength_with_lower_triangle_connection():
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    selection[1, 1] = 255
+    selection[5, 5] = 255
+
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    connection = np.array([[0, 0], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_allclose(
+        result, np.zeros((2, 2))
+    )
+
+def test_calculate_strength_with_empty_weights():
+
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.empty((0, 2), dtype=float)
+    connection = np.empty((0, 0), dtype=int)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection,  weight, connection, window=1
+    )
+
+    assert isinstance(result, np.ndarray)
+    assert result.shape == (0, 0)
+    assert result.dtype == float
+
+@pytest.mark.parametrize("connection", [np.zeros((2, 3)), np.zeros((3, 2)), np.zeros((3, 3)), np.zeros((1, 1))])
+def test_calculate_strength_rejects_invalid_connection_shape(connection):
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="connection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("connection", [None, [], [[0, 1], [1, 0]], "invalid"])
+def test_calculate_strength_rejects_non_array_connection(connection):
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="connection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("connection", [
+    np.array([["0", "1"], ["1", "0"]]),
+    np.array([[None, None], [None, None]], dtype=object),
+    np.array([[0j, 1j], [1j, 0j]]),
+    np.array([[False, True], [True, False]])
+])
+def test_calculate_strength_rejects_non_numeric_connection(connection):
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="connection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_calculate_strength_rejects_non_finite_connection(invalid_value):
+
+    selection = np.zeros((7, 7), dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [5.0, 5.0]])
+    connection = np.array([[0.0, invalid_value], [invalid_value, 0.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="connection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("window", [0, -1, 1.5, True, False, None, "2"])
+def test_calculate_strength_rejects_invalid_window(window):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="window"):
+        neural_gas.calculateStrengt(
+            selection,  weight, connection, window=window
+        )
+
+@pytest.mark.parametrize("selection", [None, [], [[0, 255], [255, 0]], "invalid"])
+def test_calculate_strength_rejects_non_array_selection(selection):
+
+    weight = np.array([[1.0, 1.0], [3.0, 3.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("selection", [np.array([0, 255, 0]), np.zeros((3, 3, 3), dtype=np.uint8)])
+def test_calculate_strength_rejects_invalid_selection_dimensions(selection):
+
+    weight = np.array([[1.0, 1.0], [2.0, 2.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("selection", [
+    np.full((7, 7), "x", dtype=str),
+    np.full((7, 7), 1 + 2j, dtype=complex),
+    np.full((7, 7), None, dtype=object)
+])
+def test_calculate_strength_rejects_non_numeric_selection(selection):
+
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf])
+def test_calculate_strength_rejects_non_finite_selection(invalid_value):
+
+    selection = np.full((7, 7), 255.0)
+    selection[3, 3] = invalid_value
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("shape", [(0, 5), (5, 0), (1, 5), (5, 1), (1, 1)])
+def test_calculate_strength_rejects_too_small_selection(shape):
+
+    selection = np.zeros(shape, dtype=np.uint8)
+    weight = np.array([[0.0, 0.0], [0.0, 0.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="image dimensions"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("weight", [None, [], [[1.0, 1.0], [3.0, 3.0]], "invalid"])
+def test_calculate_strength_rejects_non_array_weight(weight):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection,  window=1
+        )
+
+@pytest.mark.parametrize("weight", [
+    np.array([1.0, 2.0]),
+    np.zeros((2, 3)),
+    np.zeros((2, 1)),
+    np.zeros((2, 2, 2))
+])
+def test_calculate_strength_rejects_invalid_weight_shape(weight):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    connection = np.zeros((len(weight), len(weight)), dtype=int)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("weight", [
+    np.array([["1", "2"], ["3", "4"]]),
+    np.array([[1 + 2j, 2 + 3j], [3 + 4j, 4 + 5j]]),
+    np.array([[None, None], [None, None]], dtype=object)
+])
+def test_calculate_strength_rejects_non_numeric_weight(weight):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    connection = np.zeros((2, 2), dtype=int)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf,  -np.inf])
+def test_calculate_strength_rejects_non_finite_weight(invalid_value):
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [4.0, invalid_value]])
+    connection = np.zeros((2, 2), dtype=int)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="weight"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
