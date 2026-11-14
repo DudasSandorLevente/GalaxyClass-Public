@@ -1215,3 +1215,23 @@ def test_density_and_strength_accept_selection_boundaries(pixel_value):
     np.testing.assert_allclose(
         strength[0, 1], pixel_value / 255.0
     )
+
+def test_calculate_strength_matches_legacy_method():
+
+    import numpy as np
+    from Source.NeuralGas import NeuralGasEpoch
+
+    epoch = NeuralGasEpoch(gray_image=np.zeros((5, 5), dtype=np.uint8))
+    selection = np.full((5, 5), 255, dtype=np.uint8)
+    weight = np.array([[1.0, 1.0], [3.0, 3.0]])
+    connection = np.array([[0, 1], [1, 0]])
+
+    expected = epoch.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    actual = epoch.calculateStrength(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_array_equal(actual, expected)

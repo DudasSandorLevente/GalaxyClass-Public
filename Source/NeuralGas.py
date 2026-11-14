@@ -107,6 +107,26 @@ class NeuralGasEpoch:
         ):
             raise ValueError("window must be a positive integer")
 
+    @staticmethod
+    def _validate_connection(connection, weight):
+        if not isinstance(connection, np.ndarray):
+            raise ValueError("connection must be a NumPy array")
+
+        if not (
+            np.issubdtype(connection.dtype, np.integer)
+            or np.issubdtype(connection.dtype, np.floating)
+        ):
+            raise ValueError("connection must have a real numeric dtype")
+
+        if not np.all(np.isfinite(connection)):
+            raise ValueError("connection must contain only finite values")
+
+        if connection.shape != (len(weight), len(weight)):
+            raise ValueError(
+                "connection must have shape (N, N), "
+                "where N is the number of neurons"
+            )
+
     def calculateDensity(self, selection, weight, window):
 
         # window validation
@@ -127,7 +147,7 @@ class NeuralGasEpoch:
 
         return weight_density
 
-    def calculateStrengt(self, selection, weight, connection, window):
+    def calculateStrength(self, selection, weight, connection, window):
 
         # window validation
         self._validate_window(window)
@@ -139,20 +159,7 @@ class NeuralGasEpoch:
         self._validate_weight(weight)
 
         # connection validation
-        if not isinstance(connection, np.ndarray):
-            raise ValueError("connection must be a NumPy array")
-        if not (
-            np.issubdtype(connection.dtype, np.integer)
-            or np.issubdtype(connection.dtype, np.floating)
-        ):
-            raise ValueError("connection must have a real numeric dtype")
-        if not np.all(np.isfinite(connection)):
-            raise ValueError("connection must contain only finite values")
-        if connection.shape != (len(weight), len(weight)):
-            raise ValueError(
-                "connection must have shape (N, N), "
-                "where N is the number of neurons"
-            )
+        self._validate_connection(connection, weight)
 
         shape = connection.shape
         connection_strength = np.zeros(shape, dtype=float)
@@ -167,6 +174,11 @@ class NeuralGasEpoch:
                     connection_strength[j][i] = connection_strength[i][j]
 
         return connection_strength
+
+    def calculateStrengt(self, selection, weight, connection, window):
+        """Calculate connection strengths between neurons."""
+        return self.calculateStrength(selection, weight, connection, window)
+
     
 class NeuralGas:
 
