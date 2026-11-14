@@ -1059,3 +1059,159 @@ def test_calculate_strength_rejects_non_finite_weight(invalid_value):
         neural_gas.calculateStrengt(
             selection, weight, connection, window=1
         )
+
+def test_calculate_strength_returns_float_array():
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    weight = np.array([[2, 2], [4, 4]], dtype=np.int32)
+    connection = np.array([[0, 1], [1, 0]], dtype=np.int32)
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    assert isinstance(result, np.ndarray)
+    assert np.issubdtype(result.dtype, np.floating)
+    assert result.shape == (2, 2)
+    assert np.all(np.isfinite(result))
+
+def test_calculate_strength_returns_symmetric_matrix():
+
+    selection = np.full((9, 9), 255, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [4.0, 4.0], [6.0, 6.0]])
+    connection = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_array_equal(result, result.T)
+
+    assert result[0, 1] > 0
+    assert result[1, 2] > 0
+    assert result[0, 2] == 0
+
+def test_calculate_strength_does_not_modify_inputs():
+
+    selection = np.full((7, 7), 255, dtype=np.uint8)
+    selection[0, 0] = 0
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1],  [1, 0]])
+    selection_before = selection.copy()
+    weight_before = weight.copy()
+    connection_before = connection.copy()
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    np.testing.assert_array_equal(
+        selection, selection_before
+    )
+    np.testing.assert_array_equal(
+        weight, weight_before
+    )
+    np.testing.assert_array_equal(
+        connection, connection_before
+    )
+
+def test_calculate_strength_values_are_between_zero_and_one():
+
+    selection = np.zeros((9, 9), dtype=np.uint8)
+
+    selection[1:4, 1:4] = 255
+    selection[5:8, 5:8] = 128
+
+    weight = np.array([[2.0, 2.0], [4.0, 4.0], [6.0, 6.0]])
+    connection = np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    result = neural_gas.calculateStrengt(
+        selection, weight, connection, window=1
+    )
+
+    assert np.all(result >= 0.0)
+    assert np.all(result <= 1.0)
+
+@pytest.mark.parametrize("invalid_value", [-1, -0.5, -255])
+def test_calculate_strength_rejects_negative_selection(invalid_value,):
+
+    selection = np.full((7, 7), 255.0)
+    selection[3, 3] = invalid_value
+
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [256, 255.5, 1000])
+def test_calculate_strength_rejects_selection_above_255(invalid_value):
+
+    selection = np.full((7, 7), 255.0)
+    selection[3, 3] = invalid_value
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateStrengt(
+            selection, weight, connection, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [-1, -0.5, -255])
+def test_calculate_density_rejects_negative_selection(invalid_value):
+
+    selection = np.full((7, 7), 255.0)
+    selection[3, 3] = invalid_value
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("invalid_value", [256, 255.5, 1000])
+def test_calculate_density_rejects_selection_above_255(invalid_value):
+
+    selection = np.full((7, 7), 255.0)
+    selection[3, 3] = invalid_value
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+
+    with pytest.raises(ValueError, match="selection"):
+        neural_gas.calculateDensity(
+            selection, weight, window=1
+        )
+
+@pytest.mark.parametrize("pixel_value", [0, 255])
+def test_density_and_strength_accept_selection_boundaries(pixel_value):
+
+    selection = np.full((7, 7), pixel_value, dtype=np.uint8)
+    weight = np.array([[2.0, 2.0], [4.0, 4.0]])
+    connection = np.array([[0, 1], [1, 0]])
+    neural_gas = NeuralGasEpoch.__new__(NeuralGasEpoch)
+    density = neural_gas.calculateDensity(
+        selection, weight, window=1
+    )
+
+    strength = neural_gas.calculateStrengt(
+        selection,  weight, connection, window=1
+    )
+
+    assert np.all(np.isfinite(density))
+    assert np.all(np.isfinite(strength))
+
+    np.testing.assert_allclose(
+        density[:, 2], pixel_value / 255.0
+    )
+
+    np.testing.assert_allclose(
+        strength[0, 1], pixel_value / 255.0
+    )

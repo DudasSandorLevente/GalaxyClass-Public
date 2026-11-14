@@ -62,8 +62,44 @@ class NeuralGasEpoch:
 
         return  np.sum(dataWindow/255.0, dtype=float)/(wSize*wSize)
 
-    def calculateDensity(self, selection, weight, window):
+    @staticmethod
+    def _validate_selection(selection):
 
+        if not isinstance(selection, np.ndarray):
+            raise ValueError("selection must be a NumPy array")
+        if selection.ndim != 2:
+            raise ValueError("selection must be a 2D array")
+        if not (
+            np.issubdtype(selection.dtype, np.integer)
+            or np.issubdtype(selection.dtype, np.floating)
+        ):
+            raise ValueError("selection must have a real numeric dtype")
+        if not np.all(np.isfinite(selection)):
+            raise ValueError("selection must contain only finite values")
+        if np.any(selection < 0):
+            raise ValueError("selection must contain non-negative values")
+        if np.any(selection > 255):
+            raise ValueError("selection values must not exceed 255")
+        if selection.shape[0] < 2 or selection.shape[1] < 2:
+            raise ValueError("image dimensions must be at least 2x2")
+
+    @staticmethod
+    def _validate_weight(weight):
+
+        if not isinstance(weight, np.ndarray):
+            raise ValueError("weight must be a NumPy array")
+        if weight.ndim != 2 or weight.shape[1] != 2:
+            raise ValueError("weight must have shape (N, 2)")
+        if not (
+            np.issubdtype(weight.dtype, np.integer)
+            or np.issubdtype(weight.dtype, np.floating)
+        ):
+            raise ValueError("weight must have a real numeric dtype")
+        if not np.all(np.isfinite(weight)):
+            raise ValueError("weight must contain only finite values")
+
+    @staticmethod
+    def _validate_window(window):
         if (
             isinstance(window, (bool, np.bool_))
             or not isinstance(window, (int, np.integer))
@@ -71,38 +107,16 @@ class NeuralGasEpoch:
         ):
             raise ValueError("window must be a positive integer")
 
-        if not isinstance(selection, np.ndarray):
-            raise ValueError("selection must be a NumPy array")
+    def calculateDensity(self, selection, weight, window):
 
-        if selection.ndim != 2:
-            raise ValueError("selection must be a 2D array")
+        # window validation
+        self._validate_window(window)
 
-        if not (
-            np.issubdtype(selection.dtype, np.integer)
-            or np.issubdtype(selection.dtype, np.floating)
-        ):
-            raise ValueError("selection must have a real numeric dtype")
+        # selection validation
+        self._validate_selection(selection)
 
-        if not np.all(np.isfinite(selection)):
-            raise ValueError("selection must contain only finite values")
-
-        if selection.shape[0] < 2 or selection.shape[1] < 2:
-            raise ValueError("image dimensions must be at least 2x2")
-
-        if not isinstance(weight, np.ndarray):
-            raise ValueError("weight must be a NumPy array")
-
-        if weight.ndim != 2 or weight.shape[1] != 2:
-            raise ValueError("weight must have shape (N, 2)")
-
-        if not (
-            np.issubdtype(weight.dtype, np.integer)
-            or np.issubdtype(weight.dtype, np.floating)
-        ):
-            raise ValueError("weight must have a real numeric dtype")
-
-        if not np.all(np.isfinite(weight)):
-            raise ValueError("weight must contain only finite values")
+        # weight validation
+        self._validate_weight(weight)
 
         n = len(weight)
         weight_density = np.zeros((n, 3), dtype=float)
@@ -112,46 +126,17 @@ class NeuralGasEpoch:
             weight_density[i][2] = self.__calculateWindowSum(selection, weight[i], window)
 
         return weight_density
- 
-            
+
     def calculateStrengt(self, selection, weight, connection, window):
 
         # window validation
-        if (
-            isinstance(window, (bool, np.bool_))
-            or not isinstance(window, (int, np.integer))
-            or window <= 0
-        ):
-            raise ValueError("window must be a positive integer")
+        self._validate_window(window)
 
         # selection validation
-        if not isinstance(selection, np.ndarray):
-            raise ValueError("selection must be a NumPy array")
-        if selection.ndim != 2:
-            raise ValueError("selection must be a 2D array")
-        if not (
-            np.issubdtype(selection.dtype, np.integer)
-            or np.issubdtype(selection.dtype, np.floating)
-        ):
-            raise ValueError("selection must have a real numeric dtype")
-        if not np.all(np.isfinite(selection)):
-            raise ValueError("selection must contain only finite values")
-
-        if selection.shape[0] < 2 or selection.shape[1] < 2:
-            raise ValueError("image dimensions must be at least 2x2")
+        self._validate_selection(selection)
 
         # weight validation
-        if not isinstance(weight, np.ndarray):
-            raise ValueError("weight must be a NumPy array")
-        if weight.ndim != 2 or weight.shape[1] != 2:
-            raise ValueError("weight must have shape (N, 2)")
-        if not (
-            np.issubdtype(weight.dtype, np.integer)
-            or np.issubdtype(weight.dtype, np.floating)
-        ):
-            raise ValueError("weight must have a real numeric dtype")
-        if not np.all(np.isfinite(weight)):
-            raise ValueError("weight must contain only finite values")
+        self._validate_weight(weight)
 
         # connection validation
         if not isinstance(connection, np.ndarray):
