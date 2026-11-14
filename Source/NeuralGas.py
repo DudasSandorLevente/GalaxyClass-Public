@@ -62,6 +62,17 @@ class NeuralGasEpoch:
 
         return  np.sum(dataWindow/255.0, dtype=float)/(wSize*wSize)
 
+    def _calculate_local_densities(self, selection, weight, window):
+
+        """Calculate local density for each neuron."""
+        return np.array(
+            [
+                self.__calculateWindowSum(selection, item, window)
+                for item in weight
+            ],
+            dtype=float
+        )
+
     @staticmethod
     def _validate_selection(selection):
 
@@ -140,10 +151,15 @@ class NeuralGasEpoch:
 
         n = len(weight)
         weight_density = np.zeros((n, 3), dtype=float)
-        for i in range(n):
-            weight_density[i][0] = float(weight[i][0]) / (selection.shape[0] - 1)
-            weight_density[i][1] = float(weight[i][1]) / (selection.shape[1] - 1)
-            weight_density[i][2] = self.__calculateWindowSum(selection, weight[i], window)
+
+        # Normalize row and column coordinates.
+        image_size = np.array(selection.shape, dtype=float) - 1
+        weight_density[:, :2] = weight / image_size
+
+        # Calculate local densities.
+        weight_density[:, 2] = self._calculate_local_densities(
+            selection, weight, window
+        )
 
         return weight_density
 
