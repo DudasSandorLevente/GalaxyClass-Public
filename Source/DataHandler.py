@@ -2,6 +2,25 @@
 import numpy as np
 import h5py as h5
 
+def split_dataset_indices(data_size, train_size, random_state=None):
+
+    """Split dataset indices into reproducible train and test sets."""
+
+    if data_size < 2:
+        raise ValueError("data_size must be at least 2")
+    if not 1 <= train_size < data_size:
+        raise ValueError(
+            "train_size must be between 1 and data_size - 1"
+        )
+
+    rng = np.random.default_rng(random_state)
+    indices = rng.permutation(data_size)
+
+    train_indices = indices[:train_size]
+    test_indices = indices[train_size:]
+
+    return train_indices, test_indices
+
 class DataHandler:
 
     def __init__(self, path, random_state=None):
