@@ -127,4 +127,23 @@ def save_feature_vectors(feature_vectors, path):
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
+def create_neural_gas_params(neuron_count=80):
+
+    """Create default Neural Gas training parameters."""
+
+    if not isinstance(neuron_count, (int, np.integer)) or isinstance(neuron_count, (bool, np.bool_)):
+        raise TypeError("neuron_count must be an integer")
+    if neuron_count < 2:
+        raise ValueError("neuron_count must be at least 2")
+
+    return {
+        "N": neuron_count,
+        "MaxIt": 10,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 10,
+        "lambda_final": 1,
+        "T_initial": 1,
+        "T_final": 8,
+    }
 

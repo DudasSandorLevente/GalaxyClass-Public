@@ -4,7 +4,8 @@ import pytest
 from Source.FeatureExtraction import (
     feature_vector_length,
     build_feature_vector,
-    extract_galaxy_features
+    extract_galaxy_features,
+    create_neural_gas_params
 )
 
 @pytest.mark.parametrize(
@@ -195,3 +196,40 @@ def test_build_feature_vector_rejects_non_finite_connections(invalid_value):
             weight_density=weight_density,
             connection_strength=connection_strength,
         )
+
+def test_create_neural_gas_params():
+
+    params = create_neural_gas_params(neuron_count=80)
+
+    assert params == {
+        "N": 80,
+        "MaxIt": 10,
+        "epsilon_initial": 0.5,
+        "epsilon_final": 0.1,
+        "lambda_initial": 10,
+        "lambda_final": 1,
+        "T_initial": 1,
+        "T_final": 8,
+    }
+
+@pytest.mark.parametrize("neuron_count", [2, 10, 40, 120])
+def test_create_neural_gas_params_supports_different_neuron_counts(neuron_count):
+
+    params = create_neural_gas_params(neuron_count=neuron_count)
+
+    assert params["N"] == neuron_count
+    assert params["MaxIt"] == 10
+    assert params["epsilon_initial"] == 0.5
+    assert params["epsilon_final"] == 0.1
+
+@pytest.mark.parametrize("neuron_count", [-1, 0, 1])
+def test_create_neural_gas_params_rejects_invalid_neuron_count(neuron_count):
+
+    with pytest.raises(ValueError, match="neuron_count must be at least 2"):
+        create_neural_gas_params(neuron_count=neuron_count)
+
+@pytest.mark.parametrize("neuron_count", [2.5, 10.0, 80.5])
+def test_create_neural_gas_params_rejects_float_neuron_count(neuron_count):
+
+    with pytest.raises(TypeError,match="neuron_count must be an integer"):
+        create_neural_gas_params(neuron_count=neuron_count)
