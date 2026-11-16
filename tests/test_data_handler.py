@@ -1,6 +1,8 @@
 import numpy as np
+import pytest
 
 from Source.DataHandler import DataHandler
+from types import SimpleNamespace
 
 
 def test_select_random_is_reproducible(monkeypatch):
@@ -17,6 +19,9 @@ def test_select_random_is_reproducible(monkeypatch):
 
     first = DataHandler("unused", random_state=42)
     second = DataHandler("unused", random_state=42)
+
+    first._h5_file = SimpleNamespace(id=SimpleNamespace(valid=True))
+    second._h5_file = SimpleNamespace(id=SimpleNamespace(valid=True))
 
     first_selection = first.selectRandom(5)
     second_selection = second.selectRandom(5)
@@ -39,6 +44,7 @@ def test_select_random_without_replacement(monkeypatch):
     )
 
     handler = DataHandler("unused", random_state=42)
+    handler._h5_file = SimpleNamespace(id=SimpleNamespace(valid=True))
 
     images, labels, *_ = handler.selectRandom(10)
 
@@ -58,6 +64,7 @@ def test_select_random_by_ids_without_replacement(monkeypatch):
     )
 
     handler = DataHandler("unused", random_state=42)
+    handler._h5_file = SimpleNamespace(id=SimpleNamespace(valid=True))
 
     ids = np.arange(10)[::-1]
 
@@ -86,3 +93,108 @@ def test_data_handler_exposes_dataset_size(monkeypatch):
     handler = DataHandler("unused", random_state=42)
 
     assert handler.size == 10
+
+def test_data_handler_does_not_load_all_images_on_init(tmp_path, monkeypatch):
+
+    import h5py
+    from Source.DataHandler import DataHandler
+
+    dataset_path = tmp_path / "Galaxy"
+    dataset_path.mkdir()
+
+    with h5py.File(dataset_path / "Galaxy10_DECals.h5", "w") as file:
+        file.create_dataset("images", data=np.zeros((3, 4, 4, 3)))
+        for name in ("ans", "ra", "dec", "pxscale", "redshift"):
+            file.create_dataset(name, data=np.zeros(3))
+
+    original_array = np.array
+
+    def tracked_array(obj, *args, **kwargs):
+        if isinstance(obj, h5py.Dataset) and obj.name == "/images":
+            raise AssertionError("All images loaded during initialization")
+        return original_array(obj, *args, **kwargs)
+
+    monkeypatch.setattr(np, "array", tracked_array)
+
+    handler = DataHandler(str(dataset_path))
+
+    assert handler.size == 3
+
+def test_data_handler_close_releases_hdf5_file(tmp_path):
+
+    import h5py
+    from Source.DataHandler import DataHandler
+
+    dataset_path = tmp_path / "Galaxy"
+    dataset_path.mkdir()
+
+    with h5py.File(dataset_path / "Galaxy10_DECals.h5", "w") as file:
+        file.create_dataset("images", data=np.zeros((3, 4, 4, 3)))
+        for name in ("ans", "ra", "dec", "pxscale", "redshift"):
+            file.create_dataset(name, data=np.zeros(3))
+
+    handler = DataHandler(str(dataset_path))
+
+    assert handler._h5_file.id.valid
+
+    handler.close()
+
+    assert not handler._h5_file.id.valid
+
+def test_data_handler_context_manager_closes_file(tmp_path):
+
+    import h5py
+    from Source.DataHandler import DataHandler
+
+    dataset_path = tmp_path / "Galaxy"
+    dataset_path.mkdir()
+
+    with h5py.File(dataset_path / "Galaxy10_DECals.h5", "w") as file:
+        file.create_dataset("images", data=np.zeros((3, 4, 4, 3)))
+        for name in ("ans", "ra", "dec", "pxscale", "redshift"):
+            file.create_dataset(name, data=np.zeros(3))
+
+    with DataHandler(str(dataset_path)) as handler:
+        assert handler.size == 3
+        assert handler._h5_file.id.valid
+
+    assert not handler._h5_file.id.valid
+
+def test_data_handler_context_manager_closes_file_on_exception(tmp_path):
+
+    import h5py
+    from Source.DataHandler import DataHandler
+
+    dataset_path = tmp_path / "Galaxy"
+    dataset_path.mkdir()
+
+    with h5py.File(dataset_path / "Galaxy10_DECals.h5", "w") as file:
+        file.create_dataset("images", data=np.zeros((3, 4, 4, 3)))
+        for name in ("ans", "ra", "dec", "pxscale", "redshift"):
+            file.create_dataset(name, data=np.zeros(3))
+
+    with pytest.raises(RuntimeError, match="Processing failed"):
+        with DataHandler(str(dataset_path)) as handler:
+            assert handler._h5_file.id.valid
+            raise RuntimeError("Processing failed")
+
+    assert not handler._h5_file.id.valid
+
+def test_data_handler_rejects_selection_after_close(tmp_path):
+
+    import h5py
+    from Source.DataHandler import DataHandler
+
+    dataset_path = tmp_path / "Galaxy"
+    dataset_path.mkdir()
+
+    with h5py.File(dataset_path / "Galaxy10_DECals.h5", "w") as file:
+        file.create_dataset("images", data=np.zeros((3, 4, 4, 3)))
+        for name in ("ans", "ra", "dec", "pxscale", "redshift"):
+            file.create_dataset(name, data=np.zeros(3))
+
+    handler = DataHandler(str(dataset_path))
+    handler.close()
+
+    with pytest.raises(RuntimeError, match="DataHandler is closed"):
+        handler.selectTests(np.array([0]))

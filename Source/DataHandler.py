@@ -36,27 +36,35 @@ class DataHandler:
 
     def __select(self, idx):
 
-        length = idx.shape[0]
+        if not self._h5_file.id.valid:
+            raise RuntimeError("DataHandler is closed")
+
         images = np.empty(
-            (length, *self.__images.shape[1:]), dtype=self.__images.dtype,
+            (len(idx), *self.__images.shape[1:]), dtype=self.__images.dtype,
         )
-        labels = np.zeros((length), dtype=float)
-        ascension = np.zeros((length), dtype=float)
-        declination = np.zeros((length), dtype=float)
-        scale = np.zeros((length), dtype=float)
-        redshift = np.zeros((length), dtype=float)
 
-        print("idx:", idx)
         for i, r in enumerate(idx):
-            images[i]      = self.__images[r]
-            labels[i]      = self.__labels[r]
-            ascension[i]   = self.__ascension[r]
-            declination[i] = self.__declination[r]
-            scale[i]       = self.__scale[r]
-            redshift[i]    = self.__redshift[r]
+            images[i] = self.__images[r]
 
-            #rint("lbl[", r, "]: ", labels[i])
+        labels = self.__labels[idx]
+        ascension = self.__ascension[idx]
+        declination = self.__declination[idx]
+        scale = self.__scale[idx]
+        redshift = self.__redshift[idx]
+
         return images, labels, ascension, declination, scale, redshift
+
+    def close(self):
+        """Close the underlying HDF5 file."""
+        self._h5_file.close()
+
+    def __enter__(self):
+        """Return the DataHandler instance."""
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        """Close the HDF5 file when leaving the context."""
+        self.close()
 
     def selectRandomByIds(self, bottom, top, length, ids):
         ranIdx = self._rng.choice(
@@ -76,21 +84,20 @@ class DataHandler:
     def __loadDataSet(self, path):
 
         file_path = path + '/Galaxy10_DECals.h5'
-        print("Loading:", file_path)
+        self._h5_file = h5.File(file_path, 'r')
 
-        with h5.File(file_path, 'r') as f:
+        try:
+            f = self._h5_file
 
-            print("List of top-level structures:", list(f.keys()))
-            
-            images      = np.array(f['images'])
-            labels      = np.array(f['ans'])
-
-            ascension   = np.array(f['ra'])
+            images = f['images']
+            labels = np.array(f['ans'])
+            ascension = np.array(f['ra'])
             declination = np.array(f['dec'])
-            scale       = np.array(f['pxscale'])
-            redshift    = np.array(f['redshift'])
+            scale = np.array(f['pxscale'])
+            redshift = np.array(f['redshift'])
 
-            print("Images shape:", images.shape)
-            print("Labels shape:", labels.shape)
-            
-            return images, labels, ascension, declination, scale, redshift  
+            return images, labels, ascension, declination, scale, redshift
+
+        except Exception:
+            self._h5_file.close()
+            raise
