@@ -23,3 +23,6 @@ Galaxy/*.h5
 Save/*.csv
 
 .pytest_cache/
+
+# Generated GalaxyClass artifacts
+/Cache/
