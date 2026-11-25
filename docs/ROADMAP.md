@@ -1,0 +1,47 @@
+# GalaxyClass – fejlesztési ütemterv
+
+Az ütemterv történeti alapja a GalaxyClass_devflow.pdf 514–580. lépése. A további feladatok sorrendje javaslat.
+
+## Az 581. lépés lezárva
+
+A medián imputert és a standardizálót a mentett train felosztás alapján illesztettük, majd a `Cache/splits/metadata_preprocessing.joblib` fájlba mentettük. A cella újrafuttatáskor visszatölti és ellenőrzi a meglévő mentést. Külön Python-folyamatban mindhárom felosztás transzformált metaadatai elemenként pontosan egyeztek a mentett tömbökkel. A részletes eredményeket a `DEVELOPMENT_STATUS.md` rögzíti.
+
+A következő számozott lépés 582. A konkrét feladat külön jóváhagyást igényel.
+
+## Teljes gráfgenerálás előkészítése
+
+A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
+
+- Az eredeti HDF5-adathalmaz azonosságának ellenőrzése még nincs megvalósítva.
+- A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
+- A meglévő batch-alapú gráfgenerálás, fingerprint és cache újrafelhasználása; a teljes futtatás előtt kis mintás ellenőrzés.
+- A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.
+- A többórás teljes generálást csak külön jóváhagyás után indítani. A cache-konfiguráció eltéréseit nem szabad figyelmen kívül hagyni.
+
+## Modell tanítása és értékelése
+
+A PDF 35. és 119. oldala szerint a baseline GalaxyGNN adatfolyama működik, de a modell még nincs betanítva. A funkcionális forward teszt nem bizonyít osztályozási teljesítményt.
+
+Javasolt sorrend:
+1. A teljes cache és a train/validation/test DataLoader ellenőrzése.
+2. Kis mintás tanítási próba, loss és gradiens ellenőrzése.
+3. Baseline tanítás, validáció és reprodukálható konfiguráció; a BatchAwareSampler esetén epochonként set_epoch(), shuffle=True nélkül.
+4. A végleges modell értékelése az elkülönített teszthalmazon. A metrikák, checkpointolás, hiperparaméterek és eszközhasználat részleteit külön egyeztetni kell.
+
+## Későbbi összehasonlító kísérletek
+
+A PDF 34–35. oldala három összehasonlítást javasol: csak gráf (GNN + MLP), csak metaadatok (MLP), illetve gráf + metaadatok (late fusion). Az égbolti koordináták felmérési torzítást hordozhatnak. A BatchAwareSampler tanulásra gyakorolt hatása még nem igazolt; ezt is érdemes vizsgálni.
+
+## Kutatási irányok – nem implementációs utasítások
+
+A PDF 18., 25., 35., 47. és 107. oldalán felvetett lehetőségek:
+- Topológia, geometria és explicit morfológiai jellemzők külön hozzájárulásának vizsgálata.
+- Lokális görbület, kiralitás/csavarodás, radiális eloszlás, anizotrópia, fokszámeloszlás, komponensek, ciklusok, lokális sűrűséggradiens.
+- Lokális node feature és globális galaxisszintű jellemzők összehasonlítása; élerősségek és alternatív pooling.
+- Forgatásfüggetlenség vizsgálata; a hiányzó redshift jelzőváltozója mint opcionális későbbi kísérlet.
+
+Ezek hipotézisek és kísérleti irányok, nem igazolt eredmények. A baseline elkészülte előtt ne bővítsük automatikusan az architektúrát.
+
+## Munkamódszer
+
+Kövesd az AGENTS.md szabályait. A DEVELOPMENT_STATUS.md dokumentálja a lezárt lépéseket. A PROJECT_CONTEXT.md a szakmai hátteret tartalmazza. A következő lépést mindig az előző ellenőrzött eredménye és a felhasználó jóváhagyása alapján határozd meg. A Codexre átállás nem új számozott fejlesztési lépés.

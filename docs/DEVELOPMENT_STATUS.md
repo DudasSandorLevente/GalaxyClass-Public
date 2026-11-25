@@ -1,0 +1,130 @@
+# GalaxyClass – Development status
+
+## Átadási állapot
+
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 581. A következő számozott lépés 582, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+
+## Komponensek és dokumentált eredmények
+
+- 514: Visualization.ipynb: tisztított Neural Gas gráf, lokális sűrűség és élerősség vizualizációja.
+- 515–539: PyTorch/PyG környezet, gráfkonverzió, élerősség, GCN, global mean pooling, metaadatok és MLP; GalaxyGNN integráció, címkék és több gráf batch-kezelése. A 3 osztályos kezdeti tesztérték nem végleges; a későbbi modell 10 kimenetet használ. A forward pass nem bizonyít betanított osztályozási teljesítményt.
+- 540–549: GalaxyGraphBuilder, automatikus gráfépítés, rétegzett split, metaadat-előfeldolgozás, normalizált metaadatok átadása. A négy mező sorrendje: ascension, declination, scale, redshift. SimpleImputer(strategy="median"), majd StandardScaler; mindkettő fit kizárólag train adatokon. A redshift mezőben 92 NaN szerepelt. A build_galaxy_dataset aktuális dokumentált interfésze (images, labels, metadata, **graph_params).
+- 550–564: indexalapú DataHandler.selectByIndices(), iterate_batches(), build_and_cache_dataset(), create_cache_fingerprint(), load_cached_dataset(). Batchenkénti .pt fájlok, konfigurációellenőrzés és folytatható generálás. A 10 gráfos benchmark 4+4+2 felosztású; azonos konfiguráció kihagyja a meglévő batch-eket, eltérőt elutasít. A fingerprint SHA-256, érzékeny az indexsorrendre, batchméretre és gráfparaméterekre. Csak megbízható saját cache tölthető be pickle-alapú módszerrel.
+- 565–578: CachedGalaxyDataset, lazy loading, cache-számlálók, LRU és BatchAwareSampler. A sampler seed+epoch alapján keveri a cache-batch-eket és az azokon belüli indexeket; minden index egyszer szerepel. A set_epoch() explicit hívandó; sampler mellett shuffle=True nem használható. PyG DataLoader és GalaxyGNN integráció tesztelve. A teljes train méretű szimulációban 12308 helyett 125 fájlbetöltés, de ez nem teljes adathalmazon mért I/O. A 10 gráfos integrációs tesztben random 5, batch-aware 3 betöltés; futásidőből még nem vonható le megbízható következtetés. A modell tanulására gyakorolt hatás nyitott.
+- 579–580: split mentése és veszteségmentes visszatöltése, lásd alább.
+
+## Az 580. lépés ellenőrzött állapota (PDF 234–243. oldal)
+
+`Cache/splits/dataset_splits.npz` (258.18 KB a dokumentált futásban):
+
+| Kulcs | Alak |
+|---|---|
+| train_indices | (12415,) |
+| val_indices | (2660,) |
+| test_indices | (2661,) |
+| train_metadata | (12415, 4) |
+| val_metadata | (2660, 4) |
+| test_metadata | (2661, 4) |
+
+Összesen 17736 galaxis. A 580. lépés felhasználó által visszaküldött eredménye:
+
+```text
+Index equality test passed!
+Metadata equality test passed!
+Data type test passed!
+Split overlap test passed!
+Dataset coverage test passed!
+Metadata validity test passed!
+
+=== SUMMARY ===
+Train: 12415
+Validation: 2660
+Test: 2661
+Total: 17736
+
+All checks passed!
+```
+
+A mentés np.savez_compressed, a visszatöltés np.load(..., allow_pickle=False); meglévő split fájl véletlen felülírása tiltott. A teszt ugyanabban a notebook-munkamenetben történt. Az eredeti HDF5 azonosságának ellenőrzése még nincs megvalósítva.
+
+## Befejezett 581. lépés – A metaadat-előfeldolgozók mentése
+
+- A `Visualization.ipynb` utolsó cellája a `Cache/splits/metadata_preprocessing.joblib` fájlba menti az illesztett `metadata_imputer` és `metadata_scaler` objektumot, a mezősorrendet (`ascension`, `declination`, `scale`, `redshift`) és a scikit-learn verzióját (1.9.1).
+- A medián `SimpleImputer` az eredeti HDF5-ből a mentett `train_indices` alapján kiválasztott 12 415 nyers train sorra, a `StandardScaler` az imputált train sorokra illeszkedik. A validation és test adatokon csak transzformáció fut.
+- A meglévő mentést külön Python-folyamatban validáltuk. Az illesztett objektumok, a mezősorrend és a verzió ellenőrzése után a train, validation és test `float32` metaadatai elemenként pontosan egyeztek a mentett splittel. A maximális abszolút eltérés mindhárom esetben 0,0.
+- A cella idempotens. Meglévő célfájlt visszatölt és ellenőriz, hiányzó célfájlnál az egyezés ellenőrzése után ment. Az elkülönített célfájllal végzett mentés és visszatöltés külön Python-folyamatokban sikerült, mindhárom halmaz pontos egyezésével. A tesztfájlt eltávolítottuk, és az eredeti mentés SHA-256 hashértéke változatlan maradt.
+
+A következő számozott lépés 582. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+
+## Részletes történeti lépésindex
+
+Az alábbi címek a PDF-ből származnak, nem önállóan újrafuttatott tesztek. Az 515. szám kétszer szerepel a történetben; az első környezetellenőrzési javaslatot a Git-commit váltotta fel.
+
+- 514. lépés – Tisztított Neural Gas gráf sűrűséggel és élerősséggel
+- 515. lépés – Ellenőrizzük a PyTorch környezetet
+- 515. lépés – Git ellenőrzés és commit
+- 516. lépés – PyTorch környezet ellenőrzése
+- 517. lépés – PyTorch telepítése
+- 518. lépés – PyTorch Geometric telepítése
+- 519. lépés – Az első PyG gráf létrehozása
+- 520. lépés – Élerősségek hozzáadása
+- 521. lépés – Élerősségek szimmetriájának ellenőrzése
+- 522. lépés – Az első GNN-réteg kipróbálása
+- 523. lépés – Gráfszintű embedding előállítása
+- 524. lépés – Gráfembedding és metaadatok összefűzése
+- 525. lépés – Az első MLP osztályozó kipróbálása
+- 526. lépés – A GNN és az MLP egyetlen modellbe szervezése
+- 527. lépés – A teljes GNN-modell első futtatása
+- 528. lépés – A címkék ellenőrzése
+- 529. lépés – A teljes osztálykészlet meghatározása
+- 530. lépés – Az összes osztály és gyakoriságuk lekérdezése
+- 531. lépés – A GalaxyGNN kimenetének beállítása
+- 532. lépés – Az adat-előkészítés kiszervezése
+- 533. lépés – A gráfkonverzió ellenőrzése
+- 534. lépés – A PyG gráf címkével és metaadatokkal történő kiegészítése
+- 535. lépés – A címkézett PyG gráf ellenőrzése
+- 536. lépés – Több gráf kezelése PyG DataLoaderrel
+- 537. lépés – A teljes GNN tesztelése batch-en
+- 538. lépés – Két különböző galaxis Neural Gas gráfjának előállítása
+- 539. lépés – Két különböző galaxis közös osztályozása
+- 540. lépés – A teljes galaxisfeldolgozás kiszervezése
+- 541. lépés – A GalaxyGraphBuilder tesztelése
+- 542. lépés – Több galaxist feldolgozó datasetfüggvény
+- 543. lépés – Öt galaxis automatikus feldolgozása
+- 544. lépés – A teljes dataset feldolgozása batch-ekben
+- 545. lépés – Rétegzett tanító-, validációs és tesztfelosztás
+- 546. lépés – A metaadatok normalizálása
+- 547. lépés – Normalizált metaadatok átadása a gráfépítőnek
+- 548. lépés – Az új gráfépítő interfész tesztelése
+- 549. lépés – GNN előrecsatolás normalizált metaadatokkal
+- 550. lépés – A gráfgenerálás futási idejének mérése
+- 551. lépés – Indexalapú adatlekérés a DataHandler osztályban
+- 552. lépés – A selectByIndices() metódus tesztelése
+- 553. lépés – A Neural Gas gráfgenerálás futási idejének mérése
+- 554. lépés – Gráfok mentése és visszatöltése
+- 555. lépés – Batchenkénti gráfgenerálás és mentés
+- 556. lépés – Az iterate_batches() generátor tesztelése
+- 557. lépés – Batchenkénti gráfgenerálás és cache-elés
+- 558. lépés – A gráfok generálása, mentése és újraindítása
+- 559. lépés – Cache-konfiguráció ellenőrzése
+- 560. lépés – A cache fingerprint tesztelése
+- 561. lépés – Cache-konfiguráció automatikus ellenőrzése
+- 562. lépés – A cache-konfiguráció három tesztesete
+- 563. lépés – Cache-elt gráfok betöltése
+- 564. lépés – Cache-elt gráfok betöltése és GNN-teszt
+- 565. lépés – Memóriatakarékos PyG Dataset létrehozása
+- 566. lépés – A CachedGalaxyDataset tesztelése
+- 567. lépés – Lazy loading és PyG DataLoader tesztelése
+- 568. lépés – Cache-fájlbetöltések számlálása
+- 569. lépés – Cache-betöltések számának és futási idejének mérése
+- 570. lépés – LRU cache implementálása
+- 571. lépés – Az LRU cache tesztelése különböző kapacitásokkal
+- 572. lépés – Az LRU kiszorítási mechanizmusának tesztelése
+- 573. lépés – LRU cache szimuláció a teljes tanítóadathalmazon
+- 574. lépés – Batch-aware shuffling szimulációja
+- 575. lépés – BatchAwareSampler osztály implementálása
+- 576. lépés – A BatchAwareSampler tesztelése
+- 577. lépés – BatchAwareSampler és PyG DataLoader integrációja
+- 578. lépés – BatchAwareSampler tesztelése több epochon keresztül
+- 579. lépés – A teljes gráfgenerálás előkészítése
+- 580. lépés – Az elmentett adathalmaz-felosztás visszatöltése és ellenőrzése
