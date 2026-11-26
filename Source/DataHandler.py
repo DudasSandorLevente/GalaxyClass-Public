@@ -77,6 +77,16 @@ class DataHandler:
             self.__size, size=length, replace=False
         )
         return self.__select(ranIdx)
+
+    def selectByIndices(self, indices):
+
+        indices = np.asarray(indices, dtype=np.int64)
+        if indices.ndim != 1:
+            raise ValueError("Indices must be a 1D array")
+        if np.any(indices < 0) or np.any(indices >= self.__size):
+            raise IndexError("Galaxy index out of range")
+
+        return self.__select(indices)
     
     def selectTests(self, testIdx):
         return self.__select(testIdx)
