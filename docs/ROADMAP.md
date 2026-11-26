@@ -10,7 +10,11 @@ A medián imputert és a standardizálót a mentett train felosztás alapján il
 
 A felhasználó által futtatott önálló 59. notebookcella mindhárom halmazon pontos metaadat-egyezést igazolt, a mentett indexsorrend és a két split-artefaktum megőrzésével. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-582-lépés--önálló-visszatöltési-validáció)
 
-A következő számozott lépés 583, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
+## Az 583. lépés lezárva
+
+Az önálló 60. notebookcella három elkülönített kis mintás cache építését, visszatöltését és újrafelhasználását igazolta. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-583-lépés--elkülönített-kis-mintás-gráfcache-ek)
+
+A következő számozott lépés 584, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -22,7 +26,7 @@ A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható
 - A közvetlen Python-függőségek és a helyi környezet verziópillanatképe rögzítve van. A PyTorch CPU-wheel eredeti forrásának megállapítása és a tiszta újratelepítés ellenőrzése nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 - A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
-- A meglévő batch-alapú gráfgenerálás, fingerprint és cache újrafelhasználása; a teljes futtatás előtt kis mintás ellenőrzés.
+- A batch-alapú cache kis mintás ellenőrzése sikerült az 583. lépésben. A tartós gráfcache előtt rendezni kell a HDF5 képtartalmának azonosság-ellenőrzését. A teljes futás ideje és tárhelyigénye még nincs igazolva, a teljes adathalmaz külön validációt igényel.
 - A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.
 - A többórás teljes generálást csak külön jóváhagyás után indítani. A cache-konfiguráció eltéréseit nem szabad figyelmen kívül hagyni.
 

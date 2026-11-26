@@ -64,6 +64,8 @@ A `CachedGalaxyDataset` inicializáláskor a konfigurációt és a batch-fájlok
 
 A történeti benchmarkok helyi bemenete a `Cache/benchmark_graphs.pt`, a `Cache/benchmark_batches/` és a konfigurált `Cache/benchmark_v2/`. Csak megbízható saját gráfcache-t töltsünk be, különösen `weights_only=False` esetén. A teljes gráfgenerálás előtt kis mintán teszteljünk, mert a teljes feldolgozás többórás lehet.
 
+Az 583. lépésben az önálló 60. notebookcella train, validation és test mintákból elkülönített ideiglenes cache-eket épített és validált. A cache-fingerprint a HDF5 képtartalmának azonosságát jelenleg nem ellenőrzi. Ezt a teljes, tartós gráfcache létrehozása előtt rendezni kell. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-583-lépés--elkülönített-kis-mintás-gráfcache-ek)
+
 ## Kutatási irányok (nem kész funkciók)
 
 - Gráf-only, metadata-only és kombinált modellek összehasonlítása azonos felosztáson.

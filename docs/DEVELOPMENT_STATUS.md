@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 582. A következő számozott lépés 583, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 583. A következő számozott lépés 584, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -66,7 +66,25 @@ A `Visualization.ipynb` 59. cellája (`step582-split`) önállóan tölti vissza
 
 A cella a helyi HDF5 nyers metaadatait a mentett indexek eredeti sorrendjében transzformálja. Az illesztett objektumokon csak `transform()` fut. Újraillesztés és artefaktum-újragenerálás nem történt. Mindkét split-artefaktum dokumentált SHA-256 értéke változatlan maradt. Az eredeti HDF5 teljes bájtszintű azonossága továbbra is nyitott kérdés.
 
-A következő számozott lépés 583, amely még nem indult el. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+## Befejezett 583. lépés – Elkülönített kis mintás gráfcache-ek
+
+A `Visualization.ipynb` önálló 60. cellája (`step583-graph-cache`) a mentett splitből három elkülönített ideiglenes gráfcache-t épít. Az előzetes próba külön Python-folyamatban sikerült. A felhasználó beszámolója szerint a notebookpróba friss kernelben futott és sikerrel zárult. A mentett `In[1]` kimenet a sikeres eredményt és a projekt `.venv` interpreterét rögzíti. A friss kernelre vonatkozó információ forrása a felhasználó beszámolója.
+
+A futtatási környezet Python 3.13.7, NumPy 2.5.4, h5py 3.16.0, OpenCV 5.0.0, PyTorch 2.15.0+cpu és PyG 2.8.1. Az 583. lépés validációs konfigurációja `neuron_count=80`, `blur=5`, `bottom=50`, `top=255`, `window_half_size=4`, `density_window=4`, `batch_size=2`. A teljes gráfgenerálás konfigurációja külön egyeztetendő.
+
+| Halmaz | Indexek mentett sorrendben | Batch-eloszlás |
+|---|---|---|
+| Train | 4819, 3738, 66 | 2 + 1 |
+| Validation | 703, 6627, 417 | 2 + 1 |
+| Test | 2272, 10392, 15537 | 2 + 1 |
+
+Mind a kilenc gráf visszatöltése és szerkezeti validációja sikerült. A kiválasztott képek és címkék egyeztek a közvetlen HDF5-beolvasással, a visszatöltött gráfok címkéi és metaadatai a mentett indexsorrendhez tartozó értékekkel egyeztek. Az azonos konfigurációjú újrafuttatás kihagyta a kész batch-eket. Mind a hat negatív teszt sikerült: halmazonként az eltérő batchméretet és a másik halmaz bemenetét elutasította a cache-építő. Az ideiglenes cache-ek törlődtek. A cella futás közben a tíz meglévő cache-fájl listájának, méretének, módosítási idejének és SHA-256 értékének változatlanságát ellenőrizte. A lezáráskor a tíz fájl listája és mérete egyezett a korábbi leltárral, a két split-artefaktum SHA-256 értéke pedig a dokumentált értékekkel. Mind a tíz fájlhoz külön korábbi hash- és időbélyeg-referencia nem áll rendelkezésre, így teljes történeti bájtszintű azonosságuk utólag függetlenül nem igazolható.
+
+A felhasználó által közölt két nem blokkoló figyelmeztetés a mentett notebookkimenetben is szerepel: `TqdmWarning: IProgress not found.` és `FutureWarning: torch.jit.script is deprecated.`
+
+A cache-fingerprint a bemeneti HDF5 képtartalmának azonosságát jelenleg nem ellenőrzi. Ezt a teljes, tartós gráfcache létrehozása előtt rendezni kell. Az eredeti HDF5 teljes bájtszintű azonossága, a teljes gráfgenerálás futásideje és tárhelyigénye továbbra sincs igazolva. A teljes adathalmaz külön validációt igényel.
+
+A következő számozott lépés 584, amely még nem indult el. A konkrét feladatot külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
 
 ## Git-rendezés és célzott validációk
 
