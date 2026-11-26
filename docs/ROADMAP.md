@@ -6,7 +6,11 @@ Az ütemterv történeti alapja a GalaxyClass_devflow.pdf 514–580. lépése. A
 
 A medián imputert és a standardizálót a mentett train felosztás alapján illesztettük, majd a `Cache/splits/metadata_preprocessing.joblib` fájlba mentettük. A cella újrafuttatáskor visszatölti és ellenőrzi a meglévő mentést. Külön Python-folyamatban mindhárom felosztás transzformált metaadatai elemenként pontosan egyeztek a mentett tömbökkel. A részletes eredményeket a `DEVELOPMENT_STATUS.md` rögzíti.
 
-A következő számozott lépés 582, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
+## Az 582. lépés lezárva
+
+A felhasználó által futtatott önálló 59. notebookcella mindhárom halmazon pontos metaadat-egyezést igazolt, a mentett indexsorrend és a két split-artefaktum megőrzésével. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-582-lépés--önálló-visszatöltési-validáció)
+
+A következő számozott lépés 583, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 

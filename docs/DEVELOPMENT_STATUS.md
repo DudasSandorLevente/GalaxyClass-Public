@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 581. A következő számozott lépés 582, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 582. A következő számozott lépés 583, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -54,7 +54,19 @@ A mentés np.savez_compressed, a visszatöltés np.load(..., allow_pickle=False)
 - A meglévő mentést külön Python-folyamatban validáltuk. Az illesztett objektumok, a mezősorrend és a verzió ellenőrzése után a train, validation és test `float32` metaadatai elemenként pontosan egyeztek a mentett splittel. A maximális abszolút eltérés mindhárom esetben 0,0.
 - A cella idempotens. Meglévő célfájlt visszatölt és ellenőriz, hiányzó célfájlnál az egyezés ellenőrzése után ment. Az elkülönített célfájllal végzett mentés és visszatöltés külön Python-folyamatokban sikerült, mindhárom halmaz pontos egyezésével. A tesztfájlt eltávolítottuk, és az eredeti mentés SHA-256 hashértéke változatlan maradt.
 
-A következő számozott lépés 582, amely még nem indult el. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+## Befejezett 582. lépés – Önálló visszatöltési validáció
+
+A `Visualization.ipynb` 59. cellája (`step582-split`) önállóan tölti vissza a mentett splitet és az illesztett előfeldolgozókat. Az ellenőrzés a korábbi cellák állapota nélkül fut. A felhasználó által bemutatott notebookfuttatás mentett kimenete (`In[1]`) a projekt `.venv` interpreterét, a Python 3.13.7 és a scikit-learn 1.9.1 verzióját, valamint a sikeres validációt igazolja.
+
+| Halmaz | Alak | Adattípus | Egyezés |
+|---|---|---|---|
+| Train | `(12415, 4)` | `float32` | Elemenként pontos |
+| Validation | `(2660, 4)` | `float32` | Elemenként pontos |
+| Test | `(2661, 4)` | `float32` | Elemenként pontos |
+
+A cella a helyi HDF5 nyers metaadatait a mentett indexek eredeti sorrendjében transzformálja. Az illesztett objektumokon csak `transform()` fut. Újraillesztés és artefaktum-újragenerálás nem történt. Mindkét split-artefaktum dokumentált SHA-256 értéke változatlan maradt. Az eredeti HDF5 teljes bájtszintű azonossága továbbra is nyitott kérdés.
+
+A következő számozott lépés 583, amely még nem indult el. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
 
 ## Git-rendezés és célzott validációk
 
@@ -96,7 +108,7 @@ A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mente
 | `dataset_splits.npz` | 264 381 bájt | `BB5659DCA33E18281273E19CF022A4434D155458D281AA1FD5C9A9DE7C44C375` |
 | `metadata_preprocessing.joblib` | 754 bájt | `D6E1AE4E4C2F4BD792B6500571F831F0A460734F94B387CC503C8212937935BD` |
 
-A visszatöltéses integritás-ellenőrzés hatóköre a táblázatban szereplő két fájl volt. Ez az állapotfrissítés dokumentációs és adatbiztonsági feladat. Az 581. marad az utolsó lezárt funkcionális fejlesztési lépés, az 582. még nem indult el.
+A visszatöltéses integritás-ellenőrzés hatóköre a táblázatban szereplő két fájl volt. A mentés dokumentálásakor az 581. volt az utolsó lezárt funkcionális fejlesztési lépés.
 
 ### GitHub-integráció – 2026-11-26
 
