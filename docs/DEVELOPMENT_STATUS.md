@@ -110,6 +110,10 @@ A visszatöltéses integritás-ellenőrzés hatóköre a táblázatban szereplő
 
 A GitHub a verziókövetett projektet és a Git-előzményeket tárolja. A Google Drive-on ellenőrzött mentés hatóköre a két fent megnevezett split-artefaktum. Az eredeti HDF5 és a többi ignorált cache-fájl külső mentése nincs igazolva.
 
+### Környezet-előkészítés
+
+Az elavult `NeuronTest.ipynb` kísérletet eltávolítottuk az aktuális projektből. A függőségi auditban azonosított TensorFlow/Keras-importok ehhez a notebookhoz tartoztak. A fennmaradó projektkód és notebookok alapján a jelenlegi környezethez TensorFlow nem szükséges. A notebook korábbi változatai megmaradtak a Git-előzményekben. Ez a karbantartás nem változtatja meg a funkcionális lépésszámozást.
+
 ## Részletes történeti lépésindex
 
 Az alábbi címek a PDF-ből származnak, nem önállóan újrafuttatott tesztek. Az 515. szám kétszer szerepel a történetben; az első környezetellenőrzési javaslatot a Git-commit váltotta fel.
