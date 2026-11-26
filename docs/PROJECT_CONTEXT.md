@@ -1,0 +1,74 @@
+# GalaxyClass – projektkontextus
+
+A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. A jelenlegi implementáció leírása az 581. lépés és az A–F Git-rendezés után követett kódot tükrözi. Az eltéréseket a forrás és a [fejlesztési státusz](DEVELOPMENT_STATUS.md) alapján egyeztessük. A lezárt funkciókat őrizzük meg.
+
+## Cél
+
+Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapján. A meglévő Neural Gas képfeldolgozásra építünk, a galaxisokat térbeli gráfként reprezentáljuk, majd GNN segítségével tanulható gráfembeddinget állítunk elő. A gráfembedding és a metaadatok egyesítése late fusion architektúrában történik.
+
+## Környezet és komponensek
+
+A dokumentált környezet Windows, PowerShell, Python 3.13, Jupyter notebook, NumPy, PyTorch, PyTorch Geometric és scikit-learn. A tényleges verziókat a repository és a virtuális környezet alapján ellenőrizd.
+
+- `Visualization.ipynb`: vizualizáció, történeti kísérletek, funkcionális ellenőrzések, adatfelosztás és előfeldolgozás. A korábbi API-hívások és mentett kimenetek a kísérleti állapotot őrzik. A teljes notebook elejétől végéig történő futtathatósága nincs igazolva.
+- `Source/DataHandler.py`: HDF5-betöltés, képek, címkék és metaadatok kezelése, sorrendtartó `selectByIndices()`. A rétegzett háromutas felosztás külön, a notebookban készül.
+- `Source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
+- `Source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
+- `Source/FeatureExtraction.py`: Neural Gas-paraméterek, jellemzővektorok és CSV-export.
+- `Source/GraphProcessing.py`: izolált csúcsok eltávolítása.
+- `Source/GraphDataset.py`: Neural Gas-gráf konverziója címkézett PyG `Data` objektummá.
+- `Source/GalaxyGraphBuilder.py`: PyG gráfok, datasetek és batch-alapú cache előállítása és betöltése.
+- `Source/GalaxyGNN.py`: GNN és MLP osztályozó.
+- `Source/CachedGalaxyDataset.py`: fájlonkénti lazy betöltés, LRU cache és számlálók.
+- `Source/BatchAwareSampler.py`: reprodukálható, cache-batch szerinti mintavételezés PyG DataLoaderhez.
+
+## Képi és gráfreprezentáció
+
+A dokumentált pipeline: 256×256 galaxiskép → előfeldolgozás és CLAHE → mintavételezett pontok → Neural Gas (kiindulásként 80 neuron) → izolált neuronok eltávolítása → lokális sűrűség → PyG gráf.
+
+A gráf változó méretű, térbeli, sztochasztikus, és nem feltétlenül összefüggő. A `clean_weight` a neuronpozíciókat, a `clean_connection` a topológiát, a `weight_density` a pozíciókat és lokális sűrűséget tárolja. A `calculateStrength()` kapcsolaterősséget számít; a vizualizáció ezt külön színskálával mutatja. A sűrűség nem fizikai anyagsűrűség. Az élerősség nem automatikusan osztályozási fontosság.
+
+A jelenlegi PyG reprezentáció `x` tenzorának `float32` oszlopai sorrendben: oszlopkoordináta / `width`, sorkoordináta / `height`, lokális sűrűség. A `2×E` alakú `edge_index` az irányítatlan éleket mindkét irányban és önhurok nélkül adja meg. A négy bemeneti metaadatból `(1, 4)` alakú `float32` tenzor készül, a `y` egyelemű egész címketenzor. Az élerősség szerepel a történeti vizualizációban és PyG-kísérletekben. A jelenlegi konverter és GNN az éltopológiát használja, az élerősség integrálása kísérleti irány.
+
+## Modell
+
+A `GalaxyGNN` alapértelmezésben két 64 dimenziós `GCNConv` réteget és `global_mean_pool` műveletet használ. A 64 elemű gráfembeddinghez négy metaadatot fűz. A 68 elemű bemenetből az MLP 32 elemű köztes rétegen át 10 osztálypontszámot állít elő. A `forward(graph, metadata)` egy gráfot és PyG-batch-et is fogad. A kis mintás előrecsatolást ellenőriztük. A modell betanítása és osztályozási teljesítménye nincs igazolva.
+
+## Metaadatok és reprodukálhatóság
+
+A négy mező sorrendje `ascension`, `declination`, `scale`, `redshift`, a HDF5-ben rendre `ra`, `dec`, `pxscale`, `redshift`. A `SimpleImputer(strategy="median")` a nyers train sorokra, a `StandardScaler` az imputált train sorokra illeszkedik. A validation és test halmazon csak transzformáció fut.
+
+A notebook két, osztálycímke szerint rétegzett `train_test_split` hívással állítja elő a 70/15/15 felosztást, `RANDOM_STATE = 160` beállítással. Az ellenőrzött helyi felosztás 17 736 galaxisból áll. A train 12 415, a validation 2 660, a test 2 661 sort tartalmaz. Az indexek, címkék, metaadatok és gráfok sorrendjének összhangját meg kell őrizni.
+
+## Helyi adatok és mentések
+
+A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a generált gráfokra, konfigurációkra és az alábbi két artefaktumra a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. Ezek a fájlok helyi függőségek.
+
+| Helyi fájl | Ellenőrzött méret | SHA-256 |
+|---|---:|---|
+| `Cache/splits/dataset_splits.npz` | 264 381 bájt | `bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375` |
+| `Cache/splits/metadata_preprocessing.joblib` | 754 bájt | `d6e1ae4e4c2f4bd792b6500571f831f0a460734f94b387cc503c8212937935bd` |
+
+- Az 579. lépés (56. cella) a fenti HDF5-ből előállított három index- és három előfeldolgozott metaadattömböt menti `np.savez_compressed` használatával. Meglévő célfájlnál leáll. Az 580. lépés (57. cella) `allow_pickle=False` beállítással olvas, és a korábbi cellák memóriabeli tömbjeihez, illetve címkeszámához hasonlít.
+- Az 581. lépés (58. cella) a nyers HDF5-metaadatokat és a mentett NPZ-t együtt használja. Hiányzó `joblib` fájlnál a mentett train indexekkel illeszt, mindhárom transzformált tömb pontos egyezése esetén ment. Meglévő fájlnál az előfeldolgozókat, a mezősorrendet, a scikit-learn verzióját és a három tömb egyezését ellenőrzi. A helyi mentés verziója 1.9.1. Saját, megbízható `joblib` fájlt használjunk.
+- Mindkét artefaktumról szükséges külső biztonsági másolat, mert a Git ezeket nem tárolja. Ellenőrzött külső másolat megléte nem igazolt. Az eredeti HDF5 azonosságának ellenőrzése nyitott, a fenti hashértékek a két helyi artefaktumot azonosítják.
+
+## Gráfgenerálás és cache
+
+A `build_galaxy_dataset(images, labels, metadata, **graph_params)` előfeldolgozott metaadatokat kap. A `build_and_cache_dataset()` az indexsorrendben dolgozik, batchenként ideiglenes fájlba ment, majd átnevezi a kész fájlt. Az egyező konfigurációjú futás kihagyja a kész batch-eket. A `config.json` SHA-256 ujjlenyomata a cache-verziót, a batchméretet, a gráfparamétereket, az indexeket és a metaadatokat fedi le a megadott sorrendben. Eltérésnél az építő elutasítja a cache-t. A `load_cached_dataset()` teljes betöltést végez és ellenőrzi a batch-méreteket.
+
+A `CachedGalaxyDataset` inicializáláskor a konfigurációt és a batch-fájlok meglétét ellenőrzi. A gráfokat az első hozzáféréskor tölti be. A `max_cached_batches` korlát elérésekor a legrégebben használt batch esik ki. A találati és betöltési számlálók mérhetők. A `BatchAwareSampler` a seed és az explicit `set_epoch()` alapján keveri a batch-eket, majd az azokhoz tartozó indexeket. Minden index egyszer kerül sorra, egy cache-batch indexei egybefüggően jelennek meg. PyG DataLoaderben a sampler mellé nem kapcsolunk `shuffle=True` beállítást.
+
+A történeti benchmarkok helyi bemenete a `Cache/benchmark_graphs.pt`, a `Cache/benchmark_batches/` és a konfigurált `Cache/benchmark_v2/`. Csak megbízható saját gráfcache-t töltsünk be, különösen `weights_only=False` esetén. A teljes gráfgenerálás előtt kis mintán teszteljünk, mert a teljes feldolgozás többórás lehet.
+
+## Kutatási irányok (nem kész funkciók)
+
+- Gráf-only, metadata-only és kombinált modellek összehasonlítása azonos felosztáson.
+- Élsúlyok és további node/edge feature-ök; GAT/GINE alternatívák.
+- Geometriai görbület, kiralitás, radiális és tangenciális komponensek, anizotrópia, fokszám, komponensek, ciklusok és sűrűséggradiens.
+- A felhasználó ötlete: AB élhez viszonyítva a két végpont szomszédainak oldalisága és súlyozott összegzése. Ez geometriai mutató, nem fizikai perdület. A végleges definíció nincs itt rögzítve; az irányítatlan utak előjelkioltását és a képi koordinátarendszert figyelembe kell venni.
+- Forgatási érzékenység, izolált neuronok eltávolításának hatása, sztochasztikus gráfok reprodukálhatósága, metaadatokból eredő torzítás.
+
+## Forráshelyek
+
+GalaxyClass_devflow.pdf: 1–12. oldal (gráf és GNN alapok), 13–19. oldal (morfológiai ötletek), 32–35. oldal (late fusion), 48–52. oldal (embedding és modell), 101–116. oldal (metaadatok), 130–165. oldal (cache), 234–236. oldal (split mentése). A teljes fejlesztési státusz külön dokumentumba kerül.

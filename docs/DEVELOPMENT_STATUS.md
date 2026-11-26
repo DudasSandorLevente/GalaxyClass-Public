@@ -54,7 +54,22 @@ A mentés np.savez_compressed, a visszatöltés np.load(..., allow_pickle=False)
 - A meglévő mentést külön Python-folyamatban validáltuk. Az illesztett objektumok, a mezősorrend és a verzió ellenőrzése után a train, validation és test `float32` metaadatai elemenként pontosan egyeztek a mentett splittel. A maximális abszolút eltérés mindhárom esetben 0,0.
 - A cella idempotens. Meglévő célfájlt visszatölt és ellenőriz, hiányzó célfájlnál az egyezés ellenőrzése után ment. Az elkülönített célfájllal végzett mentés és visszatöltés külön Python-folyamatokban sikerült, mindhárom halmaz pontos egyezésével. A tesztfájlt eltávolítottuk, és az eredeti mentés SHA-256 hashértéke változatlan maradt.
 
-A következő számozott lépés 582. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+A következő számozott lépés 582, amely még nem indult el. A teljes gráfgenerálás előkészítésének következő konkrét feladatát külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+
+## Git-rendezés és célzott validációk
+
+A Git-rendezés a korábbi munka verziókezelési rögzítése. A funkcionális lépésszámozás változatlan.
+
+| Csoport | Commit | Rögzített változás és elvégzett ellenőrzés |
+|---|---|---|
+| A | `46abd18` | A `/Cache/` ignore szabály mind a tíz helyi cache-fájlra érvényesült. A két kritikus mentés változatlanságát SHA-256 ellenőrzés igazolta. |
+| B | `ed55396` | PyG-konverter, GalaxyGNN és a 9–26. notebookcella. Szintaktikai és kis mintás gráfkonverziós, illetve egygráfos és batch-es forward ellenőrzés. |
+| C | `b128d4c` | Gráf- és datasetépítés, valamint a 27–36. cella. Az indexből tesztelt gráfépítővel egy- és kétgráfos ellenőrzés, a 30. és 33. cellával szintetikus rétegzett felosztás és train-alapú illesztés. |
+| D | `5e98bf3` | Indexalapú kiválasztás, folytatható batch-cache és a 37–45. cella. Elkülönített tesztben 2+1 batch, pontos visszatöltés, megszakítás utáni folytatás és négy konfigurációeltérés felismerése. |
+| E | `5f024eb` | Lazy dataset, LRU, batch-aware sampler és a 46–55. cella. A 3+3+1 gráfos tesztben igazolt kiszorítás, számlálók, reprodukálható indexsorrend és PyG DataLoader-integráció. |
+| F | `4599185` | Az 579–580. lépés 56–57. cellája. A helyi NPZ csak olvasási ellenőrzése igazolta a hat tömböt, az egyedi és diszjunkt indexeket, a teljes lefedettséget és a véges `float32` metaadatokat. Mindkét kritikus artefaktum hashértéke egyezett. |
+
+A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mentett futási eredményei az adott történeti forrásverzióhoz tartoznak. A teljes történeti notebook elejétől végéig történő futtathatósága nincs igazolva. A helyi mentések méretét, hashértékét és függőségeit a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) rögzíti. Külső biztonsági másolat megléte nincs igazolva.
 
 ## Részletes történeti lépésindex
 

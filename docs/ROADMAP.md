@@ -6,13 +6,14 @@ Az ütemterv történeti alapja a GalaxyClass_devflow.pdf 514–580. lépése. A
 
 A medián imputert és a standardizálót a mentett train felosztás alapján illesztettük, majd a `Cache/splits/metadata_preprocessing.joblib` fájlba mentettük. A cella újrafuttatáskor visszatölti és ellenőrzi a meglévő mentést. Külön Python-folyamatban mindhárom felosztás transzformált metaadatai elemenként pontosan egyeztek a mentett tömbökkel. A részletes eredményeket a `DEVELOPMENT_STATUS.md` rögzíti.
 
-A következő számozott lépés 582. A konkrét feladat külön jóváhagyást igényel.
+A következő számozott lépés 582, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. Az A–F Git-rendezési commitokat a [fejlesztési státusz](DEVELOPMENT_STATUS.md) rögzíti.
 
 ## Teljes gráfgenerálás előkészítése
 
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
 
 - Az eredeti HDF5-adathalmaz azonosságának ellenőrzése még nincs megvalósítva.
+- A teljes történeti notebook egyben futtatása nincs igazolva. A helyi split és a mentett előfeldolgozók függőségeit és külső mentési igényét a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
 - A meglévő batch-alapú gráfgenerálás, fingerprint és cache újrafelhasználása; a teljes futtatás előtt kis mintás ellenőrzés.
 - A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.
