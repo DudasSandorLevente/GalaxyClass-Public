@@ -8,6 +8,8 @@ A medián imputert és a standardizálót a mentett train felosztás alapján il
 
 A következő számozott lépés 582, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
 
+A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
+
 ## Teljes gráfgenerálás előkészítése
 
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).

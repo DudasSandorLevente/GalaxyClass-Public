@@ -85,7 +85,6 @@ A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mente
 ### Fennmaradó nyitott kérdések
 
 - Az eredeti HDF5 állomány azonossága továbbra sincs igazolva.
-- Az audit idején nem volt konfigurált Git remote vagy upstream ág.
 - A Python-függőségekhez nincs verziókövetett környezetleírás.
 - A teljes történeti notebook elejétől végéig történő futtathatósága továbbra sincs igazolva.
 
@@ -99,6 +98,17 @@ A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mente
 | `metadata_preprocessing.joblib` | 754 bájt | `D6E1AE4E4C2F4BD792B6500571F831F0A460734F94B387CC503C8212937935BD` |
 
 A visszatöltéses integritás-ellenőrzés hatóköre a táblázatban szereplő két fájl volt. Ez az állapotfrissítés dokumentációs és adatbiztonsági feladat. Az 581. marad az utolsó lezárt funkcionális fejlesztési lépés, az 582. még nem indult el.
+
+### GitHub-integráció – 2026-11-26
+
+**Lezárt kérdés.** A végső lokális audit idején még nem volt remote vagy upstream ág. Az integráció során az `origin` a [GalaxyClass GitHub-repository](#private-repository) HTTPS-címét kapta. A felhasználó megerősítette a privát láthatóságot. A helyi ág `master`, az upstream `origin/master`, a credential helper `manager`.
+
+- A feltöltés előtti heurisztikus audit 60 commitot, 150 tree objektumot, 134 egyedi blobot és 31 történeti fájlútvonalat fedett le. Hitelesítési titokra utaló találat nem volt. Dedikált secret scanner és képi OCR nem állt rendelkezésre, így a vizsgálat nem zárta ki az egyedi formátumú vagy képekbe ágyazott érzékeny adatokat.
+- Az audit nem talált a történetben datasetet, cache-fájlt, modellcheckpointot, illetve 50 vagy 100 MiB feletti blobot. A legnagyobb blob körülbelül 5,04 MiB volt. A felhasználó elfogadta az azonosított személyes és helyi környezeti információk megőrzését a privát repositoryban. A meglévő Git-előzmények változatlanok maradtak.
+- A Codex környezetében a GitHub HTTPS-kapcsolat sikertelen volt. A felhasználó normál PowerShellben ellenőrizte a kapcsolatot és futtatta a `git push -u origin master` parancsot. A push 0-s kóddal zárult, 344 objektumot vitt át, a tömörített átviteli méret 9,16 MiB volt. A távoli `master` és az upstream kapcsolat létrejött.
+- A felhasználó feltöltés utáni `git ls-remote` ellenőrzése 0-s kóddal zárult. A helyi `HEAD`, a helyi `origin/master` és a GitHub által visszaadott `refs/heads/master` egyaránt a `PRIVATE_HISTORY_REVISION` commitra mutatott. Ekkor 60 commit volt elérhető, az ahead/behind érték 0/0 volt, és a working tree tiszta volt. A távoli ellenőrzés erre a commitra vonatkozott. Az integrációt rögzítő dokumentációs commit feltöltése külön művelet.
+
+A GitHub a verziókövetett projektet és a Git-előzményeket tárolja. A Google Drive-on ellenőrzött mentés hatóköre a két fent megnevezett split-artefaktum. Az eredeti HDF5 és a többi ignorált cache-fájl külső mentése nincs igazolva.
 
 ## Részletes történeti lépésindex
 

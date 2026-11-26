@@ -44,6 +44,8 @@ A notebook két, osztálycímke szerint rétegzett `train_test_split` hívással
 
 A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a generált gráfokra, konfigurációkra és az alábbi két artefaktumra a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. Ezek a fájlok helyi függőségek.
 
+A verziókövetett projekt privát GitHub-repositoryban érhető el, a `master` upstreamje `origin/master`. A felhasználó a `c29901c` commitig ellenőrizte a távoli egyezést. Az ignorált helyi fájlokat a GitHub-checkout nem tartalmazza. A Google Drive-on ellenőrzött mentés az alábbi két split-artefaktumra terjed ki. Az eredeti HDF5 és a többi ignorált cache-fájl külső mentése nincs igazolva. [GitHub-integráció](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
+
 | Helyi fájl | Ellenőrzött méret | SHA-256 |
 |---|---:|---|
 | `Cache/splits/dataset_splits.npz` | 264 381 bájt | `bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375` |
