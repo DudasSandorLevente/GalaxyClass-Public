@@ -51,7 +51,7 @@ A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` beme
 
 - Az 579. lépés (56. cella) a fenti HDF5-ből előállított három index- és három előfeldolgozott metaadattömböt menti `np.savez_compressed` használatával. Meglévő célfájlnál leáll. Az 580. lépés (57. cella) `allow_pickle=False` beállítással olvas, és a korábbi cellák memóriabeli tömbjeihez, illetve címkeszámához hasonlít.
 - Az 581. lépés (58. cella) a nyers HDF5-metaadatokat és a mentett NPZ-t együtt használja. Hiányzó `joblib` fájlnál a mentett train indexekkel illeszt, mindhárom transzformált tömb pontos egyezése esetén ment. Meglévő fájlnál az előfeldolgozókat, a mezősorrendet, a scikit-learn verzióját és a három tömb egyezését ellenőrzi. A helyi mentés verziója 1.9.1. Saját, megbízható `joblib` fájlt használjunk.
-- Mindkét artefaktumról szükséges külső biztonsági másolat, mert a Git ezeket nem tárolja. Ellenőrzött külső másolat megléte nem igazolt. Az eredeti HDF5 azonosságának ellenőrzése nyitott, a fenti hashértékek a két helyi artefaktumot azonosítják.
+- A két fenti artefaktum 2026-11-26-i külső biztonsági mentése a Google Drive `PRIVATE_BACKUP/splits/` könyvtárában van. A felhasználó manuális visszatöltés után PowerShellben ellenőrizte és átadta az eredményeket. Mindkét méret és SHA-256 hash egyezett a fenti helyi értékekkel. A validáció részleteit a [fejlesztési státusz](DEVELOPMENT_STATUS.md) rögzíti. Az eredeti HDF5 azonosságának ellenőrzése továbbra is nyitott.
 
 ## Gráfgenerálás és cache
 

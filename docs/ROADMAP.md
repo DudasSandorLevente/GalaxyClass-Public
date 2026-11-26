@@ -13,7 +13,7 @@ A következő számozott lépés 582, amely még nem indult el. A konkrét felad
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
 
 - Az eredeti HDF5-adathalmaz azonosságának ellenőrzése még nincs megvalósítva.
-- A teljes történeti notebook egyben futtatása nincs igazolva. A helyi split és a mentett előfeldolgozók függőségeit és külső mentési igényét a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
+- A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
 - A meglévő batch-alapú gráfgenerálás, fingerprint és cache újrafelhasználása; a teljes futtatás előtt kis mintás ellenőrzés.
 - A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.

@@ -71,7 +71,7 @@ A lokális Git-rendezés lezárult. Mind a nyolc tervezett commitcsoport elkész
 | G | `bff79e7` | Align project guidance with repository state. A négy projektdokumentum összehangolása a követett implementációval és a validációkkal. |
 | H | `6795345` | Record remaining notebook visualization and execution results. A Playground új gráfvizualizációs cellája és az 581. cella mentett futási eredménye. |
 
-A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mentett futási eredményei az adott történeti forrásverzióhoz tartoznak. A teljes történeti notebook elejétől végéig történő futtathatósága nincs igazolva. A helyi mentések méretét, hashértékét és függőségeit a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) rögzíti. Külső biztonsági másolat megléte nincs igazolva.
+A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mentett futási eredményei az adott történeti forrásverzióhoz tartoznak. A teljes történeti notebook elejétől végéig történő futtathatósága nincs igazolva. A helyi mentések méretét, hashértékét és függőségeit a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) rögzíti. A végső audit időpontjában külső biztonsági másolat megléte még nem volt igazolva.
 
 ### A végső lokális Git-audit eredménye
 
@@ -85,10 +85,20 @@ A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mente
 ### Fennmaradó nyitott kérdések
 
 - Az eredeti HDF5 állomány azonossága továbbra sincs igazolva.
-- A két kritikus cache-fájl ellenőrzött külső biztonsági másolatának megléte nem igazolt.
 - Az audit idején nem volt konfigurált Git remote vagy upstream ág.
 - A Python-függőségekhez nincs verziókövetett környezetleírás.
 - A teljes történeti notebook elejétől végéig történő futtathatósága továbbra sincs igazolva.
+
+### Külső biztonsági mentés – 2026-11-26
+
+**Lezárt kérdés.** A felhasználó manuálisan feltöltötte a két kritikus split-artefaktumot a Google Drive `PRIVATE_BACKUP/splits/` könyvtárába, majd külön ideiglenes helyi könyvtárba visszatöltötte őket. A visszatöltött fájlok méretét és SHA-256 hashértékét PowerShellben ellenőrizte, és átadta az eredményeket. Mindkét fájl mérete és hashértéke pontosan egyezett a korábban ellenőrzött helyi eredetiével.
+
+| Visszatöltött fájl | Méret | SHA-256 |
+|---|---:|---|
+| `dataset_splits.npz` | 264 381 bájt | `BB5659DCA33E18281273E19CF022A4434D155458D281AA1FD5C9A9DE7C44C375` |
+| `metadata_preprocessing.joblib` | 754 bájt | `D6E1AE4E4C2F4BD792B6500571F831F0A460734F94B387CC503C8212937935BD` |
+
+A visszatöltéses integritás-ellenőrzés hatóköre a táblázatban szereplő két fájl volt. Ez az állapotfrissítés dokumentációs és adatbiztonsági feladat. Az 581. marad az utolsó lezárt funkcionális fejlesztési lépés, az 582. még nem indult el.
 
 ## Részletes történeti lépésindex
 
