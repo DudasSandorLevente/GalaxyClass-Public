@@ -6,7 +6,7 @@ Az ütemterv történeti alapja a GalaxyClass_devflow.pdf 514–580. lépése. A
 
 A medián imputert és a standardizálót a mentett train felosztás alapján illesztettük, majd a `Cache/splits/metadata_preprocessing.joblib` fájlba mentettük. A cella újrafuttatáskor visszatölti és ellenőrzi a meglévő mentést. Külön Python-folyamatban mindhárom felosztás transzformált metaadatai elemenként pontosan egyeztek a mentett tömbökkel. A részletes eredményeket a `DEVELOPMENT_STATUS.md` rögzíti.
 
-A következő számozott lépés 582, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. Az A–F Git-rendezési commitokat a [fejlesztési státusz](DEVELOPMENT_STATUS.md) rögzíti.
+A következő számozott lépés 582, amely még nem indult el. A konkrét feladat külön jóváhagyást igényel. A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit eredményét a [fejlesztési státusz](DEVELOPMENT_STATUS.md#git-rendezés-és-célzott-validációk) rögzíti.
 
 ## Teljes gráfgenerálás előkészítése
 

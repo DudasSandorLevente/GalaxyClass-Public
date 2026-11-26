@@ -58,7 +58,7 @@ A következő számozott lépés 582, amely még nem indult el. A teljes gráfge
 
 ## Git-rendezés és célzott validációk
 
-A Git-rendezés a korábbi munka verziókezelési rögzítése. A funkcionális lépésszámozás változatlan.
+A lokális Git-rendezés lezárult. Mind a nyolc tervezett commitcsoport elkészült. A funkcionális lépésszámozás változatlan.
 
 | Csoport | Commit | Rögzített változás és elvégzett ellenőrzés |
 |---|---|---|
@@ -68,8 +68,27 @@ A Git-rendezés a korábbi munka verziókezelési rögzítése. A funkcionális 
 | D | `5e98bf3` | Indexalapú kiválasztás, folytatható batch-cache és a 37–45. cella. Elkülönített tesztben 2+1 batch, pontos visszatöltés, megszakítás utáni folytatás és négy konfigurációeltérés felismerése. |
 | E | `5f024eb` | Lazy dataset, LRU, batch-aware sampler és a 46–55. cella. A 3+3+1 gráfos tesztben igazolt kiszorítás, számlálók, reprodukálható indexsorrend és PyG DataLoader-integráció. |
 | F | `4599185` | Az 579–580. lépés 56–57. cellája. A helyi NPZ csak olvasási ellenőrzése igazolta a hat tömböt, az egyedi és diszjunkt indexeket, a teljes lefedettséget és a véges `float32` metaadatokat. Mindkét kritikus artefaktum hashértéke egyezett. |
+| G | `bff79e7` | Align project guidance with repository state. A négy projektdokumentum összehangolása a követett implementációval és a validációkkal. |
+| H | `6795345` | Record remaining notebook visualization and execution results. A Playground új gráfvizualizációs cellája és az 581. cella mentett futási eredménye. |
 
 A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mentett futási eredményei az adott történeti forrásverzióhoz tartoznak. A teljes történeti notebook elejétől végéig történő futtathatósága nincs igazolva. A helyi mentések méretét, hashértékét és függőségeit a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) rögzíti. Külső biztonsági másolat megléte nincs igazolva.
+
+### A végső lokális Git-audit eredménye
+
+- Az audit idején a `master` ág `HEAD` azonosítója `PRIVATE_HISTORY_REVISION` volt. A munkakönyvtár tiszta volt, a staging terület üres.
+- A `git fsck --full` 0-s kilépési kóddal futott le, repository-integritási hiba nélkül. Hat dangling tree és egy dangling blob szerepelt a kimenetben.
+- Mind a tíz `Source/` Python-modul verziókövetett, egyezett a `HEAD` tartalmával és átment az írásmentes AST szintaktikai ellenőrzésen.
+- A `Playground.ipynb` 20, a `Visualization.ipynb` 58 cellát tartalmazott. Mindkét fájl JSON-ja érvényes volt. Az audit a Git-előzményekből ellenőrizte a korábbi cellák, kimenetek és futási számlálók megőrzését.
+- Mind a tíz eredeti cache-fájl megmaradt, és a `/Cache/` szabály mindegyikre érvényes. A `dataset_splits.npz` (264 381 bájt) és a `metadata_preprocessing.joblib` (754 bájt) mérete és [SHA-256 hashértéke](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) változatlan volt.
+- A kért lokális integritási ellenőrzések mind sikerültek.
+
+### Fennmaradó nyitott kérdések
+
+- Az eredeti HDF5 állomány azonossága továbbra sincs igazolva.
+- A két kritikus cache-fájl ellenőrzött külső biztonsági másolatának megléte nem igazolt.
+- Az audit idején nem volt konfigurált Git remote vagy upstream ág.
+- A Python-függőségekhez nincs verziókövetett környezetleírás.
+- A teljes történeti notebook elejétől végéig történő futtathatósága továbbra sincs igazolva.
 
 ## Részletes történeti lépésindex
 
