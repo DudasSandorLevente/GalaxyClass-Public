@@ -15,6 +15,7 @@ A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitná
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
 
 - Az eredeti HDF5-adathalmaz azonosságának ellenőrzése még nincs megvalósítva.
+- A közvetlen Python-függőségek és a helyi környezet verziópillanatképe rögzítve van. A PyTorch CPU-wheel eredeti forrásának megállapítása és a tiszta újratelepítés ellenőrzése nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 - A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
 - A meglévő batch-alapú gráfgenerálás, fingerprint és cache újrafelhasználása; a teljes futtatás előtt kis mintás ellenőrzés.

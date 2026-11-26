@@ -1,0 +1,20 @@
+# A forráskód közvetlen függőségei
+numpy==2.5.4
+scipy==1.18.1
+opencv-python==5.0.0.93
+h5py==3.16.0
+matplotlib==3.11.2
+ipython==9.18.1
+# A CPU-buildhez igazolt wheel-forrás szükséges. Lásd docs/ENVIRONMENT_SETUP.md.
+torch==2.15.0+cpu
+torch-geometric==2.8.1
+
+# A notebookok további függőségei
+scikit-learn==1.9.1
+joblib==1.6.0
+
+# Notebook futtatókörnyezet
+ipykernel==7.4.0
+
+# Tesztfüggőség
+pytest==9.2.0

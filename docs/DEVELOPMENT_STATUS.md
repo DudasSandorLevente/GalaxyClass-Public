@@ -85,7 +85,6 @@ A táblázat az elvégzett célzott ellenőrzéseket rögzíti. A notebook mente
 ### Fennmaradó nyitott kérdések
 
 - Az eredeti HDF5 állomány azonossága továbbra sincs igazolva.
-- A Python-függőségekhez nincs verziókövetett környezetleírás.
 - A teljes történeti notebook elejétől végéig történő futtathatósága továbbra sincs igazolva.
 
 ### Külső biztonsági mentés – 2026-11-26
@@ -113,6 +112,8 @@ A GitHub a verziókövetett projektet és a Git-előzményeket tárolja. A Googl
 ### Környezet-előkészítés
 
 Az elavult `NeuronTest.ipynb` kísérletet eltávolítottuk az aktuális projektből. A függőségi auditban azonosított TensorFlow/Keras-importok ehhez a notebookhoz tartoztak. A fennmaradó projektkód és notebookok alapján a jelenlegi környezethez TensorFlow nem szükséges. A notebook korábbi változatai megmaradtak a Git-előzményekben. Ez a karbantartás nem változtatja meg a funkcionális lépésszámozást.
+
+A végső lokális Git-audit idején a Python-függőségekhez még nem volt verziókövetett leírás. A közvetlen függőségek és a 73 csomagos Windows AMD64, CPython 3.13 CPU-verziópillanatkép rögzítése ezt a hiányt lezárja. A verziók és a közvetlen importok egyeztek a helyi `.venv` környezetben, a `pip check` sikeres volt. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása továbbra is nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
 ## Részletes történeti lépésindex
 

@@ -8,7 +8,7 @@ Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapjá
 
 ## Környezet és komponensek
 
-A dokumentált környezet Windows, PowerShell, Python 3.13, Jupyter notebook, NumPy, PyTorch, PyTorch Geometric és scikit-learn. A tényleges verziókat a repository és a virtuális környezet alapján ellenőrizd.
+A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. A közvetlen függőségek és a teljes verziópillanatkép verziókövetett. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
 - `Visualization.ipynb`: vizualizáció, történeti kísérletek, funkcionális ellenőrzések, adatfelosztás és előfeldolgozás. A korábbi API-hívások és mentett kimenetek a kísérleti állapotot őrzik. A teljes notebook elejétől végéig történő futtathatósága nincs igazolva.
 - `Source/DataHandler.py`: HDF5-betöltés, képek, címkék és metaadatok kezelése, sorrendtartó `selectByIndices()`. A rétegzett háromutas felosztás külön, a notebookban készül.
