@@ -22,9 +22,9 @@ A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit ered
 585. Automatizált tesztelés és a split-, preprocesszor- és perzisztencialogika áthelyezése. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-585-lépés--datasetlogika-és-automatizált-tesztek)
 586. A `Visualization.ipynb` újraszervezése az aktuális API-k köré. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-586-lépés--vizualizációs-notebook)
 587. A nyolc történeti benchmarkcache-fájl eltávolítása a két kanonikus split-artefaktum megőrzésével. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-587-lépés--történeti-gráfcache-ek-eltávolítása)
-588. **Következő lépés.** Projektadatos V2 integrációs validáció és erőforrásmérés. Ellenőrizendő az opcionális notebookág és a train, validation, test cache kis mintán. Mérendő a teljes HDF5 SHA-256 számítása, a gráfgenerálás, a lazy betöltés és a batch-aware sampling. Becsülendő a cache-méret és a tárhelyigény, valamint ellenőrizendők a teljes perzisztens gráfgenerálás előfeltételei. A helyi HDF5 hashértéke önmagában nem igazolja az eredeti letöltés történeti bájtszintű azonosságát.
+588. Projektadatos V2 integrációs validáció, notebookpróba és erőforrásmérés. **Lezárva.** [Mérések és elfogadott kiindulópont](DEVELOPMENT_STATUS.md#befejezett-588-lépés--projektadatos-v2-validáció-és-erőforrásmérés)
 
-A teljes gráfgenerálás és tréning a refaktorálási szakasz sikeres lezárása után, külön jóváhagyással következhet.
+Az 584–588. refaktorálási szakasz lezárult. A következő szakasz a teljes perzisztens V2 gráfgenerálás előkészítése és külön jóváhagyott végrehajtása. A terv térjen ki az előrehaladás mérésére, az erőforrás-ellenőrzésre, a megszakításra és folytatásra, valamint a teljes cache validációjára. A tréning külön jóváhagyást igényel.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -32,11 +32,11 @@ A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitná
 
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
 
-- Az eredeti HDF5 történeti azonossága és a tényleges projekt-HDF5 teljes SHA-256 azonosítása nyitott. A kötelező forrásazonosítást az 584. lépés kis fixture-ökön validálta.
+- Az 588. lépés megállapította a jelenlegi helyi HDF5 teljes SHA-256 értékét. Az eredeti letöltés történeti azonossága és az eredeti HDF5 igazolt külső mentése nyitott.
 - A közvetlen Python-függőségek és a helyi környezet verziópillanatképe rögzítve van. A PyTorch CPU-wheel eredeti forrásának megállapítása és a tiszta újratelepítés ellenőrzése nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 - A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
-- A batch-alapú cache kis mintás ellenőrzése sikerült az 583. lépésben, a V2 regressziók az 584. lépésben. A teljes futás ideje és tárhelyigénye, a végleges gráfgenerálási paraméterek és a teljes adathalmaz validációja nyitott.
+- A batch-alapú cache kis mintás ellenőrzése sikerült az 583. lépésben, a V2 regressziók az 584. lépésben. Az 588. lépés projektadatos próbái alapján az elfogadott kiindulópont 25-ös cache-batchméret, 711 batch, becsült 7,04 óra és 79,8 MiB logikai méret. A teljes futás mért ideje, fizikai lemezfoglalása és a teljes adathalmaz validációja nyitott.
 - A gráfalgoritmus és a függőségek verzióváltozásához kötött cache-érvényességi szabályok meghatározása még nyitott.
 - A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.
 - A többórás teljes generálást csak külön jóváhagyás után indítani. A cache-konfiguráció eltéréseit nem szabad figyelmen kívül hagyni.

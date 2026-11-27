@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 587. A következő számozott lépés 588, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 588. A teljes perzisztens V2 gráfgenerálás előkészítése külön jóváhagyással következik. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -198,6 +198,88 @@ A törlés utáni regresszióban 417 teszt sikeres volt, sikertelen vagy kihagyo
 A törlés és a tesztek után, majd a lezáráskor is egyezett a `Cache/splits/dataset_splits.npz` és a `Cache/splits/metadata_preprocessing.joblib` mérete, módosítási ideje, fájlazonosítója és SHA-256 értéke a törlés előtti leltárral. Kizárólag ez a két fájl maradt a `Cache/` alatt. A 11 cellás `Visualization.ipynb` munkakönyvtári SHA-256 értéke változatlan. A HDF5 mérete, fájl- és kötetazonosítója, időadatai és attribútuma egyezett. Ez fájltulajdonság-ellenőrzés. A teljes HDF5-hash kiszámítása az 588. lépéshez tartozik. A Source modulok, tesztfájlok és a Python-környezet változatlanok maradtak. Az ideiglenes tesztkönyvtárak eltűntek, új perzisztens cache nem jött létre. A dokumentációs lezáráskor az állapotot ellenőriztük, a teszteket nem ismételtük meg.
 
 Az eltávolított cache-ek a `master` történetében nem szerepelnek, a GitHub `master` ágból nem állíthatók vissza. A törlés előtti audit helyi Codex munkameneti referenciában azonosította a hét `.pt` bájtazonos objektumát és a konfiguráció egy eltérő változatát. A helyi referenciák nem igazolnak külső biztonsági mentést. A teljes történeti cache bájtszintű visszaállíthatósága és a sztochasztikus Neural Gas eredményeinek pontos újraelőállítása nem garantált.
+
+## Befejezett 588. lépés – Projektadatos V2 validáció és erőforrásmérés
+
+Az 588. lépés sikeresen lezárta az 584–588. refaktorálási szakaszt. A projektadatos cache-ek és a mérőszkriptek elkülönített ideiglenes könyvtárban készültek, majd törlődtek. A teljes perzisztens generálás külön jóváhagyással következhet.
+
+### Forrásazonosítás és mérési környezet
+
+A helyi `Galaxy/Galaxy10_DECals.h5` mérete 2735267419 bájt. Öt teljes olvasás azonos SHA-256 értéket adott: `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`. Az eredeti végrehajtás négy olvasása sorrendben: első DataHandler-hash 5,893 s, független `hashlib.file_digest()` 5,095 s, benchmark 5,938 s, notebook 6,043 s. A kiegészítő próba további egy teljes hashképzése 5,884 s volt. Az integrációs memoizált lekérések mediánja 80 µs. Az integráció és a benchmark saját közös DataHandler-példányt használt a három splithez, a példányon belüli későbbi lekérések a memoizált értéket adták. A mérőburkoló függvényaláírási hibája miatti első benchmarkindítás az újabb hashlekérés és az első benchmarkgráf előtt állt le, így nem növelte a négy olvasás számát. Az OS fájlcache állapota nem volt kontrollált. Az aktuális helyi digest alapján az eredeti letöltés történeti bájtszintű azonossága továbbra is nyitott.
+
+A mérések Windows AMD64 rendszeren, Intel Core i7-9700 (8 fizikai és 8 logikai mag) mellett, a projekt `.venv` CPython 3.13.7 interpreterével futottak. Verziók: PyTorch 2.15.0+cpu, PyG 2.8.1, NumPy 2.5.4, OpenCV-csomag 5.0.0.93, h5py 3.16.0, HDF5 2.0.0, psutil 7.2.2. Az első folyamat indulásakor 7,20 GiB memória és 280,81 GiB tárhely állt rendelkezésre. Az idők falióraidők. A psutil RSS- és privátmemória-mintái építéskor 20 ms-onként készültek. A teljes folyamat csúcs working setje az importokat is magában foglalja, a mintavételezésnél rövidebb csúcsok kimaradhatnak.
+
+### Projektadatos integráció
+
+A 15 gráfos próbában a `default_rng(160)` splitenként öt mintát választott train, validation, test sorrendben. A kétgráfos batchméret splitenként 2+2+1 eloszlást adott. A gráfparaméterek `neuron_count=80`, `blur=5`, `bottom=50`, `top=255`, `window_half_size=4`, `density_window=4` voltak.
+
+| Split | Globális HDF5-indexek | Címkék | V2 fingerprint |
+| --- | --- | --- | --- |
+| Train | 10578, 477, 12925, 5704, 1377 | 6, 0, 7, 3, 1 | `ec805ef66836521ea3498a2a12398f65b50adf7d80891d8830073e316ac748d6` |
+| Validation | 13779, 4314, 4031, 1758, 11417 | 7, 2, 2, 1, 6 | `700b09f900dff9cabd7a0d3a60617fb69cd44557f00700ab94c680f52b44db54` |
+| Test | 7663, 2882, 1176, 8589, 13229 | 4, 1, 1, 5, 7 | `643d251d634f9a84f80a260581f54bb516c13560fc4aeb0284df09f9914a038c` |
+
+A képek és címkék egyeztek a közvetlen HDF5-beolvasással. A visszatöltött preprocesszorok transzformációi pontosan egyeztek a mentett metaadatsorokkal. A műszeres ellenőrzés igazolta a csúcsjellemzők sorrendjét: normalizált oszlop, normalizált sor, lokális sűrűség. A gráfok értékei végesek, az élindexek érvényesek, az élpárok szimmetrikusak és hurokmentesek. A V2 konfigurációk minden mezője egyezett a tényleges bemenetekből számított elvárással. Az eager és lazy visszatöltés mezőnként pontosan egyezett. Az 1-es és 2-es LRU, a sampler teljes indexlefedettsége és a PyG DataLoader címke- és metaadatsorrendje helyes volt. A GalaxyGNN `eval()` és `torch.no_grad()` alatt véges `(B, 10)` kimenetet adott.
+
+Az azonos konfigurációjú újraépítés mindhárom cache kész batch-eit kihagyta, a fájlok mérete, módosítási ideje és hashértéke egyezett. A train egyetlen hiányzó, egyelemű batch-e pótlódott a többi fájl megőrzésével. A pótlásnál a szerkezetet, címkét és metaadatot ellenőriztük. A sztochasztikus Neural Gas miatt az eredeti gráfbájtok egyezése nem volt elfogadási feltétel. A builder elutasította a megváltozott batchméretet, gráfparamétert, párosított index- és metaadatsorrendet, illetve metaadatértéket. Az eager és lazy betöltő elutasította a másik split és az eltérő elvárt forrásazonosító fingerprintjét. A negatív próbák után az ideiglenes cache-fájlok egyeztek. A forrásazonosító-próba a számított elvárást változtatta meg, a projektadatot változatlanul hagyta.
+
+### Mért benchmarkok
+
+A 100 gráfos benchmark 70/15/15 mintát használt. A 160-as seedű kiválasztás splitenként a legnagyobb maradék módszerével osztotta ki az osztálykontingenseket, osztályazonosító szerinti holtverseny-felbontással. A train egyik üres kontingense a legnagyobb kontingensből kapott helyet. A visszatevés nélküli mintavétel és a splitenkénti keverés ugyanazzal az RNG-vel történt. Mind a tíz osztály szerepelt az összevont mintában. A statisztikai reprezentativitás nincs igazolva.
+
+| Mért tétel | Batch 5, 100 gráf | Batch 25, 50 train gráf |
+| --- | ---: | ---: |
+| Cache-batchek száma | 20 | 2 (25+25) |
+| Teljes cache-építés | 142,673 s | 71,466 s |
+| Gráfépítés | 95,919 s | 48,779 s |
+| Kép- és adatlekérés | 46,653 s | 22,668 s |
+| Szerializáció és pufferelt írás | 0,061 s | 12,306 ms |
+| Logikai cache-méret | 493457 B | 236406 B |
+| Átlagos bájt/gráf, konfigurációval | 4935 | 4728 |
+| Teljes folyamat csúcs working setje | 452,5 MiB | 456,6 MiB |
+
+Az ötös benchmarkban a gráfépítés és a kép-/adatlekérés dominált. A gráfépítés átlaga 0,959 s/galaxis, mediánja 0,861 s, szórása 0,518 s, minimuma és maximuma 0,093 és 2,900 s. A P10/P90/P95 0,444/1,602/1,858 s. Az átlagos gráf 69,89 csúcsot és 172,4 irányított élt tartalmazott.
+
+A 25-ös kiegészítés a korábbi 70 elemű train minta első 50 elemét, az eredeti sorrendet és a gráfparamétereket használta. Mind a tíz osztály jelen volt. A teljes feldolgozás átlaga 1,429 s/galaxis. A batch-fájlok 115231 és 120735 bájtosak, a konfiguráció 440 bájtos volt. A maximális mintavételezett RSS 456,6 MiB, a privát memória 905,4 MiB. A teljes V2 konfiguráció, a címkék, metaadatok, eager–lazy egyezés és az egybatch-es LRU ellenőrzése sikerült. A 25-ös fingerprint `9f3abe443f2cb751b0a326cacaefc4c05fd495473567c8539bd7ea66eea6f48e`. A két mérés eltérő mintamérete és a gráfépítés sztochasztikussága miatt az eltérésekből a batchméret önálló hatása nem állapítható meg.
+
+### Eager, lazy és sampler
+
+Az ötös train cache 70 gráfot és 14 batch-et tartalmazott. Az eager teljes betöltés mediánja 18,10 ms, a lazy inicializálásé kapacitástól függően 1,34–1,40 ms, az első lazy hozzáférésé 1,13–1,25 ms volt.
+
+| LRU-kapacitás | Véletlen betöltés / találat | Véletlen medián | Közvetlen batch-aware medián | PyG batch-aware medián |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 66 / 4 | 77,09 ms | 16,31 ms | 29,69 ms |
+| 2 | 63 / 7 | 74,49 ms | 16,65 ms | 29,49 ms |
+| 4 | 54 / 16 | 63,07 ms | 16,51 ms | 29,04 ms |
+
+Minden batch-aware és szekvenciális bejárás 14 betöltést és 56 találatot, azaz 80%-os találati arányt adott. Az 1-es LRU mellett a közvetlen batch-aware próba megfigyelt gyorsulása a véletlen bejáráshoz viszonyítva 4,73-szoros ezen a mintán. A mutató a bejárást méri, tréninget nem mértünk. A számlálók logikai batch-deszerializációkat mérnek. A külön eager és lazy folyamatok csúcsai nem elegendők a teljes adathalmaz memóriaigényének becsléséhez.
+
+A 25-ös konfiguráció mind a hat batch-aware bejárása 50 különböző indexet, 2 betöltést és 48 találatot adott (96%). A közvetlen medián 8,846 ms, a PyG DataLoader mediánja 17,850 ms volt. A modellpróba 12 véges `(4, 10)` és egy véges `(2, 10)` kimenetet adott.
+
+### Opcionális notebookág
+
+Friss projekt `.venv` kernelben az eredeti hat kódcella lefutott. A `True` kapcsoló csak a memóriabeli cellaforrásra vonatkozott. A notebook saját `blur=3` konfigurációjával az 10578-as és 477-es train minta (6-os és 0-s címke) kétgráfos V2 cache-e épült fel. A tényleges forráshash és a `f25737488c4b7fee3788015e873533c1c38fbb911a6a5c5e076b27135d77446e` fingerprint egyezett az elvárással. A lazy dataset és a BatchAwareSampler a helyes címkéket és metaadatokat adta. Az egygráfos és a batchelt forward véges `(1, 10)`, illetve `(2, 10)` kimenetet adott. Az ideiglenes cache eltűnt, a HDF5-kezelők és fájlstreamek bezárultak, a kernel szabályosan leállt. Az ismert IProgress- és `torch.jit.script` figyelmeztetés, valamint a helyi kernel titkosítatlan TCP-jelzése megjelent. A követett 11 cellás notebook bájtszinten változatlan, a kapcsoló alapértéke `False` és az 586. lépés mentett kimenetei megmaradtak. A technikai futtatás elegendő volt az opcionális ág elfogadásához.
+
+### Elfogadott generálási kiindulópont és becslés
+
+V2, 25-ös cache-batchméret, az integrációban használt 80/5/50/255/4/4 gráfparaméterek, külön splitkönyvtárak és közös DataHandler. Betöltéshez BatchAwareSampler, `max_cached_batches=1`, `num_workers=0`. A PyG DataLoader `batch_size=4` validált kiindulópont, a végleges tréningbatchméret nyitott. A 25-ös elrendezés 711 batchfájlt jelent, 2837-tel kevesebbet az ötös 3548 fájljánál. A refaktorálás lezárásához az 50-es és 100-as cache-batchméret mérése nem szükséges.
+
+| Split | Galaxis | Batch | Becsült teljes cache-építés | Becsült logikai méret |
+| --- | ---: | ---: | ---: | ---: |
+| Train | 12415 | 497 | 4,93 óra | 55,9 MiB |
+| Validation | 2660 | 107 | 1,06 óra | 12,0 MiB |
+| Test | 2661 | 107 | 1,06 óra | 12,0 MiB |
+| **Összesen** | **17736** | **711** | **7,04 óra** | **79,8 MiB** |
+
+Az extrapolált gráfépítési rész 4,81 óra, a szerializáció és pufferelt írás részaránya 4,37 s, az egyszeri forráshash további körülbelül 5,9 s. Javasolt szabad tárhely legalább 256 MiB. A két mért 25-ös batch alapján a méretforgatókönyv 78,0–81,7 MiB. Az ötös próba splitsebességei alapján az időforgatókönyv 6,38–7,67 óra. Ezek kis mintából extrapolált forgatókönyvek. A 25-ös mérés train adatra terjedt ki, a rövid utolsó batchek méretét és a fizikai lemezfoglalást nem mértük. A kerekített splitértékek összege eltérhet az összesítéstől.
+
+### Regresszió, lezárási integritás és nyitott kérdések
+
+Az eredeti végrehajtásban 417 regressziós teszt sikerült, sikertelen vagy kihagyott teszt nélkül. Egy `torch.jit.script` és 24 PyG `typing._eval_type` deprecációs figyelmeztetés jelent meg. A külön kanonikus validáció egy tesztje figyelmeztetés nélkül sikerült. A 25-ös kiegészítés és a dokumentációs lezárás a követett fájlok és az artefaktumok integritását ellenőrizte, új tesztfuttatás nélkül.
+
+A lezáráskor a Cache alatt pontosan a két kanonikus split-artefaktum maradt, a leltárral egyező mérettel, időadattal, fájlazonosítóval és SHA-256 értékkel. A notebook SHA-256 értéke `66554309603e732a3e4ab4da0fffeb63e55fac8bebe773071eb74c9ebb75858a`. Az aktuális HDF5 mérete, fájl- és kötetazonosítója, időadatai és attribútuma egyezett a korábbi leltárral. A lezárás ezt fájltulajdonságok alapján ellenőrizte. A teljes digest az öt korábbi olvasás eredménye. A követett források és tesztek változatlanok, az ideiglenes mérési és tesztállományok eltűntek.
+
+Nyitott az eredeti HDF5 történeti azonossága és igazolt külső mentése, a fingerprint algoritmus- és függőségverziókhoz kötött hosszú távú érvényessége, a tiszta Python-újratelepítés validációja és a PyTorch CPU-wheel eredeti forrása. A következő szakaszban külön jóváhagyással kell megtervezni a többórás futás előrehaladását, megszakítását, folytatását, erőforrás-ellenőrzését és a teljes cache validációját.
 
 ## Git-rendezés és célzott validációk
 
