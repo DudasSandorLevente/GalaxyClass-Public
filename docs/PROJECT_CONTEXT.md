@@ -10,7 +10,7 @@ Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapjá
 
 A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. A közvetlen függőségek és a teljes verziópillanatkép verziókövetett. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
-- `Visualization.ipynb`: vizualizáció, történeti kísérletek, funkcionális ellenőrzések, adatfelosztás és előfeldolgozás. A korábbi API-hívások és mentett kimenetek a kísérleti állapotot őrzik. A teljes notebook elejétől végéig történő futtathatósága nincs igazolva.
+- `Visualization.ipynb`: jelenleg történeti kísérleteket és validációkat is tartalmaz. Több cache-cella a V2 előtti API-t hívja. Az 586. lépésben az aktuális rendszer használatára és vizualizációjára szervezzük át. A történeti állapotokat a Git őrzi, az automatizált regressziók elsődleges helye a `tests/`.
 - `Source/DataHandler.py`: HDF5-betöltés, képek, címkék és metaadatok kezelése, sorrendtartó `selectByIndices()`. A rétegzett háromutas felosztás külön, a notebookban készül.
 - `Source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
 - `Source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
@@ -18,6 +18,7 @@ A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. 
 - `Source/GraphProcessing.py`: izolált csúcsok eltávolítása.
 - `Source/GraphDataset.py`: Neural Gas-gráf konverziója címkézett PyG `Data` objektummá.
 - `Source/GalaxyGraphBuilder.py`: PyG gráfok, datasetek és batch-alapú cache előállítása és betöltése.
+- `Source/GraphCache.py`: közös V2 konfiguráció- és batch-validáció a cache építője, teljes betöltője és lazy betöltője számára.
 - `Source/GalaxyGNN.py`: GNN és MLP osztályozó.
 - `Source/CachedGalaxyDataset.py`: fájlonkénti lazy betöltés, LRU cache és számlálók.
 - `Source/BatchAwareSampler.py`: reprodukálható, cache-batch szerinti mintavételezés PyG DataLoaderhez.
@@ -58,13 +59,13 @@ A verziókövetett projekt privát GitHub-repositoryban érhető el, a `master` 
 
 ## Gráfgenerálás és cache
 
-A `build_galaxy_dataset(images, labels, metadata, **graph_params)` előfeldolgozott metaadatokat kap. A `build_and_cache_dataset()` az indexsorrendben dolgozik, batchenként ideiglenes fájlba ment, majd átnevezi a kész fájlt. Az egyező konfigurációjú futás kihagyja a kész batch-eket. A `config.json` SHA-256 ujjlenyomata a cache-verziót, a batchméretet, a gráfparamétereket, az indexeket és a metaadatokat fedi le a megadott sorrendben. Eltérésnél az építő elutasítja a cache-t. A `load_cached_dataset()` teljes betöltést végez és ellenőrzi a batch-méreteket.
+A `build_galaxy_dataset(images, labels, metadata, **graph_params)` előfeldolgozott metaadatokat kap. Az egyetlen támogatott gráfcache-formátum a V2. A fingerprint a teljes HDF5 SHA-256 azonosítóját, a formátumverziót, a batchméretet, az effektív gráfparamétereket, valamint a normalizált indexek és metaadatok alakját és sorrendérzékeny tartalmát fedi le. Az építő a kész batch-eket kihagyja, a hiányzó batch-eket ideiglenes fájlon keresztül menti. A teljes és a lazy betöltő a hívó által önállóan kiszámított elvárt fingerprintet igényli. A közös validáció a betöltés előtt ellenőrzi a konfigurációt és a szükséges fájlokat, a batch elemszámát pedig betöltéskor. [API és konfiguráció](DEVELOPMENT_STATUS.md#befejezett-584-lépés--forrásellenőrzött-v2-gráfcache)
 
 A `CachedGalaxyDataset` inicializáláskor a konfigurációt és a batch-fájlok meglétét ellenőrzi. A gráfokat az első hozzáféréskor tölti be. A `max_cached_batches` korlát elérésekor a legrégebben használt batch esik ki. A találati és betöltési számlálók mérhetők. A `BatchAwareSampler` a seed és az explicit `set_epoch()` alapján keveri a batch-eket, majd az azokhoz tartozó indexeket. Minden index egyszer kerül sorra, egy cache-batch indexei egybefüggően jelennek meg. PyG DataLoaderben a sampler mellé nem kapcsolunk `shuffle=True` beállítást.
 
-A történeti benchmarkok helyi bemenete a `Cache/benchmark_graphs.pt`, a `Cache/benchmark_batches/` és a konfigurált `Cache/benchmark_v2/`. Csak megbízható saját gráfcache-t töltsünk be, különösen `weights_only=False` esetén. A teljes gráfgenerálás előtt kis mintán teszteljünk, mert a teljes feldolgozás többórás lehet.
+A történeti benchmarkok helyi állományai a `Cache/benchmark_graphs.pt`, a `Cache/benchmark_batches/` és a konfigurált `Cache/benchmark_v2/` alatt találhatók. A `benchmark_v2` könyvtár neve ellenére a konfiguráció a V2 előtti formátumú. Az aktuális API elutasítja a régi formátumot. Csak megbízható saját gráfcache-t töltsünk be, mert a fingerprint a bemenetet azonosítja, a pickle-alapú `.pt` fájlokat nem hitelesíti.
 
-Az 583. lépésben az önálló 60. notebookcella train, validation és test mintákból elkülönített ideiglenes cache-eket épített és validált. A cache-fingerprint a HDF5 képtartalmának azonosságát jelenleg nem ellenőrzi. Ezt a teljes, tartós gráfcache létrehozása előtt rendezni kell. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-583-lépés--elkülönített-kis-mintás-gráfcache-ek)
+Az 583. lépés 60. notebookcellája elkülönített train, validation és test cache-eket validált az akkori API-val. Az 584. lépés bevezette a kötelező teljes HDF5-forrásazonosítást, amelyet kis fixture-ökön teszteltünk. A tényleges projekt-HDF5 teljes hashének kiszámítása és az eredeti forrással való történeti azonosság igazolása nyitott. [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-584-lépés--forrásellenőrzött-v2-gráfcache)
 
 ## Kutatási irányok (nem kész funkciók)
 

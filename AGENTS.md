@@ -2,14 +2,14 @@
 
 ## Kommunikáció és munkamenet
 - Magyarul kommunikálj; a meglévő angol kódazonosítókat és elnevezési konvenciókat őrizd meg.
-- Folytasd a számozott fejlesztési lépéseket. A dokumentált utolsó lezárt lépés 583. A státuszt a `docs/DEVELOPMENT_STATUS.md` és a tényleges projektállapot alapján ellenőrizd.
+- Folytasd a számozott fejlesztési lépéseket. A dokumentált utolsó lezárt lépés 584. A státuszt a `docs/DEVELOPMENT_STATUS.md` és a tényleges projektállapot alapján ellenőrizd.
 - Egyszerre egy jól körülhatárolt lépést végezz. Ismertesd a célt, az érintett fájlokat és az elvárt eredményt, majd várj jóváhagyásra a módosítás előtt.
 - Az implementáció és az önálló funkcionális teszt külön számozott lépés is lehet, az eddigi gyakorlat szerint. Ne lépj tovább a felhasználó visszajelzése nélkül.
 - Ne változtass meg működő komponenseket indokolatlanul; ne végezz mellékes refaktorálást.
 
 ## Tesztelés
 - Kövesd a meglévő projektstruktúrát és Python-környezetet; ne telepíts csomagokat jóváhagyás nélkül.
-- A Visualization.ipynb notebookban végzett célzott, kis mintás funkcionális teszteket részesítsd előnyben, ahol ez illeszkedik a meglévő munkamenethez.
+- Az automatizált regressziós tesztek elsődleges helye a `tests/` könyvtár. A `Visualization.ipynb` célja az aktuális rendszer használata és vizualizációja. A történeti notebookállapotokat a Git őrzi.
 - Ellenőrizd az importokat és szükség esetén a módosított modul újratöltését, az aktuális függvényaláírást, a tömbök alakját, típusát és a releváns invariánsokat. Adj meg egyértelmű elvárt eredményt.
 - Csak ténylegesen lefuttatott tesztet jelölj sikeresnek; a felhasználó által futtatott notebookcellák eredményét kérd be, ha nem férsz hozzá.
 - Többórás gráfgenerálást, teljes tanítást, cache törlését vagy felülírását csak külön jóváhagyással indíts. Őrizd meg a reprodukálható adatfelosztást; ne illessz előfeldolgozót validációs vagy tesztadatokra.

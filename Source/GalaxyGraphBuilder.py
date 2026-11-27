@@ -3,12 +3,17 @@ import numpy as np
 import torch
 import hashlib
 import json
+from inspect import signature
 
 from pathlib import Path
 from Source.NeuralGas import NeuralGasEpoch
 from Source.FeatureExtraction import create_neural_gas_params
 from Source.GraphProcessing import remove_isolated_nodes
 from Source.GraphDataset import create_pyg_graph
+from Source.GraphCache import (
+    FORMAT_VERSION, batch_path, load_batch, read_config,
+    require_complete_batches, validate_sha256,
+)
 
 
 def build_galaxy_graph(
@@ -85,179 +90,113 @@ def iterate_batches(indices, batch_size):
         end = start + batch_size
         yield indices[start:end]
 
-def build_and_cache_dataset(
-    data_handler, indices, metadata,
-    cache_dir, batch_size=100, **graph_params
-):
+def _effective_graph_params(graph_params):
+    defaults = {
+        name: parameter.default
+        for name, parameter in signature(build_galaxy_graph).parameters.items()
+        if parameter.default is not parameter.empty
+    }
+    unknown = graph_params.keys() - defaults.keys()
+    if unknown:
+        raise ValueError(f"Unknown graph parameters: {sorted(unknown)}")
+    effective = {**defaults, **graph_params}
+    for name, value in effective.items():
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+            raise ValueError(f"Graph parameter {name} must be an integer")
+    return {name: int(value) for name, value in effective.items()}
 
-    """Generate and cache galaxy graphs in batches."""
 
-    indices = np.asarray(indices)
-    metadata = np.asarray(metadata)
+def _positive_batch_size(batch_size):
+    if isinstance(batch_size, (bool, np.bool_)) or not isinstance(batch_size, (int, np.integer)) or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
+    return int(batch_size)
 
-    if batch_size <= 0:
-        raise ValueError("batch_size must be positive")
-    if len(indices) != len(metadata):
-        raise ValueError("Indices and metadata must have equal lengths")
+
+def build_and_cache_dataset(data_handler, indices, metadata, cache_dir, batch_size=100, **graph_params):
+    """Generate or resume a V2 cache for the DataHandler's open HDF5 source."""
+    batch_size = _positive_batch_size(batch_size)
+    indices = np.ascontiguousarray(indices, dtype=np.int64)
+    metadata = np.ascontiguousarray(metadata, dtype=np.float32)
+    if indices.ndim != 1 or metadata.shape != (len(indices), 4):
+        raise ValueError("Expected one-dimensional indices and metadata of shape (len(indices), 4)")
+
+    graph_params = _effective_graph_params(graph_params)
+    source_sha256 = validate_sha256(data_handler.get_source_sha256(), "HDF5 SHA-256")
+    fingerprint = create_cache_fingerprint(
+        indices, metadata, batch_size, graph_params, source_sha256=source_sha256,
+    )
+    config = {
+        "format_version": FORMAT_VERSION,
+        "source_sha256": source_sha256,
+        "fingerprint": fingerprint,
+        "batch_size": batch_size,
+        "graph_params": graph_params,
+        "galaxy_count": len(indices),
+    }
 
     cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-
-    # Cache-konfiguráció ujjlenyomata
-    fingerprint = create_cache_fingerprint(
-        indices=indices, metadata=metadata, 
-        batch_size=batch_size, graph_params=graph_params
-    )
-
     config_path = cache_dir / "config.json"
-
     if config_path.exists():
-        # Meglévő konfiguráció ellenőrzése
-        with config_path.open("r", encoding="utf-8") as f:
-            saved_config = json.load(f)
-        if saved_config.get("fingerprint") != fingerprint:
-            raise ValueError(
-                "Cache configuration mismatch! "
-                "Use a different cache directory."
-            )
+        if read_config(cache_dir, fingerprint) != config:
+            raise ValueError("Cache configuration mismatch! Use a different cache directory.")
         print("Cache configuration verified.")
-
     else:
-        # Korábbi, konfiguráció nélküli cache-t nem fogadunk el
-        if any(cache_dir.iterdir()):
-            raise ValueError(
-                "Cache directory is not empty and has no config.json. "
-                "Use a new cache directory."
-            )
-        # Új konfiguráció mentése
-        config = {
-            "fingerprint": fingerprint,
-            "batch_size": int(batch_size),
-            "graph_params": graph_params,
-            "galaxy_count": len(indices),
-        }
+        if cache_dir.exists() and any(cache_dir.iterdir()):
+            raise ValueError("Cache directory is not empty and has no config.json. Use a new cache directory.")
+        data_handler.check_source_unchanged()
+        cache_dir.mkdir(parents=True, exist_ok=True)
         temp_config_path = cache_dir / "config.tmp"
-        with temp_config_path.open("w", encoding="utf-8") as f:
-            json.dump(config, f, indent=4)
+        with temp_config_path.open("w", encoding="utf-8") as stream:
+            json.dump(config, stream, indent=4)
         temp_config_path.replace(config_path)
         print("Cache configuration created.")
 
-    for batch_id, start in enumerate(range(0, len(indices), batch_size)):
-
-        end = start + batch_size
-        batch_indices = indices[start:end]
-        batch_metadata = metadata[start:end]
-        cache_path = cache_dir / f"batch_{batch_id:05d}.pt"
-
-        # A már elkészült batch kihagyása
-        if cache_path.exists():
-            print(f"Skipping existing: {cache_path}")
+    batches = zip(iterate_batches(indices, batch_size), iterate_batches(metadata, batch_size), strict=True)
+    for batch_id, (batch_indices, batch_metadata) in enumerate(batches):
+        data_handler.check_source_unchanged()
+        path = batch_path(cache_dir, batch_id)
+        if path.is_file():
+            print(f"Skipping existing: {path}")
             continue
 
-        print(
-            f"Processing batch {batch_id}: "
-            f"{len(batch_indices)} galaxies"
-        )
+        print(f"Processing batch {batch_id}: {len(batch_indices)} galaxies")
+        images, labels, *_ = data_handler.selectByIndices(batch_indices)
+        graphs = build_galaxy_dataset(images, labels, batch_metadata, **graph_params)
+        data_handler.check_source_unchanged()
+        temp_path = path.with_suffix(".tmp")
+        try:
+            torch.save(graphs, temp_path)
+            data_handler.check_source_unchanged()
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+        print(f"Saved: {path}")
+    data_handler.check_source_unchanged()
 
-        (
-            images,
-            labels,
-            ascension,
-            declination,
-            scale,
-            redshift,
-        ) = data_handler.selectByIndices(batch_indices)
 
-        graphs = build_galaxy_dataset(
-            images=images,
-            labels=labels,
-            metadata=batch_metadata,
-            **graph_params,
-        )
-
-        # Mentés ideiglenes fájlba
-        temp_path = cache_path.with_suffix(".tmp")
-
-        torch.save(graphs, temp_path)
-
-        # Csak teljes mentés után válik kész batch-é
-        temp_path.replace(cache_path)
-
-        print(f"Saved: {cache_path}")
-
-def load_cached_dataset(cache_dir):
-
-    """Load all cached PyG graphs in batch order."""
-
-    cache_dir = Path(cache_dir)
-
-    if not cache_dir.is_dir():
-        raise FileNotFoundError(f"Cache directory not found: {cache_dir}")
-
-    config_path = cache_dir / "config.json"
-
-    if not config_path.exists():
-        raise FileNotFoundError(f"Cache configuration not found: {config_path}")
-
-    with config_path.open("r", encoding="utf-8") as f:
-        config = json.load(f)
-
-    galaxy_count = config["galaxy_count"]
-    batch_size = config["batch_size"]
-
-    expected_batches = (
-        galaxy_count + batch_size - 1
-    ) // batch_size
-
+def load_cached_dataset(cache_dir, *, expected_fingerprint):
+    """Load a complete trusted V2 cache matching the caller's fingerprint."""
+    directory = Path(cache_dir)
+    config = read_config(directory, expected_fingerprint)
+    batch_count = require_complete_batches(directory, config)
     dataset = []
-
-    for batch_id in range(expected_batches):
-
-        cache_path = cache_dir / f"batch_{batch_id:05d}.pt"
-        if not cache_path.exists():
-            raise FileNotFoundError(f"Missing cache batch: {cache_path}")
-
-        # Kizárólag saját, megbízható cache-fájlokat töltünk be
-        graphs = torch.load(
-            cache_path, weights_only=False,  map_location="cpu"
-        )
-
-        expected_size = min(batch_size, galaxy_count - batch_id * batch_size)
-
-        if len(graphs) != expected_size:
-            raise ValueError(
-                f"Invalid batch size in {cache_path}: "
-                f"expected {expected_size}, got {len(graphs)}"
-            )
-
-        dataset.extend(graphs)
-
-    if len(dataset) != galaxy_count:
-        raise ValueError("Loaded dataset size does not match cache configuration")
-
+    for batch_id in range(batch_count):
+        dataset.extend(load_batch(directory, config, batch_id))
     return dataset
 
-def create_cache_fingerprint(
-    indices, metadata, batch_size, graph_params
-):
 
-    """Create a deterministic fingerprint for graph cache inputs."""
-
-    indices = np.ascontiguousarray(indices, dtype=np.int64)
-    metadata = np.ascontiguousarray(metadata, dtype=np.float32)
-
+def create_cache_fingerprint(indices, metadata, batch_size, graph_params, *, source_sha256):
+    """Identify a V2 cache from the source and effective graph inputs."""
+    indices = np.ascontiguousarray(indices, dtype="<i8")
+    metadata = np.ascontiguousarray(metadata, dtype="<f4")
     config = {
-        "batch_size": int(batch_size), "graph_params": graph_params, "cache_version": 1
+        "format_version": FORMAT_VERSION,
+        "source_sha256": validate_sha256(source_sha256, "HDF5 SHA-256"),
+        "batch_size": _positive_batch_size(batch_size),
+        "graph_params": _effective_graph_params(graph_params),
     }
-
-    config_json = json.dumps(config, sort_keys=True)
-
-    hasher = hashlib.sha256()
-
-    hasher.update(config_json.encode("utf-8"))
-    hasher.update(str(indices.shape).encode("utf-8"))
-    hasher.update(indices.tobytes())
-    hasher.update(str(metadata.shape).encode("utf-8"))
-    hasher.update(metadata.tobytes())
-
+    hasher = hashlib.sha256(json.dumps(config, sort_keys=True).encode("utf-8"))
+    for array in (indices, metadata):
+        hasher.update(str(array.shape).encode("utf-8"))
+        hasher.update(array.tobytes())
     return hasher.hexdigest()

@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 583. A következő számozott lépés 584, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 584. A következő számozott lépés 585, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -82,9 +82,36 @@ Mind a kilenc gráf visszatöltése és szerkezeti validációja sikerült. A ki
 
 A felhasználó által közölt két nem blokkoló figyelmeztetés a mentett notebookkimenetben is szerepel: `TqdmWarning: IProgress not found.` és `FutureWarning: torch.jit.script is deprecated.`
 
-A cache-fingerprint a bemeneti HDF5 képtartalmának azonosságát jelenleg nem ellenőrzi. Ezt a teljes, tartós gráfcache létrehozása előtt rendezni kell. Az eredeti HDF5 teljes bájtszintű azonossága, a teljes gráfgenerálás futásideje és tárhelyigénye továbbra sincs igazolva. A teljes adathalmaz külön validációt igényel.
+Az 583. lépésben használt fingerprint még nem ellenőrizte a bemeneti HDF5 képtartalmának azonosságát. Az eredeti HDF5 teljes bájtszintű azonossága, a teljes gráfgenerálás futásideje és tárhelyigénye továbbra sincs igazolva. A teljes adathalmaz külön validációt igényel.
 
-A következő számozott lépés 584, amely még nem indult el. A konkrét feladatot külön egyeztetjük. A teljes gráfgenerálás és a modell betanítása külön jóváhagyáshoz kötött.
+## Befejezett 584. lépés – Forrásellenőrzött V2 gráfcache
+
+Az egyetlen támogatott formátum a V2, örökölt kompatibilitási réteg nélkül. A `DataHandler` ugyanabból a nyitott fájlfolyamból olvassa a HDF5 adatokat és számolja a teljes fájl SHA-256 értékét, igény szerint, 1 MiB-os blokkokban. A számítás a teljes fájlt beolvassa, HDF5-kitömörítés nélkül. Az eredmény a változatlanul megnyitott forráshoz újrahasználható. Az észlelhető fájlcsere vagy módosítás hibát eredményez. A feldolgozás feltétele a változatlan HDF5-forrás.
+
+```python
+DataHandler.get_source_sha256(self)
+DataHandler.check_source_unchanged(self)
+create_cache_fingerprint(indices, metadata, batch_size, graph_params, *, source_sha256)
+build_and_cache_dataset(data_handler, indices, metadata, cache_dir, batch_size=100, **graph_params)
+load_cached_dataset(cache_dir, *, expected_fingerprint)
+CachedGalaxyDataset(cache_dir, max_cached_batches=1, *, expected_fingerprint)
+```
+
+A `config.json` mezői `format_version` (egész 2), `source_sha256`, `fingerprint`, `batch_size`, `graph_params` és `galaxy_count`. A fingerprint az effektív gráfparamétereket, valamint az `int64` indexek és `float32` metaadatok alakját és sorrendjét is figyelembe veszi. Az építés ugyanazokat az effektív paramétereket használja. A hívó a kívánt HDF5-forrásból és bemenetekből számítsa ki az elvárt fingerprintet. A `GraphCache.py` közös konfiguráció- és batch-validációt biztosít. Az építő kompatibilis részleges cache-t folytathat. A teljes és lazy betöltő minden szükséges batch meglétét megköveteli, az elemszámot a batch megnyitásakor ellenőrzi. A lazy betöltés, LRU, számlálók és batch-aware mintavételezés szerződése megmaradt.
+
+| Pytest-futtatás | Sikeres | Sikertelen | Kihagyott |
+|---|---:|---:|---:|
+| Kiinduló tesztcsomag elkülönített temp-könyvtárral | 342 | 0 | 0 |
+| Célzott V2 regressziók | 27 | 0 | 0 |
+| Végleges teljes csomag | 369 | 0 | 0 |
+
+Az alapértelmezett pytest temp-könyvtár sandbox-hozzáférési problémája elkülönített `--basetemp` útvonallal megoldódott. A PyTorch `torch.jit.script` deprecációs figyelmeztetése nem blokkolta a futást. A számlált tesztben az első `DataHandler` több batch és két split során egy teljes hash-elést végzett, az új példány még egyet, összesen kettőt.
+
+A tíz meglévő cache-fájl listája, mérete, módosítási ideje és SHA-256 értéke egyezett a kiinduló leltárral. A két split-artefaktum dokumentált SHA-256 értéke változatlan. A projekt-HDF5 rendelkezésre álló fájlazonossági, méret- és időadatai egyeztek. A teljes projekt-HDF5 hashét nem számítottuk ki.
+
+A `Visualization.ipynb` 60 cellája változatlan maradt. A 42. és 44. cella régi cache-célokat használ. A 43. és 60. cellában régi fingerprint-hívás maradt, a 45–50., 53–55. és 60. cellában pedig elvárt fingerprint nélküli betöltés. A történeti notebook teljes futtathatósága az új API-val nincs igazolva. A notebook átszervezése az 586. lépés feladata.
+
+Az automatizált regressziók elsődleges helye a `tests/`. A következő számozott lépés 585, amely még nem indult el.
 
 ## Git-rendezés és célzott validációk
 

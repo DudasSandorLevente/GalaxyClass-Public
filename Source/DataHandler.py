@@ -1,4 +1,8 @@
 
+import hashlib
+import os
+from pathlib import Path
+
 import numpy as np
 import h5py as h5
 
@@ -56,7 +60,44 @@ class DataHandler:
 
     def close(self):
         """Close the underlying HDF5 file."""
-        self._h5_file.close()
+        try:
+            self._h5_file.close()
+        finally:
+            self._source_stream.close()
+
+    @staticmethod
+    def _source_signature(stat):
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    def check_source_unchanged(self):
+        """Reject detectable changes to the open source or its directory entry."""
+        if not self._h5_file.id.valid:
+            raise RuntimeError("DataHandler is closed")
+        try:
+            opened = self._source_signature(os.fstat(self._source_stream.fileno()))
+            named = self._source_signature(self._source_path.stat())
+        except OSError as error:
+            raise RuntimeError("HDF5 source is no longer accessible") from error
+        # On Windows, stat and fstat can report different ctime semantics.
+        if opened != self._opened_source or named != self._named_source or named[:4] != opened[:4]:
+            raise RuntimeError("HDF5 source changed or was replaced")
+
+    def get_source_sha256(self):
+        """Hash the open HDF5 byte stream once while the source stays unchanged."""
+        self.check_source_unchanged()
+        if self._source_sha256 is None:
+            stream = self._source_stream
+            position = stream.tell()
+            digest = hashlib.sha256()
+            try:
+                stream.seek(0)
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            finally:
+                stream.seek(position)
+            self.check_source_unchanged()
+            self._source_sha256 = digest.hexdigest()
+        return self._source_sha256
 
     def __enter__(self):
         """Return the DataHandler instance."""
@@ -93,10 +134,13 @@ class DataHandler:
 
     def __loadDataSet(self, path):
 
-        file_path = path + '/Galaxy10_DECals.h5'
-        self._h5_file = h5.File(file_path, 'r')
-
+        self._source_path = (Path(path) / "Galaxy10_DECals.h5").absolute()
+        self._named_source = self._source_signature(self._source_path.stat())
+        self._source_stream = self._source_path.open("rb")
+        self._source_sha256 = None
         try:
+            self._opened_source = self._source_signature(os.fstat(self._source_stream.fileno()))
+            self._h5_file = h5.File(self._source_stream, "r")
             f = self._h5_file
 
             images = f['images']
@@ -106,8 +150,12 @@ class DataHandler:
             scale = np.array(f['pxscale'])
             redshift = np.array(f['redshift'])
 
+            self.check_source_unchanged()
             return images, labels, ascension, declination, scale, redshift
 
         except Exception:
-            self._h5_file.close()
+            if hasattr(self, "_h5_file"):
+                self.close()
+            else:
+                self._source_stream.close()
             raise
