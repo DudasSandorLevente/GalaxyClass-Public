@@ -20,9 +20,9 @@ A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit ered
 
 584. Egységes V2 cache-architektúra és célzott pytest regressziók. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-584-lépés--forrásellenőrzött-v2-gráfcache)
 585. Automatizált tesztelés és a split-, preprocesszor- és perzisztencialogika áthelyezése. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-585-lépés--datasetlogika-és-automatizált-tesztek)
-586. A `Visualization.ipynb` teljes megtisztítása és újraszervezése az aktuális API-k köré. **Következő lépés, még nem indult el.** Megőrzendő a reprezentatív képminta és képrács, a gráfvizualizáció, a lokális sűrűség és kapcsolaterősség megjelenítése, az aktuális V2 adatfolyam használati példája és a modell-forward bemutatása.
-587. A nyolc elavult benchmarkfájl ellenőrzött eltávolítása, külön törlési jóváhagyással.
-588. Projektadatos integrációs validáció és erőforrásmérés. Ide tartozik a tényleges projektadatból vett V2 gráfminta, a teljes HDF5 SHA-256 számítása és a benchmarkok.
+586. A `Visualization.ipynb` újraszervezése az aktuális API-k köré. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-586-lépés--vizualizációs-notebook)
+587. **Következő lépés.** A nyolc történeti benchmarkcache-fájl ellenőrzött eltávolítása külön törlési jóváhagyással, a két kanonikus split-artefaktum megőrzésével.
+588. Projektadatos V2 integrációs validáció és erőforrásmérés. Ellenőrizendő az opcionális notebookág és a train, validation, test cache kis mintán. Mérendő a teljes HDF5 SHA-256 számítása, a gráfgenerálás, a lazy betöltés és a batch-aware sampling. Becsülendő a cache-méret és a tárhelyigény, valamint ellenőrizendők a teljes perzisztens gráfgenerálás előfeltételei. A helyi HDF5 hashértéke önmagában nem igazolja az eredeti letöltés történeti bájtszintű azonosságát.
 
 A teljes gráfgenerálás és tréning a refaktorálási szakasz sikeres lezárása után, külön jóváhagyással következhet.
 

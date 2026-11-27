@@ -10,7 +10,7 @@ Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapjá
 
 A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. A közvetlen függőségek és a teljes verziópillanatkép verziókövetett. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
-- `Visualization.ipynb`: jelenleg történeti kísérleteket és validációkat is tartalmaz. Több cache-cella a V2 előtti API-t hívja. Az 586. lépésben az aktuális rendszer használatára és vizualizációjára szervezzük át. A történeti állapotokat a Git őrzi, az automatizált regressziók elsődleges helye a `tests/`.
+- `Visualization.ipynb`: 11 cellás használati és vizualizációs bemutató az aktuális Source API-kkal. A projekt `.venv` kerneléből a Run All öt train képet jelenít meg, egy Neural Gas gráfot épít, majd ugyanazzal a gráffal modell-forwardot futtat. A kétmintás, ideiglenes V2 bemutató alapértelmezetten kikapcsolt. A korábbi 60 cella a `1182cf1` commitból érhető el. Az automatizált regressziók elsődleges helye a `tests/`.
 - `Source/DataHandler.py`: HDF5-betöltés, sorrendtartó `selectByIndices()`, valamint a címkék és a nyers metaadatok képolvasás nélküli lekérése.
 - `Source/DatasetSplits.py`: rétegzett háromutas felosztás és a hat tömböt tartalmazó NPZ ellenőrzött mentése és betöltése.
 - `Source/MetadataPreprocessing.py`: train-alapú imputálás és standardizálás, transzformáció, valamint a joblib artefaktum ellenőrzött mentése és betöltése.

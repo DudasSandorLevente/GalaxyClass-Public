@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 585. A következő számozott lépés 586, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 586. A következő számozott lépés 587, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -143,6 +143,37 @@ A szintetikus integráció HDF5-ből indult, sorrendtartó kiválasztást, train
 A külön kanonikus ellenőrzés a joblib betöltése előtt ellenőrizte mindkét artefaktum hashét, majd a diszjunkt, teljes 17 736 elemű indexlefedettséget és a train 12 415, validation 2 660, test 2 661 sort igazolta. A helyi HDF5 nyers metaadataiból transzformált mindhárom `float32` tömb elemenként egyezett a mentett értékekkel. Újraillesztés, képadat-beolvasás, artefaktumírás és projektadatból való gráfépítés nem történt.
 
 A notebook mind a 60 történeti cellája változatlan. Az egyedi split-, előfeldolgozási és mentési logika a `Source/` modulokba, a szükséges általános validáció a tesztekbe került. A történeti cache-cellák V2 API-inkompatibilitása továbbra is fennáll. Az 586. lépés a vizualizációs és használati funkciók megőrzésével szervezi át a notebookot, és még nem indult el.
+
+## Befejezett 586. lépés – Vizualizációs notebook
+
+A `Visualization.ipynb` 60 történeti celláját 11 cella váltotta fel. A történeti változat a `1182cf1` commitból érhető el. Az aktuális notebook használati bemutató, az automatizált regressziók elsődleges helye a `tests/`.
+
+Az öt blokk a konfigurációt, a mentett adatok betöltését, a képi és gráfvizualizációt, az opcionális V2 cache-t és a modell-forwardot mutatja be. A notebook a meglévő Source API-kat használja. A két kanonikus artefaktumot a dokumentált SHA-256 ellenőrzése után csak olvasásra tölti be. A mentett train split közös pozíciói párosítják a HDF5-indexeket és az előfeldolgozott metaadatsorokat. Az összesítés 17 736 galaxist mutat, ebből 12 415 train, 2 660 validation és 2 661 test. A mezősorrend ascension, declination, scale, redshift.
+
+A központi konfiguráció 160-as seedet, öt képet, egy reprezentatív gráfot és két opcionális cache-mintát használ. A bemutató gráfparaméterei: 80 neuron, blur 3, alsó és felső küszöb 50 és 255, 4-es mintavételi, sűrűségi és élerősségi ablak. Az alapértelmezett Run All három ábrát jelenít meg: az RGB-képrácsot, a négy képfeldolgozási állapotot és a tisztítás előtti és utáni gráfot. A lokális sűrűség és a kapcsolaterősség külön színskálát kap. A GNN nem használja a vizualizált kapcsolaterősséget élattribútumként. A 64 rejtett csatornás, tanítatlan modell tíz kimenete az adatfolyamot szemlélteti. A minták és a modell inicializálása reprodukálható, a Neural Gas gráfja sztochasztikus.
+
+Az `ENABLE_V2_CACHE_DEMO` alapértelmezetten kikapcsolt. Bekapcsoláskor a teljes HDF5-öt be kell olvasni a forráshashhez. A V2 építő és a lazy betöltő saját ideiglenes könyvtárat használ. A dataset, a sampler és a DataLoader e könyvtár élettartamán belül adja át a memóriabeli batch-et. A HDF5 és az ideiglenes könyvtár kezelését context managerek végzik, a megjelenített ábrák bezárulnak. A projektadatos opcionális futtatás az 588. lépés része.
+
+### Felhasználói vizuális validáció
+
+A felhasználó négy sikeres VS Code Run All futást végzett a projekt `.venv` Python 3.13.7 kernelével. Az első három előtt kernelt indított újra, a negyediket a harmadikkal azonos kernelben futtatta és azt mentette. Mind a négy futásban megjelent a három ábra, az opcionális cache kikapcsolva maradt, a forward véges `(1, 10)` logitsot adott. A képrács mintái osztály és HDF5-index szerint: 6 / 10578, 0 / 477, 7 / 12925, 3 / 5704, 1 / 1377.
+
+| Futtatás | Kezdeti csúcsok | Tisztított csúcsok | Eltávolított izolált csúcsok |
+| --- | ---: | ---: | ---: |
+| 1. | 80 | 79 | 1 |
+| 2. | 80 | 72 | 8 |
+| 3. | 80 | 80 | 0 |
+| 4. | 80 | 78 | 2 |
+
+Az első három futásban a felhasználó `TqdmWarning: IProgress not found` és `torch.jit.script` elavulási figyelmeztetést jelzett. Ezek a negyedik futásban nem ismétlődtek meg. A lezáráskor a notebook forrása egyezett az előzetesen validált változattal. A mentett `In[7]`–`In[12]` kimenetek három PNG-t, a 80 → 78 csúcsszámot, a split-összesítést, a kikapcsolt V2 állapotot és a sikeres forwardot tartalmazzák.
+
+### Technikai validáció és integritás
+
+Az előzetes technikai validációban friss kernelből, majd ugyanabban a kernelben ismételve mind a hat kódcella lefutott. Mindkét futás három PNG-t adott. A koordináta-ellenőrzés igazolta az oszlop szerinti x-et, a sor szerinti y-t, a bal felső origót és a képhatáron belüli élszakaszokat. A forward a vizualizációhoz elkészült gráfot használta. Külön hívásőrös futásban nulla teljes HDF5-forráshash-hívás, egy DataHandler-megnyitás és egy Neural Gas gráfépítés történt. A HDF5-kezelő és a fájlstream bezárult, nyitott Matplotlib-ábra nem maradt. A V2 ág statikus ellenőrzése sikerült, a tényleges notebookfutásokban kikapcsolva maradt.
+
+A korábbi regresszió eredménye 417 sikeres, 0 sikertelen és 0 kihagyott teszt. A 25 figyelmeztetésből egy a `torch.jit.script`, 24 a PyG `typing._eval_type` használatának elavulására vonatkozott. A technikai kernelfuttatásban az IProgress- és a Torch-figyelmeztetés mellett a kernelindító titkosítatlan helyi TCP-kommunikációt jelzett. A lezárás statikus és kimeneti ellenőrzésekre épült.
+
+A lezáráskor a tíz cache-fájl listája, mérete, módosítási ideje és SHA-256 értéke egyezett az implementáció előtti leltárral. A két kanonikus artefaktum hashértéke a dokumentált értékekkel is egyezett. A helyi HDF5 mérete (2 735 267 419 bájt), fájlazonosítója és rögzített időadatai egyeztek. Ez fájltulajdonság-ellenőrzés, a teljes HDF5 hashének kiszámítása és az eredeti forrással való történeti azonosság igazolása nyitott. A validáció ideiglenes állományai nem maradtak hátra.
 
 ## Git-rendezés és célzott validációk
 
