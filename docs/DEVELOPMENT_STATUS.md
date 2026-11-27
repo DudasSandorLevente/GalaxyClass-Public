@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 586. A következő számozott lépés 587, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 587. A következő számozott lépés 588, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -174,6 +174,30 @@ Az előzetes technikai validációban friss kernelből, majd ugyanabban a kernel
 A korábbi regresszió eredménye 417 sikeres, 0 sikertelen és 0 kihagyott teszt. A 25 figyelmeztetésből egy a `torch.jit.script`, 24 a PyG `typing._eval_type` használatának elavulására vonatkozott. A technikai kernelfuttatásban az IProgress- és a Torch-figyelmeztetés mellett a kernelindító titkosítatlan helyi TCP-kommunikációt jelzett. A lezárás statikus és kimeneti ellenőrzésekre épült.
 
 A lezáráskor a tíz cache-fájl listája, mérete, módosítási ideje és SHA-256 értéke egyezett az implementáció előtti leltárral. A két kanonikus artefaktum hashértéke a dokumentált értékekkel is egyezett. A helyi HDF5 mérete (2 735 267 419 bájt), fájlazonosítója és rögzített időadatai egyeztek. Ez fájltulajdonság-ellenőrzés, a teljes HDF5 hashének kiszámítása és az eredeti forrással való történeti azonosság igazolása nyitott. A validáció ideiglenes állományai nem maradtak hátra.
+
+## Befejezett 587. lépés – Történeti gráfcache-ek eltávolítása
+
+A törlés előtti tízfájlos leltár egyezett az elfogadott audittal. A nyolc kijelölt, Git által ignorált állomány szabályos fájl volt, egyetlen hardlinkkel. A követett projektfájlokban aktív futásidejű vagy tesztfüggőséget nem találtunk. A `benchmark_v2` konfigurációból hiányzott a V2 szerződéshez szükséges `format_version=2` és `source_sha256`. A `benchmark_batches` könyvtárhoz nem tartozott konfiguráció.
+
+| Eltávolított útvonal | Méret bájtban |
+| --- | ---: |
+| `Cache/benchmark_graphs.pt` | 44297 |
+| `Cache/benchmark_batches/batch_00000.pt` | 16587 |
+| `Cache/benchmark_batches/batch_00001.pt` | 19595 |
+| `Cache/benchmark_batches/batch_00002.pt` | 10693 |
+| `Cache/benchmark_v2/config.json` | 323 |
+| `Cache/benchmark_v2/batch_00000.pt` | 16971 |
+| `Cache/benchmark_v2/batch_00001.pt` | 19019 |
+| `Cache/benchmark_v2/batch_00002.pt` | 10949 |
+| **Összesen** | **138434** |
+
+Mindkét benchmarkkönyvtárat az üresség ellenőrzése után távolítottuk el. A fájlszám 10-ről 2-re csökkent (80%), a logikai állományméret 403569-ről 265135 bájtra (kb. 34,3%). Az eltávolított 138434 bájt a fájlméretek összege. Fizikai lemezterület-nyereséget nem mértünk. A korábban közölt 138464 bájtos összeg a `benchmark_v2/batch_00001.pt` fájl tévesen megadott 19049 bájtos méretéből adódott. A tényleges 19019 bájtos fájl egyezett az integritási leltárral.
+
+A törlés utáni regresszióban 417 teszt sikeres volt, sikertelen vagy kihagyott teszt nélkül. A 25 figyelmeztetésből egy a `torch.jit.script`, 24 a PyG `typing._eval_type` használatának elavulását jelezte. A külön kanonikus validáció egy tesztje figyelmeztetés nélkül sikerült. A diszjunkt split lefedi mind a 17736 galaxist (12415 train, 2660 validation, 2661 test). A preprocesszorok visszatölthetők, a mezősorrend ascension, declination, scale, redshift. Mindhárom véges `float32` metaadatmátrix elemenként pontosan egyezett a mentett értékekkel.
+
+A törlés és a tesztek után, majd a lezáráskor is egyezett a `Cache/splits/dataset_splits.npz` és a `Cache/splits/metadata_preprocessing.joblib` mérete, módosítási ideje, fájlazonosítója és SHA-256 értéke a törlés előtti leltárral. Kizárólag ez a két fájl maradt a `Cache/` alatt. A 11 cellás `Visualization.ipynb` munkakönyvtári SHA-256 értéke változatlan. A HDF5 mérete, fájl- és kötetazonosítója, időadatai és attribútuma egyezett. Ez fájltulajdonság-ellenőrzés. A teljes HDF5-hash kiszámítása az 588. lépéshez tartozik. A Source modulok, tesztfájlok és a Python-környezet változatlanok maradtak. Az ideiglenes tesztkönyvtárak eltűntek, új perzisztens cache nem jött létre. A dokumentációs lezáráskor az állapotot ellenőriztük, a teszteket nem ismételtük meg.
+
+Az eltávolított cache-ek a `master` történetében nem szerepelnek, a GitHub `master` ágból nem állíthatók vissza. A törlés előtti audit helyi Codex munkameneti referenciában azonosította a hét `.pt` bájtazonos objektumát és a konfiguráció egy eltérő változatát. A helyi referenciák nem igazolnak külső biztonsági mentést. A teljes történeti cache bájtszintű visszaállíthatósága és a sztochasztikus Neural Gas eredményeinek pontos újraelőállítása nem garantált.
 
 ## Git-rendezés és célzott validációk
 
