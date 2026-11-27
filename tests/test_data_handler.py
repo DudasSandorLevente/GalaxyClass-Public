@@ -3,6 +3,53 @@ import pytest
 
 from Source.DataHandler import DataHandler
 from types import SimpleNamespace
+import h5py
+
+
+@pytest.fixture
+def indexed_source(tmp_path):
+    path = tmp_path / "Galaxy10_DECals.h5"
+    with h5py.File(path, "w") as data:
+        data["images"] = np.arange(48, dtype=np.uint8).reshape(4, 2, 2, 3)
+        data["ans"] = np.array([7, 2, 5, 9], dtype=np.uint8)
+        for offset, key in enumerate(("ra", "dec", "pxscale", "redshift")):
+            data[key] = np.arange(4, dtype=np.float64) + offset * 10 + 0.123456789
+    return path
+
+
+def test_metadata_and_labels_are_independent_and_do_not_read_images(indexed_source, monkeypatch):
+    with h5py.File(indexed_source, "r") as data:
+        expected_labels = data["ans"][:]
+        expected_metadata = np.column_stack([data[k][:] for k in ("ra", "dec", "pxscale", "redshift")]).astype(np.float32)
+    read = h5py.Dataset.__getitem__
+    def guarded(self, index):
+        assert self.name != "/images"
+        return read(self, index)
+    monkeypatch.setattr(h5py.Dataset, "__getitem__", guarded)
+    with DataHandler(indexed_source.parent) as handler:
+        labels, metadata = handler.get_labels(), handler.get_raw_metadata()
+        np.testing.assert_array_equal(labels, expected_labels, strict=True)
+        np.testing.assert_array_equal(metadata, expected_metadata, strict=True)
+        labels[:] = 0
+        metadata[:] = 0
+        np.testing.assert_array_equal(handler.get_labels(), expected_labels, strict=True)
+        np.testing.assert_array_equal(handler.get_raw_metadata(), expected_metadata, strict=True)
+
+
+def test_select_by_indices_preserves_full_hdf5_pairing(indexed_source):
+    indices = [3, 0, 3, 1]
+    with DataHandler(indexed_source.parent) as handler, h5py.File(indexed_source, "r") as data:
+        selected = handler.selectByIndices(indices)
+        assert len(selected) == 6
+        for actual, key in zip(selected, ("images", "ans", "ra", "dec", "pxscale", "redshift"), strict=True):
+            expected = np.stack([data[key][index] for index in indices])
+            np.testing.assert_array_equal(actual, expected, strict=True)
+
+
+@pytest.mark.parametrize("indices,error", [([[0]], ValueError), ([-1], IndexError), ([4], IndexError)])
+def test_select_by_indices_rejects_wrong_shape_or_range(indexed_source, indices, error):
+    with DataHandler(indexed_source.parent) as handler, pytest.raises(error):
+        handler.selectByIndices(indices)
 
 
 def test_select_random_is_reproducible(monkeypatch):

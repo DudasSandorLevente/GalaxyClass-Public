@@ -30,4 +30,33 @@ A VS Code **Python: Select Interpreter** parancsában válaszd a projekt `.venv\
 .\.venv\Scripts\python.exe -c "import cv2, h5py, IPython, ipykernel, joblib, matplotlib, numpy, pytest, scipy, sklearn, torch, torch_geometric; print(torch.__version__, torch.version.cuda, torch_geometric.__version__, sklearn.__version__)"
 ```
 
-Az importpróba várt verzióértékei sorrendben `2.15.0+cpu`, `None`, `2.8.1` és `1.9.1`. Az 581. cella a mentett `metadata_preprocessing.joblib` scikit-learn-verzióját ellenőrzi, ezért a meglévő artefaktum használatához az 1.9.1-es verzió megőrzése szükséges. A helyi HDF5 és a két split-artefaktum kezelését a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
+Az importpróba várt verzióértékei sorrendben `2.15.0+cpu`, `None`, `2.8.1` és `1.9.1`. A `load_metadata_preprocessing()` ellenőrzi a mentett `metadata_preprocessing.joblib` scikit-learn-verzióját, ezért a meglévő artefaktum használatához az 1.9.1-es verzió megőrzése szükséges. A helyi HDF5 és a két split-artefaktum kezelését a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
+
+## Pytest-futtatások
+
+A projekt gyökeréből futtasd. A segédfüggvény minden futáshoz saját ideiglenes könyvtárat hoz létre, a pytest `--basetemp` értéke e könyvtár új alkönyvtára. A könyvtár futás után automatikusan törlődik. A `--basetemp` számára ne adj meg adatokat tartalmazó könyvtárat, mert a pytest kiürítheti.
+
+```powershell
+function Invoke-GalaxyPytest {
+    $pytestFiles = $args
+    @'
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory(dir=Path.cwd(), prefix="galaxy-pytest-") as root:
+    result = subprocess.run([
+        sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "--basetemp", str(Path(root) / "cases"), *sys.argv[1:],
+    ])
+raise SystemExit(result.returncode)
+'@ | .\.venv\Scripts\python.exe -B - @pytestFiles
+}
+
+Invoke-GalaxyPytest tests
+Invoke-GalaxyPytest tests/test_graph_pipeline.py
+Invoke-GalaxyPytest tests/project_data_validation.py
+```
+
+Az első parancs a teljes alapcsomagot futtatja projektadatok nélkül. A második a kis szintetikus integrációt választja ki külön. A harmadik csak a helyi HDF5 és a két kanonikus artefaktum csak olvasó validációját futtatja. Ez a fájl az alapértelmezett gyűjtésen kívül van.

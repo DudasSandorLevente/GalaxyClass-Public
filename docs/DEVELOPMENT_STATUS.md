@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 584. A következő számozott lépés 585, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 585. A következő számozott lépés 586, külön egyeztetést követően. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -111,7 +111,38 @@ A tíz meglévő cache-fájl listája, mérete, módosítási ideje és SHA-256 
 
 A `Visualization.ipynb` 60 cellája változatlan maradt. A 42. és 44. cella régi cache-célokat használ. A 43. és 60. cellában régi fingerprint-hívás maradt, a 45–50., 53–55. és 60. cellában pedig elvárt fingerprint nélküli betöltés. A történeti notebook teljes futtathatósága az új API-val nincs igazolva. A notebook átszervezése az 586. lépés feladata.
 
-Az automatizált regressziók elsődleges helye a `tests/`. A következő számozott lépés 585, amely még nem indult el.
+Az automatizált regressziók elsődleges helye a `tests/`. Az 584. lezárásakor az 585. még nem indult el.
+
+## Befejezett 585. lépés – Datasetlogika és automatizált tesztek
+
+| API | Visszatérési érték és szerződés |
+|---|---|
+| `create_stratified_split_indices(labels, *, random_state=160)` | Három egydimenziós `int64` tömb train, validation, test sorrendben. Két rétegzett sklearn-hívás a címkék alapján, először `test_size=0.30`, majd a maradékon `test_size=0.50`, azonos random state-tel. A névleges arány 70/15/15, a visszaadott indexsorrend megmarad. |
+| `load_dataset_splits(path, *, dataset_size=None)` | Az NPZ hat `train/val/test` index- és metaadattömbje szótárban, az eredeti sorrenddel és dtype-pal. Betöltés `allow_pickle=False` beállítással. Ismert adathalmazméretnél teljes és diszjunkt lefedettséget is ellenőriz. |
+| `save_dataset_splits(path, splits, *, dataset_size=None)` | Ellenőrzött, tömörített NPZ-mentés, visszatérési értéke `None`. |
+| `fit_metadata_preprocessing(train_metadata)` | Az illesztett `imputer`, `scaler`, `feature_names` és `sklearn_version` mezők szótára. A hívó választja ki a train sorokat. A medián imputer a `float32`-re alakított train adatokra, a scaler az imputált train adatokra illeszkedik. |
+| `transform_metadata(raw_metadata, preprocessing)` | Véges, négyoszlopos `float32` tömb a bemeneti sorok sorrendjében, imputálás, majd standardizálás után. |
+| `load_metadata_preprocessing(path)` | A négy joblib mező ellenőrzött szótára. Ellenőrzi a típusokat, illesztett állapotot, mezősorrendet és scikit-learn-verziót. Csak megbízható joblib artefaktum használható. |
+| `save_metadata_preprocessing(path, preprocessing)` | Ellenőrzött joblib-mentés a meglévő négy mezővel, visszatérési értéke `None`. |
+| `DataHandler.get_labels()`, `DataHandler.get_raw_metadata()` | Önálló címketömb eredeti dtype-pal, illetve önálló `float32` metaadattömb. Egyik sem olvas képet. A mezősorrend `ascension`, `declination`, `scale`, `redshift`. |
+
+A meglévő kétutas split és a V2 cache-szerződés változatlan. A transzformáció és a betöltés nem illeszt újra. Az NPZ és a joblib formátuma megmaradt. Az explicit mentések a cél mellett készített ideiglenes fájlt teszik közzé, és a közzétételkor is védik a közben létrejött célfájlt. A Windows átnevezéses útvonala és a hiba utáni takarítás tesztelt. A nem Windowsos hardlinkes útvonal futtatásos validációja nyitott.
+
+| Pytest-futtatás | Sikeres | Sikertelen | Kihagyott |
+|---|---:|---:|---:|
+| Kiinduló alapcsomag | 369 | 0 | 0 |
+| Célzott tesztek | 92 | 0 | 0 |
+| Kis szintetikus integráció | 1 | 0 | 0 |
+| Végleges alapcsomag | 417 | 0 | 0 |
+| Külön kanonikus artefaktum-validáció | 1 | 0 | 0 |
+
+Az alapcsomag 48 új esetet tartalmaz. A célzott és integrációs futtatások az alapcsomaggal átfednek. A számok a ténylegesen begyűjtött pytest esetekre vonatkoznak. A két elfedett, azonos nevű Neural Gas tesztdefiníció rendezése külön technikai adósság. A teljes futás egy PyTorch és 24 PyG deprecációs figyelmeztetést jelzett. [Tesztfuttatási parancsok](ENVIRONMENT_SETUP.md#pytest-futtatások)
+
+A szintetikus integráció HDF5-ből indult, sorrendtartó kiválasztást, train-alapú előfeldolgozást, tényleges gráfépítést és V2 cache-t használt. A teljes és lazy visszatöltés tartalmilag egyezett. A batch-aware mintavétel és a PyG DataLoader megőrizte a címkék és metaadatok párosítását. A GNN `eval()` és `torch.no_grad()` alatt véges `(1, 10)` és `(B, 10)` kimenetet adott.
+
+A külön kanonikus ellenőrzés a joblib betöltése előtt ellenőrizte mindkét artefaktum hashét, majd a diszjunkt, teljes 17 736 elemű indexlefedettséget és a train 12 415, validation 2 660, test 2 661 sort igazolta. A helyi HDF5 nyers metaadataiból transzformált mindhárom `float32` tömb elemenként egyezett a mentett értékekkel. Újraillesztés, képadat-beolvasás, artefaktumírás és projektadatból való gráfépítés nem történt.
+
+A notebook mind a 60 történeti cellája változatlan. Az egyedi split-, előfeldolgozási és mentési logika a `Source/` modulokba, a szükséges általános validáció a tesztekbe került. A történeti cache-cellák V2 API-inkompatibilitása továbbra is fennáll. Az 586. lépés a vizualizációs és használati funkciók megőrzésével szervezi át a notebookot, és még nem indult el.
 
 ## Git-rendezés és célzott validációk
 

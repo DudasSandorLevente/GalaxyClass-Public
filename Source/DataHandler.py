@@ -38,6 +38,16 @@ class DataHandler:
         """Return the number of samples in the dataset."""
         return self.__size
 
+    def get_labels(self):
+        """Return an independent label array in source order and dtype."""
+        return self.__labels.copy()
+
+    def get_raw_metadata(self):
+        """Return an independent float32 array in ascension, declination, scale, redshift order."""
+        return np.column_stack(
+            (self.__ascension, self.__declination, self.__scale, self.__redshift)
+        ).astype(np.float32)
+
     def __select(self, idx):
 
         if not self._h5_file.id.valid:

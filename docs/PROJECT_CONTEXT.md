@@ -11,7 +11,9 @@ Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapjá
 A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. A közvetlen függőségek és a teljes verziópillanatkép verziókövetett. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
 - `Visualization.ipynb`: jelenleg történeti kísérleteket és validációkat is tartalmaz. Több cache-cella a V2 előtti API-t hívja. Az 586. lépésben az aktuális rendszer használatára és vizualizációjára szervezzük át. A történeti állapotokat a Git őrzi, az automatizált regressziók elsődleges helye a `tests/`.
-- `Source/DataHandler.py`: HDF5-betöltés, képek, címkék és metaadatok kezelése, sorrendtartó `selectByIndices()`. A rétegzett háromutas felosztás külön, a notebookban készül.
+- `Source/DataHandler.py`: HDF5-betöltés, sorrendtartó `selectByIndices()`, valamint a címkék és a nyers metaadatok képolvasás nélküli lekérése.
+- `Source/DatasetSplits.py`: rétegzett háromutas felosztás és a hat tömböt tartalmazó NPZ ellenőrzött mentése és betöltése.
+- `Source/MetadataPreprocessing.py`: train-alapú imputálás és standardizálás, transzformáció, valamint a joblib artefaktum ellenőrzött mentése és betöltése.
 - `Source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
 - `Source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
 - `Source/FeatureExtraction.py`: Neural Gas-paraméterek, jellemzővektorok és CSV-export.
@@ -39,7 +41,7 @@ A `GalaxyGNN` alapértelmezésben két 64 dimenziós `GCNConv` réteget és `glo
 
 A négy mező sorrendje `ascension`, `declination`, `scale`, `redshift`, a HDF5-ben rendre `ra`, `dec`, `pxscale`, `redshift`. A `SimpleImputer(strategy="median")` a nyers train sorokra, a `StandardScaler` az imputált train sorokra illeszkedik. A validation és test halmazon csak transzformáció fut.
 
-A notebook két, osztálycímke szerint rétegzett `train_test_split` hívással állítja elő a 70/15/15 felosztást, `RANDOM_STATE = 160` beállítással. Az ellenőrzött helyi felosztás 17 736 galaxisból áll. A train 12 415, a validation 2 660, a test 2 661 sort tartalmaz. Az indexek, címkék, metaadatok és gráfok sorrendjének összhangját meg kell őrizni.
+A történeti notebook két, osztálycímke szerint rétegzett `train_test_split` hívással állította elő a 70/15/15 felosztást, 160-as random state-tel. Az eljárás az 585. lépéstől a `DatasetSplits.py` modulban érhető el. Az ellenőrzött helyi felosztás 17 736 galaxisból áll. A train 12 415, a validation 2 660, a test 2 661 sort tartalmaz. Az indexek, címkék, metaadatok és gráfok sorrendjének összhangját meg kell őrizni. [API és validáció](DEVELOPMENT_STATUS.md#befejezett-585-lépés--datasetlogika-és-automatizált-tesztek)
 
 ## Helyi adatok és mentések
 

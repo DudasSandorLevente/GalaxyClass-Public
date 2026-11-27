@@ -298,3 +298,40 @@ def test_wrong_short_batch_size_is_rejected_when_loaded(cache):
     with pytest.raises(ValueError, match="expected a list of 1 graphs"):
         lazy[2]
     assert lazy.cache_load_count == 1 and lazy.cached_batch_ids == (0,)
+
+
+def test_two_batch_lru_and_cache_state_across_sampler_epochs(source, inputs, tmp_path, monkeypatch):
+    directory = tmp_path / "three-batches"
+    indices, metadata = inputs
+    monkeypatch.setattr(builder, "build_galaxy_dataset", build_graphs)
+    with DataHandler(source.parent) as handler:
+        builder.build_and_cache_dataset(handler, indices, metadata, directory, batch_size=1)
+        fingerprint = builder.create_cache_fingerprint(
+            indices, metadata, 1, {}, source_sha256=handler.get_source_sha256(),
+        )
+    lazy = CachedGalaxyDataset(directory, max_cached_batches=2, expected_fingerprint=fingerprint)
+    assert (lazy.cached_batch_ids, lazy.cache_load_count, lazy.cache_hit_count) == ((), 0, 0)
+    accesses = (
+        (0, (0,), 1, 0), (1, (0, 1), 2, 0),
+        (0, (1, 0), 2, 1), (2, (0, 2), 3, 1),
+    )
+    for index, expected, loads, hits in accesses:
+        assert lazy[index].y.item() == indices[index]
+        assert (lazy.cached_batch_ids, lazy.cache_load_count, lazy.cache_hit_count) == (expected, loads, hits)
+
+    sampler = BatchAwareSampler(lazy, seed=42)
+    expected = [0, 2]
+    loads, hits = 3, 1
+    for epoch in range(5):
+        sampler.set_epoch(epoch)
+        for index in sampler:
+            if index in expected:
+                hits += 1
+                expected.remove(index)
+            else:
+                loads += 1
+                if len(expected) == 2:
+                    expected.pop(0)
+            expected.append(index)
+            assert lazy[index].y.item() == indices[index]
+        assert (lazy.cached_batch_ids, lazy.cache_load_count, lazy.cache_hit_count) == (tuple(expected), loads, hits)

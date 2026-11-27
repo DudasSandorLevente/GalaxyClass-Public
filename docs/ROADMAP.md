@@ -19,10 +19,10 @@ A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit ered
 ## Jóváhagyott refaktorálási sorrend
 
 584. Egységes V2 cache-architektúra és célzott pytest regressziók. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-584-lépés--forrásellenőrzött-v2-gráfcache)
-585. Automatizált tesztstruktúra bővítése, értékes notebookvalidációk és az egyedi split- és preprocesszor-logika áthelyezése. **Következő lépés, még nem indult el.**
-586. A `Visualization.ipynb` teljes megtisztítása és újraszervezése az aktuális API-k köré.
+585. Automatizált tesztelés és a split-, preprocesszor- és perzisztencialogika áthelyezése. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-585-lépés--datasetlogika-és-automatizált-tesztek)
+586. A `Visualization.ipynb` teljes megtisztítása és újraszervezése az aktuális API-k köré. **Következő lépés, még nem indult el.** Megőrzendő a reprezentatív képminta és képrács, a gráfvizualizáció, a lokális sűrűség és kapcsolaterősség megjelenítése, az aktuális V2 adatfolyam használati példája és a modell-forward bemutatása.
 587. A nyolc elavult benchmarkfájl ellenőrzött eltávolítása, külön törlési jóváhagyással.
-588. Integrációs validáció és erőforrásmérés.
+588. Projektadatos integrációs validáció és erőforrásmérés. Ide tartozik a tényleges projektadatból vett V2 gráfminta, a teljes HDF5 SHA-256 számítása és a benchmarkok.
 
 A teljes gráfgenerálás és tréning a refaktorálási szakasz sikeres lezárása után, külön jóváhagyással következhet.
 
