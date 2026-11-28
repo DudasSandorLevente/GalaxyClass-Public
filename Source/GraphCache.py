@@ -57,11 +57,11 @@ def require_complete_batches(directory, config):
     return count
 
 
-def load_batch(directory, config, batch_id):
+def load_batch(directory, config, batch_id, *, stream=None):
     """Load one trusted local batch and validate its size."""
     path = batch_path(directory, batch_id)
     expected = min(config["batch_size"], config["galaxy_count"] - batch_id * config["batch_size"])
-    graphs = torch.load(path, weights_only=False, map_location="cpu")
+    graphs = torch.load(path if stream is None else stream, weights_only=False, map_location="cpu")
     if not isinstance(graphs, list) or len(graphs) != expected:
         raise ValueError(f"Invalid batch size or contents in {path}: expected a list of {expected} graphs")
     return graphs

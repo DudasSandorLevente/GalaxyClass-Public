@@ -112,8 +112,16 @@ def _positive_batch_size(batch_size):
     return int(batch_size)
 
 
-def build_and_cache_dataset(data_handler, indices, metadata, cache_dir, batch_size=100, **graph_params):
-    """Generate or resume a V2 cache for the DataHandler's open HDF5 source."""
+def build_and_cache_dataset(
+    data_handler, indices, metadata, cache_dir, batch_size=100, *,
+    progress_callback=None, before_batch=None, before_publish=None, **graph_params
+):
+    """Build V2 batches. before_batch(id, size, path) runs before new work.
+
+    progress_callback(id, size, status, path) observes existing or saved files.
+    A saved event denotes publication, before any caller-side validation.
+    before_publish(id, size, path) runs after serialization, before publication.
+    """
     batch_size = _positive_batch_size(batch_size)
     indices = np.ascontiguousarray(indices, dtype=np.int64)
     metadata = np.ascontiguousarray(metadata, dtype=np.float32)
@@ -157,8 +165,12 @@ def build_and_cache_dataset(data_handler, indices, metadata, cache_dir, batch_si
         path = batch_path(cache_dir, batch_id)
         if path.is_file():
             print(f"Skipping existing: {path}")
+            if progress_callback is not None:
+                progress_callback(batch_id, len(batch_indices), "existing", path)
             continue
 
+        if before_batch is not None:
+            before_batch(batch_id, len(batch_indices), path)
         print(f"Processing batch {batch_id}: {len(batch_indices)} galaxies")
         images, labels, *_ = data_handler.selectByIndices(batch_indices)
         graphs = build_galaxy_dataset(images, labels, batch_metadata, **graph_params)
@@ -167,10 +179,14 @@ def build_and_cache_dataset(data_handler, indices, metadata, cache_dir, batch_si
         try:
             torch.save(graphs, temp_path)
             data_handler.check_source_unchanged()
+            if before_publish is not None:
+                before_publish(batch_id, len(batch_indices), path)
             temp_path.replace(path)
         finally:
             temp_path.unlink(missing_ok=True)
         print(f"Saved: {path}")
+        if progress_callback is not None:
+            progress_callback(batch_id, len(batch_indices), "saved", path)
     data_handler.check_source_unchanged()
 
 

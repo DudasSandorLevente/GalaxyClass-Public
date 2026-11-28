@@ -29,10 +29,10 @@ Az 584–588. refaktorálási szakasz lezárult.
 ## A perzisztens gráfcache ütemterve
 
 589. **Lezárva.** Előkészítés, műszaki audit, elfogadott architektúra és visszatöltéssel ellenőrzött HDF5-mentés. [Audit és mentés](DEVELOPMENT_STATUS.md#befejezett-589-lépés--perzisztens-gráfgenerálás-előkészítése)
-590. **Következő lépés, még nem kezdődött meg.** Önálló generálóprogram és automatizált tesztek.
-591. Kis mintás integráció, megszakítási, folytatási, hibainjektálási és párhuzamos írózár-próbák.
+590. **Lezárva.** Önálló generálóprogram, célzott auditjavítások és automatizált validáció. [CLI és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
+591. **Következő lépés.** Kis mintás integráció külön Windows-folyamatokkal. A második író mellékhatásmentes elutasítása, zárfelszabadulás és újraszerzés, valódi Ctrl+C és kényszerített leállítás a batch- és leltárpublikálás határain. Konzisztens resume, inkonzisztens állapot elutasítása, a kész batchek hashének megőrzése és commitolt forrásból képzett provenance ellenőrzése.
 592. Teljes perzisztens V2 gráfgenerálás külön jóváhagyással, a 590–591. biztonsági mechanizmusainak sikeres megvalósítása és validációja után.
-593. Teljes gráfcache tartalmi és integritásvalidációja.
+593. Teljes streaming gráfcache-validáció batchenként, teljes integritási leltárral.
 594. A gráfcache külső mentése, dokumentáció és szakaszlezárás.
 
 A modelltréning külön jóváhagyást igényel.

@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 589. A következő lépés az önálló generálóprogram 590. implementációja, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 590. A következő lépés az 591. tényleges Windows folyamat- és integrációs validáció, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -285,7 +285,7 @@ Nyitott az eredeti HDF5 történeti azonossága és igazolt külső mentése, a 
 
 ### Ellenőrzött külső mentés
 
-A felhasználó 2026-11-28-án Google Drive-ra mentette a jelenlegi `Galaxy10_DECals.h5` fájlt, majd külön helyi példányt töltött vissza. A tényleges és elvárt méret egyaránt **2735267419 bájt**, a tényleges és elvárt SHA-256 egyaránt `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`. A felhasználói ellenőrzés eredménye `SizeMatches=True`, `HashMatches=True`, `Verified=True`. A digest egyezik az 588. lépés öt helyi mérésével. A tervezett Drive-mappa `PRIVATE_BACKUP/source/`, tényleges használatáról nincs külön megerősítés. A visszatöltést a felhasználó végezte, Codex nem végzett külső szolgáltatásműveletet. A felhasználó eltávolította a visszatöltött fájlt és az üres ellenőrzési könyvtárat. Mindkét `Test-Path` eredménye `False`, a törölt helyi példány mérete körülbelül 2,55 GiB volt.
+A felhasználó 2026-11-28-án Google Drive-ra mentette a jelenlegi `Galaxy10_DECals.h5` fájlt, majd külön helyi példányt töltött vissza. A tényleges és elvárt méret egyaránt **2735267419 bájt**, a tényleges és elvárt SHA-256 egyaránt `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`. A felhasználói ellenőrzés eredménye `SizeMatches=True`, `HashMatches=True`, `Verified=True`. A digest egyezik az 588. lépés öt helyi mérésével. A felhasználó által megerősített Drive-mappa `PRIVATE_BACKUP/`. A visszatöltést a felhasználó végezte, Codex nem végzett külső szolgáltatásműveletet. A felhasználó eltávolította a visszatöltött fájlt és az üres ellenőrzési könyvtárat. Mindkét `Test-Path` eredménye `False`, a törölt helyi példány mérete körülbelül 2,55 GiB volt.
 
 A HDF5 és a két korábban ellenőrzött split-artefaktum, összesen **2735532554 bájt**, rendelkezik visszatöltéssel ellenőrzött külső mentéssel. A jelenlegi helyi HDF5 mentésének kérdése lezárt. Az eredeti letöltés történeti bájtszintű azonossága nyitott.
 
@@ -332,6 +332,52 @@ Az auditkor Intel Core i7-9700, 8 fizikai és 8 logikai mag, 15,78 GiB látható
 A 593. lépés batchenként ellenőrzi a három configot, a tényleges bemenetekből számított fingerprintet, mind a 711 batch-et és 17736 gráfot, a rövid záró batcheket, a címkét, a metaadatot, a csúcsjellemzők alakját és végességét, valamint az élindexeket, a szimmetriát és a hurokmentességet. A teljes sampler-indexlefedettség mellett reprezentatív lazy és DataLoader próba, valamint véges modell-forward szükséges. A teljes leltár relatív útvonalat, méretet és SHA-256 értéket tartalmaz. A külső indexszelet-leltár és a pozíciós címke- és metaadategyezés nem igazolja önmagában minden gráf képforrását. A próba modelltréning nélkül fut.
 
 A 590. implementáció és a 591. biztonsági próbák sikeres lezárása feltétele az 592. jóváhagyásának. Nyitott a provenance megvalósítása és validációja, a V2 fingerprint általános hosszú távú érvényessége, a tiszta Python-újratelepítés és a PyTorch CPU-wheel eredeti forrása. A korábbi 417 regressziós és egy kanonikus teszt eredménye megmaradt.
+
+## Befejezett 590. lépés – Folytatható V2 gráfcache CLI
+
+A `scripts/build_graph_cache.py` a notebooktól független generálóprogram. A modul importálása és a help nem indít műveletet. A `main(argv=None)` vezérli a parancsokat, a preflightot, a provenance-t, a generálást és a futási naplót. A `scripts/graph_cache_integrity.py` a közös írózárat, a JSON-rekordokat és az újrahasználható batch-validációt kezeli. A GalaxyGraphBuilder opcionális `before_batch(id, size, path)`, `before_publish(id, size, path)` és `progress_callback(id, size, status, path)` hookjai kiegészítik az eredeti hívást. Az utolsó hook meglévő vagy publikált batch-et jelez, a program csak a tartalmi ellenőrzés és a leltármentés után növeli a hitelesített számlálót. A GraphCache `load_batch(..., stream=None)` paramétere a szokásos fájlalapú betöltés mellett ellenőrzött bájtfolyamot is fogad. A V2 cache-formátum és a fingerprint változatlan. Az implementáció a meglévő függőségeket használja.
+
+### CLI és produkciós konfiguráció
+
+A parancsok a projekt gyökeréből futtathatók. A produkciós generálás a 591. sikeres lezárása és külön jóváhagyás után indulhat.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache status
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache preflight --split all
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache build --split all
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache build --split train --resume
+```
+
+A splitválaszték `all`, `train`, `validation`, `test`. Az exit code `0` siker, `1` futási hiba, `2` hibás argumentum, `130` kezelt megszakítás. A `status` és az önálló `preflight` nem ír perzisztens cache-t vagy futási adminisztrációt. A Python szokásos bytecode-cache írását a `-B` kapcsoló tiltja. A preflight a kanonikus artefaktumok ellenőrzött bájtjait tölti be, ellenőrzi a teljes HDF5-digestet, a split- és metaadat-egyezést és a három elvárt fingerprintet. A build ugyanezt végzi a zár alatt, egy közös DataHandlerrel és futásonként egy teljes, majd memoizált HDF5-hashképzéssel.
+
+A produkciós cél `Cache/graphs_v2/`, `train/`, `validation/`, `test/` és `_runs/` alkönyvtárakkal. A gráfparaméterek `neuron_count=80`, `blur=5`, `bottom=50`, `top=255`, `window_half_size=4`, `density_window=4`, a cache-batchméret 25. A train 12415 gráf, 497 batch, az utolsó 15 elemű. A validation 2660 gráf, 107 batch, az utolsó 10 elemű. A test 2661 gráf, 107 batch, az utolsó 11 elemű. Összesen 17736 gráf, 711 batch és három config várható. Betöltési kiindulópont a BatchAwareSampler, egybatch-es LRU és `num_workers=0`. A PyG DataLoader `batch_size=4` validált kiinduló érték. A **7,04 óra és 79,8 MiB** az 588. mintaméréseiből extrapolált becslés. A program preflightkor és új batch előtt **2 GiB elérhető RAM-ot és 256 MiB szabad célköteti helyet** ellenőriz. Ezek tervezési minimumok.
+
+### Verziózás és az öt auditjavítás
+
+A gráfcache **V2**, a változatlan generálási referenciaként kezelt `_runs/manifest.json` **`schema_version=2`**, a `batches.json` **`schema_version=1`**. A leltár a manifest SHA-256 értékére hivatkozik, a naplók futásonként külön készülnek.
+
+1. **Egy batch-pillanatkép.** A méret, a SHA-256 és a Torch-deszerializáció ugyanazokat a bájtokat használja. Resume esetén a leltárhash ellenőrzése megelőzi a deszerializációt. A batch-validáció a kanonikus címkéket és metaadatokat, az elemszámot, a csúcsjellemzőket és az élszerkezetet vizsgálja. A `.pt` fájlok megbízható helyi bemenetek.
+2. **Szigorú JSON és leltár.** A feldolgozás elutasítja a duplikált kulcsokat és a nem véges számokat. A teljes közös leltár mezőit, típusait és kanonikus indexszeleteit ellenőrzi, a nem kiválasztott spliteknél is. A batchtartalom beolvasása a kiválasztott splitekre korlátozott.
+3. **Forrás- és környezetazonosság.** A CLI a gráfmodulok importálása előtt SHA-256 értékeket rögzít a releváns munkakönyvtári Python-fájlokról. A közvetlen HEAD-blob ellenőrzés Git attribútumokkal és sorvég-konverzióval működik. Import után újra ellenőrzi a bájtokat és a saját importok eredetét. A futásban a források megfigyelhető változását új batch előtt, publikálás előtt és a leltározás körül vizsgálja.
+4. **Megszakítási összesítés.** Az írózár alatt újraellenőrzött lemezállapot alapján adja meg a korábbi, új és hátralévő munkát. Bizonytalan állapotnál jelzi, hogy hiteles összesítés nem áll rendelkezésre.
+5. **Gyors status.** Írásmentesen vizsgálja a manifest és a leltár kapcsolatát, az adminisztratív sémát, az ideiglenes fájlokat, a configot és a batch–leltár egyezést. Az eredmény esetleg aktív író mellett átmeneti pillanatkép. A status nem hash-eli a HDF5-öt vagy a batcheket, és nem deszerializál gráfokat.
+
+A manifest mezői `schema_version`, `git_commit`, `source_files`, `python`, `implementation`, `platform`, `architecture`, `dependencies`, `native`, `diagnostics`, `source_sha256`, `artifact_sha256` és `splits`. A függőségi mező a NumPy, SciPy, OpenCV, h5py, Torch, PyG, scikit-learn, joblib, Matplotlib és IPython verzióját rögzíti. A natív mezők a Torch build, CUDA/HIP, HDF5 és OpenCV verziója, valamint az OpenCV buildinformáció SHA-256 értéke. A psutil-verzió és az abszolút importútvonalak diagnosztikai mezők. Ezek és az önálló commitazonosító-eltérés nem akadályozzák a resume-ot, ha az összehasonlított kompatibilitási mezők egyeznek.
+
+### Resume, validáció és korlátok
+
+A közös Windows OS-szintű bájttartományzár az együttműködő írókat védi. A lock fájl jelenléte önmagában nem aktív zár. A közös manifesthez és leltárhoz új split hozzáadása is explicit `--resume` kapcsolót igényel. A teljes, konzisztens cache resume-ja idempotens. A program megőrzi az ellenőrzött batcheket, és a hiányzó fájl és hiányzó bejegyzés együttes állapotából folytat. Eltérés, ismeretlen vagy ideiglenes fájl esetén megáll. A batch publikálása és a leltármentés két külön művelet. A leltár nélküli végleges batch külön jóváhagyott helyreállítást igényel. Automatikus repair vagy delete nincs. A progress a hitelesített batcheket számolja, az aktuális sebesség az új munkából származik.
+
+| Validáció | Eredmény |
+| --- | --- |
+| Kiinduló baseline | 417 regressziós teszt és 1 kanonikus validáció |
+| Első implementáció | 26 új célzott eset, 443 sikeres teljes regresszió és 1 sikeres kanonikus validáció |
+| Célzott kódaudit | 4 fájl és 1082 kódsor, öt javítandó terület. Az együttműködő írók normál útvonalán közvetlen adatvesztést okozó kritikus hibát nem azonosított. |
+| Végleges implementáció | 60 sikeres célzott eset, ebből 34 az audit után. 29 sikeres meglévő cache- és pipeline-regresszió. 477 sikeres teljes regressziós teszt, 0 sikertelen, 0 kihagyott, 25 ismert Torch/PyG deprecációs figyelmeztetés. Külön 1 sikeres kanonikus validáció figyelmeztetés nélkül. |
+
+Az automatizált CLI-próbák elkülönített szintetikus környezetben futottak, tényleges V2 gráfépítéssel is. A 477+1 a lezárásra elfogadott kód korábbi eredménye. A lezáráskor a forrás- és tesztfájlok tartalmát és az adatintegritást ellenőriztük, új tesztfuttatás nélkül.
+
+A provenance a megfigyelt forrásbájtokat és importútvonalakat rögzíti. A memóriában futó kód teljes bájtszintű azonossága, a gyorsan visszaállított külső változások észlelése, az interpreter- és wheel-binárisok azonossága és a sztochasztikus reprodukálhatóság kívül esik ezen az ellenőrzésen. A fájlcsere nem többfájlos tranzakció. Az áramszünet utáni tartósság és a POSIX-támogatás nincs igazolva. A gráfokban nincs közvetlen globális HDF5-index. Az eredeti letöltés történeti azonossága, a tiszta környezet-újratelepítés és az eredeti CPU Torch wheel forrása továbbra is nyitott. A jelenlegi helyi HDF5 visszatöltéssel ellenőrzött külső mentése rendelkezésre áll.
 
 ## Git-rendezés és célzott validációk
 
