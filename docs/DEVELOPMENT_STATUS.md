@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 588. A teljes perzisztens V2 gráfgenerálás előkészítése külön jóváhagyással következik. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 589. A következő lépés az önálló generálóprogram 590. implementációja, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -280,6 +280,58 @@ Az eredeti végrehajtásban 417 regressziós teszt sikerült, sikertelen vagy ki
 A lezáráskor a Cache alatt pontosan a két kanonikus split-artefaktum maradt, a leltárral egyező mérettel, időadattal, fájlazonosítóval és SHA-256 értékkel. A notebook SHA-256 értéke `66554309603e732a3e4ab4da0fffeb63e55fac8bebe773071eb74c9ebb75858a`. Az aktuális HDF5 mérete, fájl- és kötetazonosítója, időadatai és attribútuma egyezett a korábbi leltárral. A lezárás ezt fájltulajdonságok alapján ellenőrizte. A teljes digest az öt korábbi olvasás eredménye. A követett források és tesztek változatlanok, az ideiglenes mérési és tesztállományok eltűntek.
 
 Nyitott az eredeti HDF5 történeti azonossága és igazolt külső mentése, a fingerprint algoritmus- és függőségverziókhoz kötött hosszú távú érvényessége, a tiszta Python-újratelepítés validációja és a PyTorch CPU-wheel eredeti forrása. A következő szakaszban külön jóváhagyással kell megtervezni a többórás futás előrehaladását, megszakítását, folytatását, erőforrás-ellenőrzését és a teljes cache validációját.
+
+## Befejezett 589. lépés – Perzisztens gráfgenerálás előkészítése
+
+### Ellenőrzött külső mentés
+
+A felhasználó 2026-11-28-án Google Drive-ra mentette a jelenlegi `Galaxy10_DECals.h5` fájlt, majd külön helyi példányt töltött vissza. A tényleges és elvárt méret egyaránt **2735267419 bájt**, a tényleges és elvárt SHA-256 egyaránt `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`. A felhasználói ellenőrzés eredménye `SizeMatches=True`, `HashMatches=True`, `Verified=True`. A digest egyezik az 588. lépés öt helyi mérésével. A tervezett Drive-mappa `PRIVATE_BACKUP/source/`, tényleges használatáról nincs külön megerősítés. A visszatöltést a felhasználó végezte, Codex nem végzett külső szolgáltatásműveletet. A felhasználó eltávolította a visszatöltött fájlt és az üres ellenőrzési könyvtárat. Mindkét `Test-Path` eredménye `False`, a törölt helyi példány mérete körülbelül 2,55 GiB volt.
+
+A HDF5 és a két korábban ellenőrzött split-artefaktum, összesen **2735532554 bájt**, rendelkezik visszatöltéssel ellenőrzött külső mentéssel. A jelenlegi helyi HDF5 mentésének kérdése lezárt. Az eredeti letöltés történeti bájtszintű azonossága nyitott.
+
+### Audit és elfogadott architektúra
+
+Az 584–588. tesztjei igazolták a V2 forrásazonosítást, a hiányzó batch pótlását, a split- és metaadat-egyezést, az eager és lazy visszatöltést, az LRU-t, a samplert és a modell-forwardot. A DataHandler, a split- és preprocessing-, gráfépítő-, cache-, lazy dataset-, sampler- és modell-API rendelkezésre áll. Az 589. audit során nem futott új teszt, benchmark vagy gráfgenerálás. A lezáráskor a két split-artefaktum teljes integritása és a notebook SHA-256 értéke egyezett. A HDF5 ellenőrzése a fájltulajdonságokra terjedt ki.
+
+A forrásolvasás szerint nincs teljes generálási CLI, írózár vagy strukturált progress callback. A builder a meglévő batch-et a fájl létezése alapján átugorja. Kényszerített leállítás után ideiglenes fájl maradhat, a config létrehozásának megszakítása külön kezelést igényel. A V2 fingerprint az algoritmus és a függőségek változását nem fedi le teljesen. A gráfok nem tárolják a globális HDF5-indexet, és a sztochasztikus gráfépítés bájtszintű reprodukálhatósága nem garantált.
+
+A tervezett `Cache/graphs_v2/{train,validation,test}/` splitkönyvtárak saját V2 `config.json` és `batch_*.pt` fájlokat kapnak. A provenance, a zár, a futási napló és a batch- és végső validációs leltár a splitkönyvtárakon kívül, a `Cache/graphs_v2/_runs/` alatt kap helyet. A `/Cache/` ignore szabály lefedi ezeket az útvonalakat. A teljes cache még nem létezik.
+
+A konfiguráció V2, `neuron_count=80`, `blur=5`, `bottom=50`, `top=255`, `window_half_size=4`, `density_window=4`, cache-`batch_size=25`, közös DataHandler, BatchAwareSampler, `max_cached_batches=1`, `num_workers=0`. A PyG DataLoader `batch_size=4` validált kiindulópont, a tréningbatch mérete később döntendő. A mentett indexek és transzformált metaadatok sorrendje megmarad. Új split vagy illesztés nem történik.
+
+| Split | Gráf | Batch | Utolsó batch |
+| --- | ---: | ---: | ---: |
+| Train | 12415 | 497 | 15 |
+| Validation | 2660 | 107 | 10 |
+| Test | 2661 | 107 | 11 |
+| Összesen | 17736 | 711 | 3 config |
+
+### A 590–591. lépés követelményei
+
+A tervezett `scripts/build_graph_cache.py` belépési pont a projekt gyökeréből, a `.venv` interpreterével fut modulalapon. Az import működése mellékhatásmentes, a program újrahasználja a Source API-kat. Új csomag nem indokolt. Tervezett parancsok:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache status
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache preflight --split all
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache build --split all
+.\.venv\Scripts\python.exe -m scripts.build_graph_cache build --split train --resume
+```
+
+A splitválaszték `all`, `train`, `validation`, `test`. A `status` gyors írásmentes állapotjelentés, feltüntetve a kihagyott hash- és tartalmi ellenőrzéseket. A `preflight` generálás nélkül ellenőrzi a forrást, a két artefaktumot, a kompatibilitást és az erőforrásokat. A `build` saját preflightot futtat. Megkezdett cache írása explicit `--resume` kapcsolóhoz kötött.
+
+Az OS-szintű kizáró írózár a közös gyökérre vonatkozik és folyamatkilépéskor felszabadul. A lock fájl puszta megléte nem jelenti, hogy a zár foglalt. Folytatás előtt minden érintett meglévő batch elemszáma, címkéje, metaadata, szerkezete, leltározott SHA-256 értéke és kanonikus indexszelete ellenőrzendő. Sérült batch, inkompatibilis config vagy provenance és visszamaradt ideiglenes fájl esetén pontos hibával kell megállni. Az automatikus törlés, felülírás és javítás tilos. A végleges átnevezés és a leltár rögzítése közötti megszakítás után a leltár nélküli batch külön jóváhagyott helyreállítást igényel. A 591. lépés kis mintán teszteli a normál megszakítást, a folyamat kényszerített leállítását, a folytatást, a hibainjektálást és az írózárat. Az áramszünet utáni tartósságra nincs igazolt garancia.
+
+A V2 séma és fingerprint megmarad. Az atomikusan létrehozott, változatlan külső provenance tartalmazza a generáló commitot, a releváns forrásfájlok hashét, a Python- és függőségverziókat, a platformot, a HDF5 és a két artefaktum digestjét, a három teljes split fingerprintjét és a konfigurációt. A változó naplók külön állományok. Hiányzó manifest vagy a gráfépítést érintő forrás- vagy környezeteltérés megállítja a folytatást. A csak dokumentációs commit önmagában nem akadály. A teljes validátor ellenőrzi a manifestet. Az általános V2 betöltők API-ja ettől változatlan.
+
+Az opcionális, visszafelé kompatibilis progress callback split- és összesített gráf- és batchszámot, százalékot, időt, újgráf/másodperc sebességet és ETA-t támogat. Az előrehaladás beszámítja az ellenőrzött korábbi batcheket, a sebesség csak az új munkát méri. Tartós időbélyeges napló és megszakítási vagy végső összegzés készül. Induláskor és batchhatáron ellenőrizendő a **2 GiB elérhető RAM** és a **256 MiB szabad célköteti hely**. Erőforráshiánynál lehetőség szerint a következő batch előtt kell megállni.
+
+Az auditkor Intel Core i7-9700, 8 fizikai és 8 logikai mag, 15,78 GiB látható RAM, 7,04 GiB elérhető RAM és 280,01 GiB szabad hely állt rendelkezésre. A projekt `.venv` környezete egyezett a korábbi auditált környezettel. Az 588. extrapolált központi becslése 7,04 óra és 79,8 MiB logikai méret. A forgatókönyvek 6,38–7,67 óra és 78,0–81,7 MiB. A becslések és az erőforrásküszöbök tervezési értékek.
+
+### Teljes cache elfogadása
+
+A 593. lépés batchenként ellenőrzi a három configot, a tényleges bemenetekből számított fingerprintet, mind a 711 batch-et és 17736 gráfot, a rövid záró batcheket, a címkét, a metaadatot, a csúcsjellemzők alakját és végességét, valamint az élindexeket, a szimmetriát és a hurokmentességet. A teljes sampler-indexlefedettség mellett reprezentatív lazy és DataLoader próba, valamint véges modell-forward szükséges. A teljes leltár relatív útvonalat, méretet és SHA-256 értéket tartalmaz. A külső indexszelet-leltár és a pozíciós címke- és metaadategyezés nem igazolja önmagában minden gráf képforrását. A próba modelltréning nélkül fut.
+
+A 590. implementáció és a 591. biztonsági próbák sikeres lezárása feltétele az 592. jóváhagyásának. Nyitott a provenance megvalósítása és validációja, a V2 fingerprint általános hosszú távú érvényessége, a tiszta Python-újratelepítés és a PyTorch CPU-wheel eredeti forrása. A korábbi 417 regressziós és egy kanonikus teszt eredménye megmaradt.
 
 ## Git-rendezés és célzott validációk
 

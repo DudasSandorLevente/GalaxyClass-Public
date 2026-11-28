@@ -24,7 +24,18 @@ A lokális Git-rendezés lezárult. Az A–H commitokat és a végső audit ered
 587. A nyolc történeti benchmarkcache-fájl eltávolítása a két kanonikus split-artefaktum megőrzésével. **Lezárva.** [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-587-lépés--történeti-gráfcache-ek-eltávolítása)
 588. Projektadatos V2 integrációs validáció, notebookpróba és erőforrásmérés. **Lezárva.** [Mérések és elfogadott kiindulópont](DEVELOPMENT_STATUS.md#befejezett-588-lépés--projektadatos-v2-validáció-és-erőforrásmérés)
 
-Az 584–588. refaktorálási szakasz lezárult. A következő szakasz a teljes perzisztens V2 gráfgenerálás előkészítése és külön jóváhagyott végrehajtása. A terv térjen ki az előrehaladás mérésére, az erőforrás-ellenőrzésre, a megszakításra és folytatásra, valamint a teljes cache validációjára. A tréning külön jóváhagyást igényel.
+Az 584–588. refaktorálási szakasz lezárult.
+
+## A perzisztens gráfcache ütemterve
+
+589. **Lezárva.** Előkészítés, műszaki audit, elfogadott architektúra és visszatöltéssel ellenőrzött HDF5-mentés. [Audit és mentés](DEVELOPMENT_STATUS.md#befejezett-589-lépés--perzisztens-gráfgenerálás-előkészítése)
+590. **Következő lépés, még nem kezdődött meg.** Önálló generálóprogram és automatizált tesztek.
+591. Kis mintás integráció, megszakítási, folytatási, hibainjektálási és párhuzamos írózár-próbák.
+592. Teljes perzisztens V2 gráfgenerálás külön jóváhagyással, a 590–591. biztonsági mechanizmusainak sikeres megvalósítása és validációja után.
+593. Teljes gráfcache tartalmi és integritásvalidációja.
+594. A gráfcache külső mentése, dokumentáció és szakaszlezárás.
+
+A modelltréning külön jóváhagyást igényel.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -32,7 +43,7 @@ A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitná
 
 A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható teljes gráfgenerálás. A split mentése és az ugyanazon notebook-munkamenetben végzett visszatöltési teszt sikeres volt (579–580).
 
-- Az 588. lépés megállapította a jelenlegi helyi HDF5 teljes SHA-256 értékét. Az eredeti letöltés történeti azonossága és az eredeti HDF5 igazolt külső mentése nyitott.
+- Az 588. lépés megállapította a jelenlegi helyi HDF5 teljes SHA-256 értékét. A felhasználó az 589. lépésben visszatöltéssel ellenőrizte a jelenlegi helyi HDF5 külső mentését. Az eredeti letöltés történeti azonossága nyitott.
 - A közvetlen Python-függőségek és a helyi környezet verziópillanatképe rögzítve van. A PyTorch CPU-wheel eredeti forrásának megállapítása és a tiszta újratelepítés ellenőrzése nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 - A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
