@@ -1,11 +1,13 @@
 """In-memory RGB quality exclusions and ordered filtering of canonical splits."""
 
 from dataclasses import dataclass
+import hashlib
 from numbers import Integral
 
 import numpy as np
 
 from Source.DatasetSplits import _validate_splits
+from Source.MetadataPreprocessing import fit_metadata_preprocessing, transform_metadata
 
 
 # Stable identifiers for future quality dataset manifests.
@@ -111,8 +113,66 @@ def validate_quality_splits(filtered, original, labels, records):
     The validated full original split and exact filtered-slice comparison establish
     index bounds, disjointness and complete coverage by active plus excluded rows.
     """
+    expected = validate_quality_split_structure(filtered, original, labels, records)
+    for split in _SPLIT_KEYS.values():
+        key = f"{split}_metadata"
+        if not np.array_equal(filtered[key], expected[key]):
+            raise ValueError(f"{key}: differs from the original after documented exclusions")
+
+
+def validate_quality_split_structure(filtered, original, labels, records):
+    """Validate the active indices and metadata layout and return the expected intermediate splits."""
     expected = filter_quality_splits(original, labels, records)
     _validate_splits(filtered, None)
-    for key, array in expected.items():
-        if not np.array_equal(filtered[key], array):
+    for split in _SPLIT_KEYS.values():
+        key = f"{split}_indices"
+        if not np.array_equal(filtered[key], expected[key]):
             raise ValueError(f"{key}: differs from the original after documented exclusions")
+    return expected
+
+
+def train_indices_sha256(indices):
+    """Hash the 1-D shape as a little-endian int64 count, then ordered <i8 C-order data."""
+    if not isinstance(indices, np.ndarray) or indices.ndim != 1 or indices.dtype != np.int64:
+        raise ValueError("Expected one-dimensional int64 train indices")
+    digest = hashlib.sha256(np.asarray(indices.shape, dtype="<i8").tobytes())
+    digest.update(indices.astype("<i8", copy=False).tobytes(order="C"))
+    return digest.hexdigest()
+
+
+def _raw_metadata(raw_metadata, labels):
+    raw = np.asarray(raw_metadata)
+    if raw.shape != (len(labels), 4) or raw.dtype.kind not in "iuf":
+        raise ValueError("Expected canonical numeric raw metadata with shape (dataset size, 4)")
+    return raw
+
+
+def prepare_quality_metadata(intermediate, original, labels, records, raw_metadata):
+    """Fit on retained train rows and return final splits and fitted preprocessing."""
+    validate_quality_splits(intermediate, original, labels, records)
+    raw = _raw_metadata(raw_metadata, labels)
+    preprocessing = fit_metadata_preprocessing(raw[intermediate["train_indices"]])
+    final = {}
+    for split in _SPLIT_KEYS.values():
+        indices = intermediate[f"{split}_indices"]
+        final[f"{split}_indices"] = indices.copy()
+        final[f"{split}_metadata"] = transform_metadata(raw[indices], preprocessing)
+    return final, preprocessing
+
+
+def validate_quality_metadata(final, original, labels, records, raw_metadata, preprocessing,
+                              *, fitted_train_sha256):
+    """Verify final values against the saved fit and its declared ordered train population."""
+    validate_quality_split_structure(final, original, labels, records)
+    raw = _raw_metadata(raw_metadata, labels)
+    train = final["train_indices"]
+    if fitted_train_sha256 != train_indices_sha256(train):
+        raise ValueError("Fitted train indices SHA-256 mismatch")
+    for split in _SPLIT_KEYS.values():
+        indices = final[f"{split}_indices"]
+        if not np.array_equal(transform_metadata(raw[indices], preprocessing), final[f"{split}_metadata"]):
+            raise ValueError(f"{split}: transformed metadata mismatch")
+    # StandardScaler can store an integral sample count as a floating-point scalar.
+    seen = np.asarray(preprocessing["scaler"].n_samples_seen_)
+    if seen.ndim != 0 or seen.dtype.kind not in "iuf" or seen != len(train):
+        raise ValueError("Scaler fitted sample count does not match the retained train split")
