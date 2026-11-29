@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 590. A következő lépés az 591. tényleges Windows folyamat- és integrációs validáció, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 591. A következő lépés az 592. teljes produkciós V2 gráfcache-generálás, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
 
 ## Komponensek és dokumentált eredmények
 
@@ -378,6 +378,38 @@ A közös Windows OS-szintű bájttartományzár az együttműködő írókat v�
 Az automatizált CLI-próbák elkülönített szintetikus környezetben futottak, tényleges V2 gráfépítéssel is. A 477+1 a lezárásra elfogadott kód korábbi eredménye. A lezáráskor a forrás- és tesztfájlok tartalmát és az adatintegritást ellenőriztük, új tesztfuttatás nélkül.
 
 A provenance a megfigyelt forrásbájtokat és importútvonalakat rögzíti. A memóriában futó kód teljes bájtszintű azonossága, a gyorsan visszaállított külső változások észlelése, az interpreter- és wheel-binárisok azonossága és a sztochasztikus reprodukálhatóság kívül esik ezen az ellenőrzésen. A fájlcsere nem többfájlos tranzakció. Az áramszünet utáni tartósság és a POSIX-támogatás nincs igazolva. A gráfokban nincs közvetlen globális HDF5-index. Az eredeti letöltés történeti azonossága, a tiszta környezet-újratelepítés és az eredeti CPU Torch wheel forrása továbbra is nyitott. A jelenlegi helyi HDF5 visszatöltéssel ellenőrzött külső mentése rendelkezésre áll.
+
+## Befejezett 591. lépés – Windows-folyamatintegráció és megszakítás
+
+Az izolált, commitolt checkouton **19 különálló integrációs próba** sikerült, köztük **13/13 kényszerített leállítási határpont** és **2/2 többfolyamatos írózárpróba**. A második író elutasítása az ellenőrzött fájlállapotot megőrizte. A zár normál kilépés és kényszerített leállítás után újra megszerezhető volt. A kényszerített leállítási próbákban a resume a konzisztens állapotot folytatta, a félkész vagy a leltárral eltérő állapotot elutasította.
+
+A 11 szintetikus gráfos végponttól végpontig futás igazolta az eager és lazy dataset mezőnkénti egyezését, az egybatch-es LRU-t, a batch-aware sampler teljes és egyedi indexlefedettségét, a PyG DataLoader működését és a véges GNN forwardot. A korábban ténylegesen futtatott ellenőrzések eredménye **60 célzott teszt, 477 teljes regressziós teszt és 1 külön kanonikus adatvalidáció**. A teljes regresszióban 25 ismert PyTorch/PyG deprecációs figyelmeztetés jelent meg. A tesztcsoportok átfednek. A záró audit a megőrzött bizonyítékokat ellenőrizte, új tesztfuttatás nélkül.
+
+### Kézi Windows Ctrl+C
+
+A normál PowerShellben futtatott Python SIGINT-diagnosztika naplója a `default_int_handler` kezelőt és a tényleges `KeyboardInterrupt` eseményt rögzítette. A mentett kilépési kód 130. A CLI mind az öt tervezett próbáján egyezett a READY határpont, a kilépési kód, a konzol- és futási napló, valamint a PASS utóellenőrzés.
+
+| Próba | Megszakítási pont | Exit | Megőrzött batch | Új batch | Folytatás |
+| --- | --- | ---: | ---: | ---: | --- |
+| C1 | Preflight, artefaktumolvasás előtt | 130 | 0 | 7 | Normál build |
+| C2 | Neural Gas gráfépítés közben | 130 | 0 | 7 | Resume |
+| C3 | A második train batch előtt | 130 | 1 | 6 | Resume |
+| C4 | Train után, validation előtt | 130 | 3 | 4 | Resume |
+| C5 | Atomikus leltármentés után, a progress számlálók frissítése előtt | 130 | 1 | 6 | Resume |
+
+Mindegyik végállapot **11/11 gráf és 7/7 batch** volt. A zár újraszerzését az öt korábban futtatott utóellenőrzés és az azt követő buildnaplók rögzítették. C5-ben a lemezalapú megszakítási összesítés már beszámította a leltárba írt batch-et, amelynek rendes progress sora még hiányzott.
+
+A C3, C4 és C5 összesen öt megőrzött batchállományának mérete, SHA-256 értéke, nanoszekundumos módosítási ideje és fájlazonosítója egyezett a READY, a megszakítás utáni és a resume utáni bizonyítékokban, valamint az auditált végállapotban. A 35 végleges batchfájl mérete és SHA-256 értéke közvetlenül egyezett a leltárral. Az öt cache split-configjai, manifestjei, leltárai, kanonikus indexszeletei és splitfingerprintjei konzisztensnek bizonyultak. A manifestek a `PRIVATE_HISTORY_REVISION` commitot és az izolált checkout 15 forrásfájljának ellenőrzött hashét rögzítették.
+
+### Rendkívüli próbák és hatókör
+
+Az automatizált Windows `CTRL_C_EVENT` kézbesítése blokkolt maradt, a kiváltó ok nincs bizonyítva. A sikeres kézi Ctrl+C a CLI megszakításkezelését igazolja. Az automatizált eseményküldés validációja továbbra is nyitott.
+
+Az első C1 próba Git-hibán állt meg. A naplóban a `git rev-parse HEAD` 128-as hibája, az auditban az izolált checkout `CodexSandboxOffline` tulajdonosa igazolható. A `dubious ownership` diagnózist és a CLI 1-es kilépését a felhasználó jelezte. A felhasználó az adott checkout pontos útvonalára korlátozott, munkameneti `safe.directory` kivételt használt, és visszaigazolta a három ideiglenes `GIT_CONFIG` változó eltávolítását. A korai második C1 próba a READY előtt szabályos 130-as kilépést adott. A két releváns naplóbejegyzés között 14,764 másodperc telt el, `ready.json` és batch nem jött létre. Ez a két próbálkozás az öt tervezett próba eredményén kívül szerepel.
+
+Az izolált ideiglenes környezetet a bizonyítékok ellenőrzése, a folyamatok lezárásának ellenőrzése és az útvonal reparse point vizsgálata után eltávolítottuk. A produkciós forráskód és tesztek változatlanságát a Git, a notebook és a két kanonikus artefaktum egyezését a rögzített SHA-256 és az artefaktumok leltára igazolta. A produkciós HDF5 ellenőrzése a méretre, fájl- és kötetazonosítóra, időadatokra és attribútumra terjedt ki. Új teljes produkciós HDF5-hash nem készült. A `Cache/` alatt csak a két kanonikus artefaktum található, `Cache/graphs_v2` nem jött létre.
+
+A szintetikus próbák a generálási és folytatási szerződést ellenőrizték. A teljes produkciós cache tartalmi validációja a 593. lépés feladata. A kényszerített leállítási próbák nem adnak áramszünet utáni tartóssági garanciát.
 
 ## Git-rendezés és célzott validációk
 

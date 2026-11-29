@@ -30,8 +30,8 @@ Az 584–588. refaktorálási szakasz lezárult.
 
 589. **Lezárva.** Előkészítés, műszaki audit, elfogadott architektúra és visszatöltéssel ellenőrzött HDF5-mentés. [Audit és mentés](DEVELOPMENT_STATUS.md#befejezett-589-lépés--perzisztens-gráfgenerálás-előkészítése)
 590. **Lezárva.** Önálló generálóprogram, célzott auditjavítások és automatizált validáció. [CLI és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
-591. **Következő lépés.** Kis mintás integráció külön Windows-folyamatokkal. A második író mellékhatásmentes elutasítása, zárfelszabadulás és újraszerzés, valódi Ctrl+C és kényszerített leállítás a batch- és leltárpublikálás határain. Konzisztens resume, inkonzisztens állapot elutasítása, a kész batchek hashének megőrzése és commitolt forrásból képzett provenance ellenőrzése.
-592. Teljes perzisztens V2 gráfgenerálás külön jóváhagyással, a 590–591. biztonsági mechanizmusainak sikeres megvalósítása és validációja után.
+591. **Lezárva.** Kis mintás Windows-folyamatintegráció, írózár, 13 kényszerített leállítási határpont, öt kézi Ctrl+C próba és resume-integritás. [Audit és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-591-lépés--windows-folyamatintegráció-és-megszakítás)
+592. **Következő lépés.** Teljes produkciós V2 gráfcache-generálás, külön jóváhagyással. Összesen 17 736 galaxis és 711 batch, 25-ös cache-batchmérettel. Train 12 415 galaxis és 497 batch, validation 2 660 galaxis és 107 batch, test 2 661 galaxis és 107 batch. A korábbi mérésekből becsült futásidő körülbelül 7 óra, a becsült logikai cache-méret 79,8 MiB.
 593. Teljes streaming gráfcache-validáció batchenként, teljes integritási leltárral.
 594. A gráfcache külső mentése, dokumentáció és szakaszlezárás.
 

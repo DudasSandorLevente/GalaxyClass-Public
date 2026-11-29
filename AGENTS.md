@@ -2,7 +2,7 @@
 
 ## Kommunikáció és munkamenet
 - Magyarul kommunikálj; a meglévő angol kódazonosítókat és elnevezési konvenciókat őrizd meg.
-- Folytasd a számozott fejlesztési lépéseket. A dokumentált utolsó lezárt lépés 590. A státuszt a `docs/DEVELOPMENT_STATUS.md` és a tényleges projektállapot alapján ellenőrizd.
+- Folytasd a számozott fejlesztési lépéseket. A dokumentált utolsó lezárt lépés 591. A státuszt a `docs/DEVELOPMENT_STATUS.md` és a tényleges projektállapot alapján ellenőrizd.
 - Egyszerre egy jól körülhatárolt lépést végezz. Ismertesd a célt, az érintett fájlokat és az elvárt eredményt, majd várj jóváhagyásra a módosítás előtt.
 - Az implementáció és az önálló funkcionális teszt külön számozott lépés is lehet, az eddigi gyakorlat szerint. Ne lépj tovább a felhasználó visszajelzése nélkül.
 - Ne változtass meg működő komponenseket indokolatlanul; ne végezz mellékes refaktorálást.
