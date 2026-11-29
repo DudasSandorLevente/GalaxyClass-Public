@@ -16,6 +16,33 @@ from Source.GraphCache import (
 )
 
 
+# Fixed policy, covered by production source provenance rather than a caller option.
+_POINT_SAMPLE_ATTEMPTS = 3
+
+
+class InsufficientPointSampleError(ValueError):
+    """No nondegenerate point sample was drawn within the attempt budget."""
+
+
+def _sample_graph_points(neural_gas, window):
+    """Require two distinct coordinates before training; graph validity is checked later."""
+    counts = []
+    for _ in range(_POINT_SAMPLE_ATTEMPTS):
+        selection = neural_gas.selectData(window=window)
+        collection = neural_gas.collectData(selection)
+        if (not isinstance(collection, np.ndarray) or collection.ndim != 2
+                or collection.shape[1] != 2 or collection.dtype.kind not in "iuf"
+                or not np.isfinite(collection).all()):
+            raise ValueError("Expected a finite numeric point sample of shape (N, 2)")
+        if len(collection) >= 2 and np.any(collection[1:] != collection[0]):
+            return selection, collection
+        counts.append(len(collection))
+    raise InsufficientPointSampleError(
+        f"Expected at least two distinct point coordinates after {len(counts)} attempts; "
+        f"point counts: {counts}"
+    )
+
+
 def build_galaxy_graph(
     image,  metadata, label, neuron_count=80, blur=5, bottom=50, top=255, 
     window_half_size=4, density_window=4
@@ -31,8 +58,7 @@ def build_galaxy_graph(
     neural_gas.preparedImages(blur=blur, bottom=bottom, top=top)
 
     # 3. Point selection
-    selection = neural_gas.selectData(window=window_half_size)
-    collection = neural_gas.collectData(selection)
+    selection, collection = _sample_graph_points(neural_gas, window_half_size)
 
     # 4. Neural Gas training
     params = create_neural_gas_params(neuron_count=neuron_count)
