@@ -1,19 +1,23 @@
 """Build persistent V2 caches. Exit codes: 0 success, 1 failure, 2 usage, 130 interrupted."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 import hashlib
 import io
 import importlib.metadata
 import logging
+import os
 from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
 import time
+import traceback
 from uuid import uuid4
+
+from Source.GraphDiagnostics import add_failure_context, failure_context, read_failure_context
 
 
 SPLITS = {"train": "train", "validation": "val", "test": "test"}
@@ -230,10 +234,12 @@ def checked_inputs(settings):
     from Source.GraphCache import FORMAT_VERSION
     import numpy as np
 
-    resources(settings)
+    with failure_context("resource_check"):
+        resources(settings)
     base = settings.root / "Cache" / "splits"
-    artifacts = {name: verified_bytes(base / name, digest)
-                 for name, digest in settings.artifact_hashes.items()}
+    with failure_context("canonical_artifact_check"):
+        artifacts = {name: verified_bytes(base / name, digest)
+                     for name, digest in settings.artifact_hashes.items()}
     with DataHandler(settings.root / "Galaxy") as handler:
         digest = handler.get_source_sha256()
         if digest != settings.source_hash:
@@ -383,9 +389,96 @@ def run_log(settings):
 
     try:
         yield report
+    except Exception as error:
+        add_failure_context(error, run_id=run_id)
+        try:
+            logger.error("Build failed", exc_info=True)
+        except Exception:
+            # The CLI still reports the original exception to stderr.
+            pass
+        raise
     finally:
-        logger.removeHandler(handler)
-        handler.close()
+        original_error = sys.exception()
+        try:
+            try:
+                logger.removeHandler(handler)
+            finally:
+                handler.close()
+        except Exception as error:
+            if original_error is None:
+                raise
+            with suppress(Exception):
+                add_failure_context(original_error, log_close_error=str(error))
+
+
+def note_batch_state(error, settings):
+    """Best-effort file/ledger diagnosis, without loading graphs or replacing the error."""
+    try:
+        from Source.GraphCache import batch_path
+
+        context = read_failure_context(error)
+        if "batch_path" not in context:
+            return
+        path = Path(context["batch_path"])
+        parts = path.relative_to(settings.cache).parts
+        if len(parts) != 2 or parts[0] not in SPLITS:
+            return
+        split, name = parts
+        if not name.startswith("batch_") or not name.endswith(".pt") or not name[6:-3].isascii():
+            return
+        if not name[6:-3].isdecimal():
+            return
+        batch_id = int(name[6:-3])
+        if (path != batch_path(settings.cache / split, batch_id)
+                or context.get("split", split) != split
+                or type(context.get("batch_index", batch_id)) is not int
+                or context.get("batch_index", batch_id) != batch_id):
+            return
+        try:
+            state = _observed_batch_state(settings, path, split, batch_id)
+        except Exception:
+            state = "unknown"
+        add_failure_context(error, batch_state=state)
+    except Exception:
+        # Even custom exception accessors or a failing note writer are diagnostic only.
+        pass
+
+
+def _observed_batch_state(settings, path, split, batch_id):
+    from Source.GraphCache import validate_sha256
+    from scripts.graph_cache_integrity import entry_type, file_signature
+
+    def signature():
+        kind = entry_type(path)
+        if kind is None:
+            return None
+        if kind != "file":
+            raise ValueError("Expected a regular batch file")
+        return file_signature(path.stat())
+
+    before = signature()
+    _, ledger = read_admin(settings)
+    records = {} if ledger is None else ledger["batches"]
+    key = path.relative_to(settings.cache).as_posix()
+    if signature() != before:
+        return "unknown"
+    if key not in records:
+        return "not_published" if before is None else "published_not_ledgered"
+    record = records[key]
+    if (before is None or record["split"] != split or type(record["batch_id"]) is not int
+            or record["batch_id"] != batch_id or record["path"] != key
+            or type(record["size"]) is not int or record["size"] != before[2]):
+        return "unknown"
+    expected_digest = validate_sha256(record["sha256"], "Batch digest")
+    with path.open("rb") as stream:
+        opened = file_signature(os.fstat(stream.fileno()))
+        # As in batch_record, Windows can report different ctime for path and handle.
+        if opened[:4] != before[:4]:
+            return "unknown"
+        actual_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual_digest != expected_digest or file_signature(os.fstat(stream.fileno())) != opened:
+            return "unknown"
+    return "published_and_ledgered" if signature() == before else "unknown"
 
 
 def build_batches(settings, handler, names, arrays, configs, labels, ledger, report, guard, completed):
@@ -406,7 +499,8 @@ def build_batches(settings, handler, names, arrays, configs, labels, ledger, rep
         cfg = configs[name]
 
         def before(batch_id, size, path):
-            resources(settings)
+            with failure_context("resource_check"):
+                resources(settings)
             guard()
 
         def progress(batch_id, size, status, path):
@@ -414,10 +508,12 @@ def build_batches(settings, handler, names, arrays, configs, labels, ledger, rep
             if status == "existing":
                 return
             guard()
-            record = batch_record(settings.cache, name, batch_id, cfg, indices, labels, metadata)
+            with failure_context("published_batch_validation"):
+                record = batch_record(settings.cache, name, batch_id, cfg, indices, labels, metadata)
             guard()
             updated = {**records, record["path"]: record}
-            atomic_json(settings.runs / "batches.json", {**ledger, "batches": updated})
+            with failure_context("ledger_update"):
+                atomic_json(settings.runs / "batches.json", {**ledger, "batches": updated})
             records[record["path"]] = record
             new_batches += 1
             new_graphs += size
@@ -436,9 +532,10 @@ def build_batches(settings, handler, names, arrays, configs, labels, ledger, rep
                    f"existing/new batches {len(prior)}/{new_batches}; "
                    f"elapsed {elapsed:.1f}s, {rate:.2f} new graphs/s, ETA {eta}")
 
-        build_and_cache_dataset(handler, indices, metadata, settings.cache / name,
-                                batch_size=settings.batch_size, before_batch=before,
-                                before_publish=lambda *_: guard(), progress_callback=progress, **cfg["graph_params"])
+        with failure_context("split_build", split=name):
+            build_and_cache_dataset(handler, indices, metadata, settings.cache / name,
+                                    batch_size=settings.batch_size, before_batch=before, split_name=name,
+                                    before_publish=lambda *_: guard(), progress_callback=progress, **cfg["graph_params"])
     report(f"Build complete: verified {previous_graphs+new_graphs}/{total_graphs} graphs, "
            f"{len(prior)+new_batches}/{total_batches} batches, {new_batches} new; "
            f"{time.perf_counter()-started:.1f}s. Full validation is separate.")
@@ -479,20 +576,26 @@ def execute(settings, action, split="all", resume=False):
     if action == "status":
         return status(settings, split)
     names = selected_splits(split)
-    check_directories(settings)
+    with failure_context("directory_check", action=action, requested_split=split):
+        check_directories(settings)
 
     def prepare(report):
-        snapshot = capture_sources(settings)
+        with failure_context("provenance_check"):
+            snapshot = capture_sources(settings)
 
         def guard():
-            check_sources(settings, snapshot)
+            with failure_context("provenance_check"):
+                check_sources(settings, snapshot)
 
         with checked_inputs(settings) as (handler, arrays, configs):
             guard()
-            manifest = provenance(settings, configs, snapshot)
+            with failure_context("provenance_check"):
+                manifest = provenance(settings, configs, snapshot)
             guard()
-            labels = handler.get_labels()
-            ledger = inspect_cache(settings, names, manifest, arrays, configs, labels)
+            with failure_context("hdf5_labels"):
+                labels = handler.get_labels()
+            with failure_context("manifest_and_cache_check"):
+                ledger = inspect_cache(settings, names, manifest, arrays, configs, labels)
             report(f"Preflight OK: {', '.join(names)}; HDF5={settings.source_hash}; "
                    f"fingerprints={ {name: configs[name]['fingerprint'] for name in names} }")
             if action == "preflight":
@@ -503,9 +606,10 @@ def execute(settings, action, split="all", resume=False):
                 raise ValueError("No existing generation to resume")
             if ledger is None:
                 path = settings.runs / "manifest.json"
-                atomic_json(path, manifest)
-                ledger = {"schema_version": 1, "manifest_sha256": sha256(path), "batches": {}}
-                atomic_json(settings.runs / "batches.json", ledger)
+                with failure_context("manifest_publication"):
+                    atomic_json(path, manifest)
+                    ledger = {"schema_version": 1, "manifest_sha256": sha256(path), "batches": {}}
+                    atomic_json(settings.runs / "batches.json", ledger)
             report(f"Manifest SHA-256={ledger['manifest_sha256']}; resume={resume}; "
                    f"ledger entries={len(ledger['batches'])}")
             initial = set(ledger["batches"])
@@ -521,25 +625,31 @@ def execute(settings, action, split="all", resume=False):
                         raise ValueError("Generation records are missing")
                     interruption_summary(settings, names, initial, completed, actual, started, report)
                 except (Exception, KeyboardInterrupt) as error:
-                    report(f"Interrupted. Verified totals unavailable; inspect before resume: {error}")
+                    with suppress(Exception):
+                        report(f"Interrupted. Verified totals unavailable; inspect before resume: {error}")
                 else:
-                    report("Resume after a new preflight: "
-                           f".\\.venv\\Scripts\\python.exe -m scripts.build_graph_cache build --split {split} --resume")
+                    with suppress(Exception):
+                        report("Resume after a new preflight: "
+                               f".\\.venv\\Scripts\\python.exe -m scripts.build_graph_cache build --split {split} --resume")
                 raise
 
     if action == "preflight":
-        return prepare(print)
-    settings.runs.mkdir(parents=True, exist_ok=True)
-    with writer_lock(settings.runs / "writer.lock"), run_log(settings) as report:
-        report(f"build split={split} resume={resume}")
-        try:
-            return prepare(report)
-        except KeyboardInterrupt:
-            report("Interrupted. Inspect the cache before running a conditional --resume.")
-            raise
-        except Exception as error:
-            report(f"Build failed: {error}")
-            raise
+        with failure_context("preflight", action=action, requested_split=split):
+            return prepare(print)
+    with failure_context("build_setup", action=action, requested_split=split):
+        settings.runs.mkdir(parents=True, exist_ok=True)
+        with writer_lock(settings.runs / "writer.lock"), run_log(settings) as report:
+            with failure_context("build", action=action, requested_split=split):
+                try:
+                    report(f"build split={split} resume={resume}")
+                    return prepare(report)
+                except KeyboardInterrupt:
+                    with suppress(Exception):
+                        report("Interrupted. Inspect the cache before running a conditional --resume.")
+                    raise
+                except Exception as error:
+                    note_batch_state(error, settings)
+                    raise
 
 
 def main(argv=None):
@@ -555,10 +665,17 @@ def main(argv=None):
         execute(Settings(Path(__file__).resolve().parents[1]), args.action, args.split,
                 getattr(args, "resume", False))
     except KeyboardInterrupt:
-        print("Interrupted.", file=sys.stderr)
+        with suppress(Exception):
+            print("Interrupted.", file=sys.stderr)
         return 130
     except Exception as error:
-        print(f"Error: {error}", file=sys.stderr)
+        add_failure_context(error, stage=args.action, action=args.action, requested_split=args.split)
+        try:
+            traceback.print_exception(error, file=sys.stderr)
+        except Exception:
+            if sys.__stderr__ is not sys.stderr:
+                with suppress(Exception):
+                    traceback.print_exception(error, file=sys.__stderr__)
         return 1
     return 0
 

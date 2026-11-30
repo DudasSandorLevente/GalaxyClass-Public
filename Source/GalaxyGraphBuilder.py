@@ -3,6 +3,8 @@ import numpy as np
 import torch
 import hashlib
 import json
+import sys
+from contextlib import suppress
 from inspect import signature
 
 from pathlib import Path
@@ -10,6 +12,7 @@ from Source.NeuralGas import NeuralGasEpoch
 from Source.FeatureExtraction import create_neural_gas_params
 from Source.GraphProcessing import remove_isolated_nodes
 from Source.GraphDataset import create_pyg_graph
+from Source.GraphDiagnostics import add_failure_context, failure_context
 from Source.GraphCache import (
     FORMAT_VERSION, batch_path, load_batch, read_config,
     require_complete_batches, validate_sha256,
@@ -37,10 +40,13 @@ def _sample_graph_points(neural_gas, window):
         if len(collection) >= 2 and np.any(collection[1:] != collection[0]):
             return selection, collection
         counts.append(len(collection))
-    raise InsufficientPointSampleError(
+    error = InsufficientPointSampleError(
         f"Expected at least two distinct point coordinates after {len(counts)} attempts; "
         f"point counts: {counts}"
     )
+    add_failure_context(error, minimum_distinct_coordinates=2, sampling_attempts=len(counts),
+                        sample_counts=counts)
+    raise error
 
 
 def build_galaxy_graph(
@@ -50,37 +56,40 @@ def build_galaxy_graph(
 
     """Build a PyG graph from a galaxy image and its metadata."""
 
-    # 1. Grayscale
-    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    stage = "image_preprocessing"
+    try:
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+        neural_gas = NeuralGasEpoch(gray)
+        neural_gas.preparedImages(blur=blur, bottom=bottom, top=top)
 
-    # 2. Image preprocessing
-    neural_gas = NeuralGasEpoch(gray)
-    neural_gas.preparedImages(blur=blur, bottom=bottom, top=top)
+        stage = "point_sampling"
+        selection, collection = _sample_graph_points(neural_gas, window_half_size)
 
-    # 3. Point selection
-    selection, collection = _sample_graph_points(neural_gas, window_half_size)
+        stage = "neural_gas"
+        params = create_neural_gas_params(neuron_count=neuron_count)
+        weight, connection = neural_gas.runEpoch(params=params, collection=collection, PlotFlag=False)
 
-    # 4. Neural Gas training
-    params = create_neural_gas_params(neuron_count=neuron_count)
-    weight, connection = neural_gas.runEpoch(params=params, collection=collection, PlotFlag=False)
+        stage = "remove_isolated_nodes"
+        clean_weight, clean_connection = remove_isolated_nodes(weight, connection)
+        if len(clean_weight) == 0:
+            raise ValueError("Neural Gas produced no connected neurons")
 
-    # 5. Remove isolated nodes
-    clean_weight, clean_connection = remove_isolated_nodes(weight, connection)
+        stage = "local_density"
+        density = neural_gas.calculateDensity(selection=selection, weight=clean_weight, window=density_window)
 
-    if len(clean_weight) == 0:
-        raise ValueError("Neural Gas produced no connected neurons")
+        stage = "pyg_conversion"
+        return create_pyg_graph(
+            weight=clean_weight, connection=clean_connection,
+            weight_density=density, image_shape=gray.shape,
+            metadata=metadata, label=label
+        )
+    except Exception as error:
+        # Include a label where it is a known scalar, even for standalone callers.
+        with suppress(Exception):
+            label_id = int(label) if isinstance(label, (int, np.integer)) else None
+            add_failure_context(error, stage=stage, label=label_id)
+        raise
 
-    # 6. Calculate node density
-    density = neural_gas.calculateDensity(selection=selection, weight=clean_weight, window=density_window)
-
-    # 7. Convert to PyG
-    graph = create_pyg_graph(
-        weight=clean_weight, connection=clean_connection,
-        weight_density=density, image_shape=gray.shape,
-        metadata=metadata, label=label
-    )
-
-    return graph
 
 def build_galaxy_dataset(
     images, labels, metadata, **graph_params
@@ -93,15 +102,19 @@ def build_galaxy_dataset(
 
     dataset = []
 
-    for image, label, galaxy_metadata in zip(
-        images, labels,  metadata
-    ):
-        graph = build_galaxy_graph(
-            image=image, metadata=galaxy_metadata,
-            label=label, **graph_params
-        )
-
-        dataset.append(graph)
+    for position, (image, label, galaxy_metadata) in enumerate(zip(images, labels, metadata)):
+        try:
+            graph = build_galaxy_graph(
+                image=image, metadata=galaxy_metadata,
+                label=label, **graph_params
+            )
+            dataset.append(graph)
+        except Exception as error:
+            with suppress(Exception):
+                error._galaxy_builder_position = position
+                label_id = int(label) if isinstance(label, (int, np.integer)) else None
+                add_failure_context(error, stage="batch_assembly", batch_position=position, label=label_id)
+            raise
 
     return dataset
 
@@ -140,13 +153,14 @@ def _positive_batch_size(batch_size):
 
 def build_and_cache_dataset(
     data_handler, indices, metadata, cache_dir, batch_size=100, *,
-    progress_callback=None, before_batch=None, before_publish=None, **graph_params
+    progress_callback=None, before_batch=None, before_publish=None, split_name=None, **graph_params
 ):
     """Build V2 batches. before_batch(id, size, path) runs before new work.
 
     progress_callback(id, size, status, path) observes existing or saved files.
     A saved event denotes publication, before any caller-side validation.
     before_publish(id, size, path) runs after serialization, before publication.
+    split_name optionally names the ordered input split in error diagnostics.
     """
     batch_size = _positive_batch_size(batch_size)
     indices = np.ascontiguousarray(indices, dtype=np.int64)
@@ -187,33 +201,64 @@ def build_and_cache_dataset(
 
     batches = zip(iterate_batches(indices, batch_size), iterate_batches(metadata, batch_size), strict=True)
     for batch_id, (batch_indices, batch_metadata) in enumerate(batches):
-        data_handler.check_source_unchanged()
         path = batch_path(cache_dir, batch_id)
-        if path.is_file():
-            print(f"Skipping existing: {path}")
-            if progress_callback is not None:
-                progress_callback(batch_id, len(batch_indices), "existing", path)
-            continue
-
-        if before_batch is not None:
-            before_batch(batch_id, len(batch_indices), path)
-        print(f"Processing batch {batch_id}: {len(batch_indices)} galaxies")
-        images, labels, *_ = data_handler.selectByIndices(batch_indices)
-        graphs = build_galaxy_dataset(images, labels, batch_metadata, **graph_params)
-        data_handler.check_source_unchanged()
-        temp_path = path.with_suffix(".tmp")
+        stage = "batch_source_check"
         try:
-            torch.save(graphs, temp_path)
             data_handler.check_source_unchanged()
-            if before_publish is not None:
-                before_publish(batch_id, len(batch_indices), path)
-            temp_path.replace(path)
-        finally:
-            temp_path.unlink(missing_ok=True)
-        print(f"Saved: {path}")
-        if progress_callback is not None:
-            progress_callback(batch_id, len(batch_indices), "saved", path)
-    data_handler.check_source_unchanged()
+            if path.is_file():
+                print(f"Skipping existing: {path}")
+                stage = "progress_callback"
+                if progress_callback is not None:
+                    progress_callback(batch_id, len(batch_indices), "existing", path)
+                continue
+
+            stage = "before_batch"
+            if before_batch is not None:
+                before_batch(batch_id, len(batch_indices), path)
+            print(f"Processing batch {batch_id}: {len(batch_indices)} galaxies")
+            stage = "hdf5_batch_load"
+            images, labels, *_ = data_handler.selectByIndices(batch_indices)
+            stage = "batch_assembly"
+            graphs = build_galaxy_dataset(images, labels, batch_metadata, **graph_params)
+            stage = "batch_source_check"
+            data_handler.check_source_unchanged()
+            temp_path = path.with_suffix(".tmp")
+            try:
+                stage = "batch_serialization"
+                torch.save(graphs, temp_path)
+                stage = "before_publish"
+                data_handler.check_source_unchanged()
+                if before_publish is not None:
+                    before_publish(batch_id, len(batch_indices), path)
+                stage = "batch_publication"
+                temp_path.replace(path)
+            finally:
+                original_error = sys.exception()
+                try:
+                    temp_path.unlink(missing_ok=True)
+                except OSError as cleanup_error:
+                    if original_error is None:
+                        stage = "batch_temp_cleanup"
+                        raise
+                    with suppress(Exception):
+                        add_failure_context(original_error, temp_cleanup_error=str(cleanup_error))
+            stage = "progress_callback"
+            print(f"Saved: {path}")
+            if progress_callback is not None:
+                progress_callback(batch_id, len(batch_indices), "saved", path)
+        except Exception as error:
+            with suppress(Exception):
+                galaxy = {}
+                if stage == "batch_assembly":
+                    position = getattr(error, "_galaxy_builder_position", None)
+                    if type(position) is int and 0 <= position < len(batch_indices):
+                        galaxy = {"split_position": batch_id * batch_size + position,
+                                  "hdf5_index": int(batch_indices[position])}
+                add_failure_context(error, stage=stage, split=split_name, batch_index=batch_id,
+                                    expected_batch_size=len(batch_indices), batch_path=str(path), **galaxy)
+            raise
+    with failure_context("final_source_check", split=split_name):
+        data_handler.check_source_unchanged()
 
 
 def load_cached_dataset(cache_dir, *, expected_fingerprint):
