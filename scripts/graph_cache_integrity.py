@@ -87,11 +87,52 @@ def strict_equal(left, right):
 
 def validate_records(records, configs, arrays=None):
     """Check the shared ledger, including records outside the selected splits."""
+    _validate_records(records, configs, arrays, sum(c["galaxy_count"] for c in configs.values()))
+
+
+def validate_quality_records(records, configs, arrays, canonical_size, excluded_indices, population):
+    """Validate a quality ledger against independently established dataset inputs.
+
+    canonical_size comes from the verified HDF5 and canonical splits. arrays
+    and excluded_indices come from the independently validated quality dataset.
+    """
+    import numpy as np
+
+    names = {"train", "validation", "test"}
+    if (type(canonical_size) is not int or canonical_size <= 0
+            or configs.keys() != names or arrays.keys() != names):
+        raise ValueError("Invalid canonical size or quality splits")
+    active = []
+    sizes = {}
+    for name in sorted(names):
+        indices = arrays[name][0]
+        if not isinstance(indices, np.ndarray) or indices.ndim != 1 or indices.dtype != np.int64:
+            raise ValueError(f"Invalid quality indices: {name}")
+        sizes[name] = len(indices)
+        if type(configs[name]["galaxy_count"]) is not int or configs[name]["galaxy_count"] != len(indices):
+            raise ValueError(f"Invalid quality split size: {name}")
+        active.extend(indices.tolist())
+    excluded = list(excluded_indices)
+    combined = active + excluded
+    if (len(combined) != canonical_size or len(set(combined)) != canonical_size
+            or any(type(index) is not int or not 0 <= index < canonical_size for index in combined)):
+        raise ValueError("Active and excluded indices must partition the canonical dataset")
+    expected = {
+        "canonical_size": canonical_size,
+        "active_size": len(active),
+        "split_sizes": sizes,
+        "excluded_indices": excluded,
+    }
+    if not isinstance(population, dict) or not strict_equal(population, expected):
+        raise ValueError("Quality manifest population differs from verified inputs")
+    _validate_records(records, configs, arrays, canonical_size)
+
+
+def _validate_records(records, configs, arrays, total):
     from Source.GraphCache import validate_sha256
 
     if not isinstance(records, dict):
         raise ValueError("Expected batch ledger object")
-    total = sum(c["galaxy_count"] for c in configs.values())
     for key, record in records.items():
         fields = {"split", "batch_id", "path", "size", "sha256",
                   "graph_count", "indices", "fingerprint"}
@@ -150,7 +191,7 @@ def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None
     from Source.GraphCache import batch_path, load_batch
 
     path = batch_path(directory, batch_id)
-    if entry_type(path) != "file":
+    if stream is None and entry_type(path) != "file":
         raise ValueError(f"Expected batch file: {path}")
     try:
         graphs = load_batch(directory, config, batch_id, stream=stream)
@@ -179,6 +220,7 @@ def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None
             raise ValueError(f"{where}: label mismatch")
         if not np.array_equal(saved_metadata.numpy(), row[None, :]) or saved_metadata.dtype != torch.float32:
             raise ValueError(f"{where}: metadata mismatch")
+    return graphs
 
 
 def batch_record(root, split, batch_id, config, indices, labels, metadata, previous=None):
