@@ -1,6 +1,6 @@
 # GalaxyClass – projektkontextus
 
-A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. A jelenlegi implementáció leírása az 581. lépés és az A–F Git-rendezés után követett kódot tükrözi. Az eltéréseket a forrás és a [fejlesztési státusz](DEVELOPMENT_STATUS.md) alapján egyeztessük. A lezárt funkciókat őrizzük meg.
+A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. A jelenlegi állapotot az 592. lépésben előállított és auditált produkciós quality gráfcache határozza meg. A részletes történetet a [fejlesztési státusz](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache) rögzíti.
 
 ## Cél
 
@@ -14,6 +14,9 @@ A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. 
 - `Source/DataHandler.py`: HDF5-betöltés, sorrendtartó `selectByIndices()`, valamint a címkék és a nyers metaadatok képolvasás nélküli lekérése.
 - `Source/DatasetSplits.py`: rétegzett háromutas felosztás és a hat tömböt tartalmazó NPZ ellenőrzött mentése és betöltése.
 - `Source/MetadataPreprocessing.py`: train-alapú imputálás és standardizálás, transzformáció, valamint a joblib artefaktum ellenőrzött mentése és betöltése.
+- `Source/DatasetQuality.py`: a konstans RGB-képek szabálya, kizárási rekordok és az eredeti indextérben maradó származtatott splitek validálása.
+- `Source/QualityArtifacts.py`: aktív train sorokra illesztett előfeldolgozó és verziózott quality artefaktumok ellenőrzött publikálása és betöltése.
+- `Source/GraphDiagnostics.py`: strukturált gráfépítési és batchkontextus az eredeti kivétel megőrzésével.
 - `Source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
 - `Source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
 - `Source/FeatureExtraction.py`: Neural Gas-paraméterek, jellemzővektorok és CSV-export.
@@ -45,7 +48,7 @@ A történeti notebook két, osztálycímke szerint rétegzett `train_test_split
 
 ## Helyi adatok és mentések
 
-A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a generált gráfokra, konfigurációkra és az alábbi két artefaktumra a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. Ezek a fájlok helyi függőségek.
+A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a kanonikus és quality split-artefaktumokra, valamint mindkét gráfcache-re a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. A végleges quality cache és a quality split-artefaktumok külső mentése a 594. lépés feladata.
 
 A verziókövetett projekt privát GitHub-repositoryban érhető el, a `master` upstreamje `origin/master`. A felhasználó a `c29901c` commitig ellenőrizte a távoli egyezést. Az ignorált helyi fájlokat a GitHub-checkout nem tartalmazza. A két split-artefaktum és a jelenlegi helyi HDF5 rendelkezik felhasználó által visszatöltéssel ellenőrzött Google Drive-mentéssel. Összméretük 2735532554 bájt. [GitHub-integráció](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -65,11 +68,13 @@ A `build_galaxy_dataset(images, labels, metadata, **graph_params)` előfeldolgoz
 
 A `CachedGalaxyDataset` inicializáláskor a konfigurációt és a batch-fájlok meglétét ellenőrzi. A gráfokat az első hozzáféréskor tölti be. A `max_cached_batches` korlát elérésekor a legrégebben használt batch esik ki. A találati és betöltési számlálók mérhetők. A `BatchAwareSampler` a seed és az explicit `set_epoch()` alapján keveri a batch-eket, majd az azokhoz tartozó indexeket. Minden index egyszer kerül sorra, egy cache-batch indexei egybefüggően jelennek meg. PyG DataLoaderben a sampler mellé nem kapcsolunk `shuffle=True` beállítást.
 
-Az 587. lépésben eltávolítottuk a V2 előtti helyi benchmarkcache-eket. A `Cache/` alatt jelenleg csak a két kanonikus split-artefaktum található a `splits/` könyvtárban. [Törlési leltár és validáció](DEVELOPMENT_STATUS.md#befejezett-587-lépés--történeti-gráfcache-ek-eltávolítása) Csak megbízható saját gráfcache-t töltsünk be, mert a fingerprint a bemenetet azonosítja, a pickle-alapú `.pt` fájlokat nem hitelesíti.
+Az 587. lépésben eltávolítottuk a V2 előtti helyi benchmarkcache-eket. Csak megbízható saját gráfcache-t töltsünk be. A V2 fingerprint a bemenetet azonosítja, a pickle-alapú `.pt` fájlok integritását független hashreferenciához kötött leltárral ellenőrizzük. [Törlési leltár és validáció](DEVELOPMENT_STATUS.md#befejezett-587-lépés--történeti-gráfcache-ek-eltávolítása)
 
 Az 583. lépés 60. notebookcellája elkülönített train, validation és test cache-eket validált az akkori API-val. Az 584. lépés bevezette a kötelező teljes HDF5-forrásazonosítást, amelyet kis fixture-ökön teszteltünk. Az 588. lépés öt egyező olvasással azonosította a jelenlegi, 2735267419 bájtos helyi HDF5-öt. SHA-256: `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`. Az eredeti letöltéssel való történeti azonosság nyitott. A jelenlegi helyi HDF5 Google Drive-mentését a felhasználó 2026-11-28-án visszatöltéssel ellenőrizte. A megerősített HDF5 mentési mappa `PRIVATE_BACKUP/`. A méret és a SHA-256 egyezett. [Mentési eredmények](DEVELOPMENT_STATUS.md#befejezett-589-lépés--perzisztens-gráfgenerálás-előkészítése) Az elfogadott perzisztens V2 kiindulópont a 25-ös cache-batchméret, külön splitkönyvtárak, közös DataHandler és egybatch-es LRU. [Projektadatos validáció és becslések](DEVELOPMENT_STATUS.md#befejezett-588-lépés--projektadatos-v2-validáció-és-erőforrásmérés) [Validációs eredmény](DEVELOPMENT_STATUS.md#befejezett-584-lépés--forrásellenőrzött-v2-gráfcache)
 
-Az önálló generálóprogram a `scripts/build_graph_cache.py`. A `Cache/graphs_v2/` célhoz közös Windows írózárat, változatlan V2 fingerprintet, 2-es provenance manifestet és 1-es batch-leltárt használ. Az 591. szintetikus Windows-folyamatpróbái és kézi Ctrl+C-validációja lezárultak. A teljes produkciós generálás az 592. lépésben, külön jóváhagyással indulhat. [Windows-validáció](DEVELOPMENT_STATUS.md#befejezett-591-lépés--windows-folyamatintegráció-és-megszakítás) [CLI és integritási szerződés](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
+A `scripts/build_graph_cache.py` eredeti futásából a `Cache/graphs_v2/` alatt 305 train batch és 7625 gráf maradt meg. A `Cache/splits/quality_v1/` három artefaktuma a három dokumentált konstans RGB-kép kizárását, a megtartott split-tagságot és sorrendet, valamint a 12 413 aktív train sorra illesztett előfeldolgozót rögzíti.
+
+A `scripts/migrate_graph_cache.py` állította elő a végleges `Cache/graphs_v2_quality_v1/` cache-t. A 3-as cache manifest és a 2-es batch-leltár külön rögzíti a történeti gráfépítést, a kizárólag metaadatcserével végzett migrációt és az új generálást. A V2 formátum és fingerprint megmaradt. A teljes cache 711 batch-ben 17 733 gráfot tartalmaz, ebből 7625 migrált és 10 108 generált. Az egyszeri teljes tartalmi audit elkészült. A reprodukálható streaming validáció az 593. lépés feladata. [Produkciós referenciák és audit](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
 
 ## Kutatási irányok (nem kész funkciók)
 

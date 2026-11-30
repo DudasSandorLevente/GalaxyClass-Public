@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Forrás: GalaxyClass_devflow.pdf, 243 oldal, 514–580. lépés. A korábbi fejlesztési szakaszok a felhasználó szerint lezárultak. Az utolsó lezárt lépés 591. A következő lépés az 592. teljes produkciós V2 gráfcache-generálás, külön jóváhagyással. Az átállás nem fogyaszt fejlesztési lépésszámot.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az 59206 adminisztratív lezárása a dokumentáció jóváhagyott commitjával válik véglegessé. A következő, még el nem kezdett fejlesztési lépés az 593 önálló, reprodukálható cache-validáció.
 
 ## Komponensek és dokumentált eredmények
 
@@ -410,6 +410,69 @@ Az első C1 próba Git-hibán állt meg. A naplóban a `git rev-parse HEAD` 128-
 Az izolált ideiglenes környezetet a bizonyítékok ellenőrzése, a folyamatok lezárásának ellenőrzése és az útvonal reparse point vizsgálata után eltávolítottuk. A produkciós forráskód és tesztek változatlanságát a Git, a notebook és a két kanonikus artefaktum egyezését a rögzített SHA-256 és az artefaktumok leltára igazolta. A produkciós HDF5 ellenőrzése a méretre, fájl- és kötetazonosítóra, időadatokra és attribútumra terjedt ki. Új teljes produkciós HDF5-hash nem készült. A `Cache/` alatt csak a két kanonikus artefaktum található, `Cache/graphs_v2` nem jött létre.
 
 A szintetikus próbák a generálási és folytatási szerződést ellenőrizték. A teljes produkciós cache tartalmi validációja a 593. lépés feladata. A kényszerített leállítási próbák nem adnak áramszünet utáni tartóssági garanciát.
+
+## 592. lépés – Produkciós quality gráfcache
+
+### Eredeti futás és adatminőség
+
+Az 59201–59205 munkacsomagok lezárultak. A kanonikus futás 2026-11-29-én 17:52:26-kor indult és 20:40:50-kor állt le budapesti idő szerint. A közölt falióraidő 02:48:23,7876734, a kilépési kód 1. A napló a 305-ös batch feldolgozásakor a `data must contain at least one point` hibát rögzítette. Addig 305 train batch és 7625 gráf került végleges, leltározott állapotba. Az eredeti napló nem rögzítette a hibás globális HDF5-indexet. A későbbi izolált vizsgálat a 305-ös batchben talált konstans képnél, a 12659-es indexnél reprodukálta az üres pontmintából eredő hibát.
+
+A teljes, 17 736 képes adatminőségi audit három térben konstans RGB-képet talált. A `constant-rgb-v1` szabály a csatornánkénti térbeli konstansságot ellenőrzi determinisztikusan. Mindhárom kizárás RGB-értéke `(32, 32, 32)`, okkódja `constant_rgb`.
+
+| Globális HDF5-index | Split | Eredeti pozíció (0-tól) | Címke |
+|---:|---|---:|---:|
+| 12659 | Train | 7634 | 7 |
+| 11492 | Train | 11863 | 6 |
+| 15422 | Validation | 1079 | 8 |
+
+Az eredeti HDF5 és kanonikus split-artefaktumok megmaradtak. A quality splitek megtartották az aktív minták eredeti tagságát, relatív sorrendjét és globális indexét. A mediánimputer és a standardizáló illesztése kizárólag a 12 413 aktív train mintán történt. A validation és a test csak transzformációt kapott.
+
+### Helyreállítás és produkció
+
+- **59204D1–D2.** A `DatasetQuality` rögzíti és validálja a kizárásokat és a származtatott felosztást. A `QualityArtifacts` verziózott manifestet, splitet és train-only preprocessort publikál. A független hashreferenciák ellenőrzése és visszaolvasás a betöltési szerződés része.
+- **59204D3–D4.** A mintavétel legfeljebb három kísérletet tesz két különböző koordináta elérésére. A strukturált diagnosztika az eredeti kivétel és traceback mellett gráf- és batchkontextust rögzít. A mintavételi korlát kimerülése vagy a későbbi gráfépítés hibája továbbra is leállíthatja a futást.
+- **59204D5–D6.** A migráció csak a metadata mezőt cseréli. A kettős provenance megőrzi a történeti gráfépítést és a migrációt, a későbbi új generálás külön eredet. A writer lock, a felülírás nélküli batchpublikálás, az atomi leltárfrissítés és a resume szerződése 11 kontrollált hibainjektálási eseten, 17 Windows-folyamatleállításon, két különfolyamatos zárpróbán és hat fizikai Ctrl+C utáni lemez- és resume-auditon átment. A teljes regresszió 727, a projektadatos opt-in ellenőrzés 4 sikeres tesztet adott. Az OS-szintű próbák az áramkimaradás és tárolóhiba esetét nyitva hagyják.
+- **59204E1–E4.** A három produkciós quality artefaktum létrejött és friss folyamatban visszaolvasható volt. A hatbatch-es pilot 150 gráfot validált. Az E3 teljes CLI-migrációja 305 batch-et és 7625 gráfot ellenőrzött, az idempotens resume fizikai változatlanságot igazolt. Az E4 produkciós preflight a részleges cache-t és az indítási referenciákat ellenőrizte.
+
+### Végleges artefaktumok
+
+A kanonikus `Galaxy/Galaxy10_DECals.h5` mérete 2 735 267 419 bájt, SHA-256 értéke `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571`.
+
+| Fájl a `Cache/splits/quality_v1/` alatt | Méret (bájt) | SHA-256 |
+|---|---:|---|
+| `dataset_manifest.json` | 2688 | `ba9fdcbf1a86049e88bad8dff25c4d20b0c260b43fc5d48f7135420497774a92` |
+| `dataset_splits.npz` | 264 390 | `13f8d1beb16b4fe25f246145f1760eae773113a2f0dd0b28c25dd4e59aad7b56` |
+| `metadata_preprocessing.joblib` | 751 | `c8e862dde969b8771f403103ec20fb8bbb770041a71861dce689753245eacf73` |
+| **Összesen** | **267 829** | |
+
+A `Cache/graphs_v2_quality_v1/` végleges állapota 82 435 321 bájt batchadat és 1 029 124 bájt adminisztratív állomány, összesen **83 464 445 bájt (79,60 MiB)**.
+
+| Split | Gráf | Batch | Migrált / generált batch | V2 fingerprint |
+|---|---:|---:|---:|---|
+| Train | 12 413 | 497 | 305 / 192 | `56b893145df6c2eda976c37c7cf8422859c9d931161991bb98f8267ee3125aba` |
+| Validation | 2659 | 107 | 0 / 107 | `3fbfca165fd26c1c12476de0b7675dd8b38125e9f9f9f8955ce9c27ab83cc617` |
+| Test | 2661 | 107 | 0 / 107 | `09a00b06c5ceef416f5be11a6b8a62fcdded9bc9a03c2abaac5150d4d0557ea9` |
+| **Összesen** | **17 733** | **711** | **305 / 406** | |
+
+A végleges `_runs/manifest.json` SHA-256 értéke `6f7f7a970ad7e6d268c3847fd1287ebb0c52a7f8c0eecbb4634b9a210e47349a`. A `_runs/batches.json` teljes SHA-256 értéke `0cf6163a50afb8908e79dd69e5fcd79c10809487f25c1accce4e435f3e41ecb4`. A 7625 migrált gráf futása `0d1b8acce4ed42ceb236c326eca2dc80`, a 10 108 generált gráf futása `2f2aa57f3cfa44008eeb801f8854bdf9`. A történeti részleges `Cache/graphs_v2/` megőrzendő. A quality artefaktumok és a végleges gráfcache külső mentése az 594. lépésben következik.
+
+### Futásidő és elfogadási audit
+
+A felhasználó 2026-11-30-án futtatta a `build --execute --resume` műveletet. A rekonstruált indulás 16:12:12,253, a közölt befejezés 20:10:45,7140745, a mért falióraidő 03:58:33,4608903 és a kilépési kód 0. A futás 406 új batch-et, benne 10 108 gráfot publikált.
+
+| Split | Fájlidőbélyegek alapján rekonstruált idő | s/gráf |
+|---|---:|---:|
+| Új train | 1:51:09,310 | 1,393 |
+| Validation | 1:05:01,549 | 1,467 |
+| Test | 1:01:47,825 | 1,393 |
+
+Az 59205A előzetes audit **7/7 PASS**. Mind a 711 batch mérete és hashértéke egyezett, mind a 305 migrált batch fizikailag változatlan. Hiányzó, váratlan, orphan vagy ideiglenes batch nem maradt. A test sebessége a trainhez közel állt, az eltérés nem mutatott rendellenességet.
+
+Az 59205B egyszeri teljes tartalmi audit **8/8 PASS**. Mind a 711 célbatch deszerializálása és mind a 17 733 gráf tartalmi vizsgálata sikerült. Pontosan 17 733 címke és 17 733 metaadatsor egyezett. A 7625 migrált gráf minden nem metadata mezője egzaktul megmaradt, és minden jóváhagyott gráfinvariáns teljesült. Az auditblokk 23,41 s volt, benne egy 6,07 s-os teljes HDF5-hash. A maximális mintavett RSS 445,40 MiB. A korábbi referenciaellenőrzések időtartama kívül esik ezen az auditblokkon.
+
+A teljes quality állomány átlagos csúcsszáma 69,56, a tartomány 14–80. Az átlagos irányított élszám 168,90, a tartomány 22–264. Az átlagos fokszám 2,416. A lokális sűrűség átlaga 0,14815, szórása 0,09249. Az osztályeloszlás 0–9 sorrendben 1081, 1853, 2645, 2027, 334, 2043, 1828, 2627, 1422, 1873. Az egyenlőtlen osztálylétszám későbbi tanítási és értékelési szempont.
+
+Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadategyezés együtt támasztja alá. A tárolt PyG objektumokból a teljes képi eredet és a történeti RNG-állapot nem rekonstruálható. Az 59206 dokumentációs lezárása a jóváhagyott Git-committal válik véglegessé. Az 593 önálló, verziókezelt streaming validációja, majd az 594 ellenőrzött külső mentése még hátravan. Az 593 a független fingerprint és a fájlinventár mellett lazy dataset, batch-aware sampler, PyG DataLoader és véges `(B, 10)` GNN forward próbát tartalmaz majd.
 
 ## Git-rendezés és célzott validációk
 

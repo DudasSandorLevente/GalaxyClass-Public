@@ -31,9 +31,9 @@ Az 584–588. refaktorálási szakasz lezárult.
 589. **Lezárva.** Előkészítés, műszaki audit, elfogadott architektúra és visszatöltéssel ellenőrzött HDF5-mentés. [Audit és mentés](DEVELOPMENT_STATUS.md#befejezett-589-lépés--perzisztens-gráfgenerálás-előkészítése)
 590. **Lezárva.** Önálló generálóprogram, célzott auditjavítások és automatizált validáció. [CLI és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
 591. **Lezárva.** Kis mintás Windows-folyamatintegráció, írózár, 13 kényszerített leállítási határpont, öt kézi Ctrl+C próba és resume-integritás. [Audit és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-591-lépés--windows-folyamatintegráció-és-megszakítás)
-592. **Következő lépés.** Teljes produkciós V2 gráfcache-generálás, külön jóváhagyással. Összesen 17 736 galaxis és 711 batch, 25-ös cache-batchmérettel. Train 12 415 galaxis és 497 batch, validation 2 660 galaxis és 107 batch, test 2 661 galaxis és 107 batch. A korábbi mérésekből becsült futásidő körülbelül 7 óra, a becsült logikai cache-méret 79,8 MiB.
-593. Teljes streaming gráfcache-validáció batchenként, teljes integritási leltárral.
-594. A gráfcache külső mentése, dokumentáció és szakaszlezárás.
+592. **Produkció és tartalmi audit lezárva (59201–59205).** A quality V2 cache 711 batch-ben 17 733 gráfot tartalmaz. Az 59206 adminisztratív lezárása a dokumentáció jóváhagyott commitjával válik véglegessé. [Produkciós eredmények](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
+593. **Következő, még el nem kezdett lépés.** Önálló, verziókezelt produkciós validátor teljes streaming ellenőrzéssel, független fingerprinttel és fájlinventárral. A lazy dataset, a batch-aware sampler és a PyG DataLoader integrációját `GalaxyGNN.eval()` és `torch.no_grad()` módban futó, véges `(B, 10)` kimenetű forward próbával kell ellenőrizni.
+594. **Tervezett.** A végleges quality gráfcache és a szükséges quality artefaktumok külső mentésének terve, visszaellenőrzése és dokumentációs lezárása.
 
 A modelltréning külön jóváhagyást igényel.
 
@@ -47,7 +47,7 @@ A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható
 - A közvetlen Python-függőségek és a helyi környezet verziópillanatképe rögzítve van. A PyTorch CPU-wheel eredeti forrásának megállapítása és a tiszta újratelepítés ellenőrzése nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 - A teljes történeti notebook egyben futtatása nincs igazolva. A split és az előfeldolgozó-mentés külső biztonsági másolatát a felhasználó 2026-11-26-án visszatöltéssel és SHA-256 ellenőrzéssel validálta. A mentés helyét és a helyi függőségeket a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
 - A split és a mentett előfeldolgozók együttes, külön Python-folyamatban végzett ellenőrzése sikerült az 581. lépésben.
-- A batch-alapú cache kis mintás ellenőrzése sikerült az 583. lépésben, a V2 regressziók az 584. lépésben. Az 588. lépés projektadatos próbái alapján az elfogadott kiindulópont 25-ös cache-batchméret, 711 batch, becsült 7,04 óra és 79,8 MiB logikai méret. A teljes futás mért ideje, fizikai lemezfoglalása és a teljes adathalmaz validációja nyitott.
+- A batch-alapú cache kis mintás ellenőrzése sikerült az 583. lépésben, a V2 regressziók az 584. lépésben. Az 588. lépés a kanonikus futáshoz 25-ös batchméretet, 711 batch-et, becsült 7,04 órát és 79,8 MiB logikai méretet adott. Az 592. lépés a tényleges quality eredményeket és az egyszeri auditot rögzíti. A fizikai lemezfoglalást külön nem mértük.
 - A gráfalgoritmus és a függőségek verzióváltozásához kötött cache-érvényességi szabályok meghatározása még nyitott.
 - A 17 736 galaxis felosztása: train 12 415, validation 2 660, test 2 661. Megőrizni az indexek sorrendjét és a metaadatok hozzárendelését.
 - A többórás teljes generálást csak külön jóváhagyás után indítani. A cache-konfiguráció eltéréseit nem szabad figyelmen kívül hagyni.
