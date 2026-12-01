@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from io import BytesIO
+import math
 import os
 from pathlib import Path
 import re
@@ -311,12 +312,19 @@ def checked_inputs(paths, ref):
                 yield dict(handler=handler, labels=handler.get_labels(), original=original, active=active,
                            configs=configs, quality_manifest=manifest, cache=cache, historical=history,
                            physical_inventory=physical, references=ref, lock_streams=lock_streams)
-            finally:
+            except (Exception, KeyboardInterrupt) as error:
+                try:
+                    handler.check_source_unchanged()
+                except (Exception, KeyboardInterrupt) as preservation_error:
+                    error.add_note(f"Final HDF5 preservation check also failed: {preservation_error}")
+                raise
+            else:
                 handler.check_source_unchanged()
 
 
 def main(argv=None):
     from scripts.graph_cache_audit import audit_cache
+    from scripts.graph_cache_consumer import probe_consumers, validate_consumer_result
     from scripts.graph_cache_report import encode_report, git_head, new_report, publish_report, record_error
     from Source.GraphDiagnostics import read_failure_context
 
@@ -343,7 +351,13 @@ def main(argv=None):
 
             def sample_rss():
                 memory = report["memory_bytes"]
-                memory["sampled_max"] = max(memory["sampled_max"] or 0, process.memory_info().rss)
+                rss = process.memory_info().rss
+                memory["sampled_max"] = max(memory["sampled_max"] or 0, rss)
+                return rss
+
+            def sample_consumer_rss():
+                memory = report["memory_bytes"]
+                memory["consumer_sampled_max"] = max(memory["consumer_sampled_max"] or 0, sample_rss())
 
             paths = resolve_paths(args)
             report["validator"]["git_head"] = git_head(paths.root)
@@ -356,12 +370,33 @@ def main(argv=None):
                 report["timings_seconds"]["inputs"] = perf_counter() - before_inputs
                 sample_rss()
                 stage = "audit"
-                audit_cache(paths, inputs, report, sample_rss)
+                consumer = None
+
+                def check_consumers(checked):
+                    nonlocal consumer
+                    with failure_context("consumer_integration"):
+                        sample_consumer_rss()
+                        consumer, duration = probe_consumers(paths, checked, sample_consumer_rss)
+                        if type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0:
+                            raise ValueError("Invalid consumer timing evidence")
+                        report["timings_seconds"]["consumer"] = duration
+
+                audit_cache(paths, inputs, report, sample_rss, before_final_check=check_consumers)
                 stage = "input_finalization"
+                with failure_context("consumer_integration"):
+                    validate_consumer_result(consumer, inputs)
+                for split, detail in consumer.items():
+                    report["splits"][split]["consumer"] = detail
+            report["checks"]["consumer_integration"] = "PASS"
+            if all(report["checks"][name] == ("PASS" if requested else "NOT_REQUESTED")
+                   for name, requested in report["requested_checks"].items()):
+                report.update(result="PASS", full_cache_accepted=True, exit_code=0)
         except (Exception, KeyboardInterrupt) as error:
             context = read_failure_context(error)
             failed_stage = context.get("stage", stage)
-            check = failed_stage if failed_stage in ("historical_comparison", "physical_continuity") else "quality_content"
+            check = failed_stage if failed_stage in (
+                "historical_comparison", "physical_continuity", "consumer_integration"
+            ) else "quality_content"
             if stage == "input_finalization":
                 for key, value in report["checks"].items():
                     if value == "PASS":
@@ -381,7 +416,8 @@ def main(argv=None):
                 publish_report(paths, report, resolve_paths)
             except (Exception, KeyboardInterrupt) as error:
                 interrupted = isinstance(error, KeyboardInterrupt)
-                report.update(result="BLOCKED" if interrupted else "FAIL", exit_code=130 if interrupted else 1)
+                report.update(result="BLOCKED" if interrupted else "FAIL", full_cache_accepted=False,
+                              exit_code=130 if interrupted else 1)
                 record_error(report, error, "report_publication")
     for error in report["errors"]:
         print(error["traceback"], file=sys.stderr, end="")

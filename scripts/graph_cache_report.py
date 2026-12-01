@@ -24,10 +24,12 @@ def new_report(args):
         "checks": {key: "BLOCKED" if value else "NOT_REQUESTED" for key, value in requested.items()},
         "result": "BLOCKED", "full_cache_accepted": False, "exit_code": 1,
         "splits": {}, "provenance": {}, "inventory": [], "timings_seconds": {},
-        "memory_bytes": {"method": "process RSS sampled at input and batch boundaries", "sampled_max": None},
+        "memory_bytes": {"method": "process RSS sampled at input, audit batch and consumer batch boundaries",
+                         "sampled_max": None, "consumer_sampled_max": None},
         "warnings": [],
         "limitations": [
-            "The required consumer integration is scheduled for 59305.",
+            "The DataLoader and CPU forward checks sample at most two batches per split. "
+            "Finite logits exercise compatibility, not predictive quality.",
             "Cooperative locks do not prevent non-cooperating modifications.",
             "Stat and hash comparisons cannot exclude unobserved, reverted changes.",
             "Ordered ledger indices, labels and metadata support the HDF5 association. "

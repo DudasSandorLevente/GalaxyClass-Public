@@ -286,9 +286,9 @@ def test_cli_stdout_and_report(complete):
     result = subprocess.run(args, capture_output=True, text=True, timeout=40)
     report = json.loads(result.stdout)
     assert report["checks"]["quality_content"] == "PASS", result.stderr
-    assert result.returncode == report["exit_code"] == 1
-    assert report["full_cache_accepted"] is False
-    assert report["checks"]["consumer_integration"] == "BLOCKED"
+    assert result.returncode == report["exit_code"] == 0
+    assert report["full_cache_accepted"] is True
+    assert report["checks"]["consumer_integration"] == "PASS"
     assert not list(paths.root.glob(".graph-audit-*"))
     target = paths.root / "published.json"
     result = subprocess.run([*args, "--report-file", str(target)], capture_output=True, text=True, timeout=40)
@@ -322,6 +322,7 @@ def test_cli_publication_failure(complete, monkeypatch, capsys):
     report = json.loads(captured.out)
     assert code == report["exit_code"] == 1
     assert report["result"] == "FAIL" and report["errors"][0]["stage"] == "report_publication"
+    assert report["full_cache_accepted"] is False
     assert "OSError: disk failure" in captured.err
 
 

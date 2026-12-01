@@ -399,19 +399,32 @@ def audit_cache(paths, inputs, report, sample_rss, *, before_final_check=None):
             _check_physical(inputs, files, sources)
     _check_batch_inventory(files, {key: entry["record"] for key, entry in records.items()})
     _stream(paths, inputs, records, sources, original, configs, history is not None, report, sample_rss)
-    if before_final_check is not None:
-        before_final_check(inputs)
-    with failure_context("unchanged"):
-        require(locked_inventory(paths.cache_dir) == files, "quality_unchanged", True, False)
-        inputs["handler"].check_source_unchanged()
-    if history is not None:
-        with failure_context("historical_comparison"):
-            require(locked_inventory(paths.historical_cache_dir) == history, "historical_unchanged", True, False)
-    report["inventory"] = [{"path": name, "size_bytes": signature[2], "sha256": digest}
-                           for name, (signature, digest) in sorted(files.items()) if digest is not None]
-    report["timings_seconds"]["audit"] = perf_counter() - before
-    checks["quality_content"] = "PASS"
-    if history is not None:
-        checks["historical_comparison"] = "PASS"
-    if inputs["physical_inventory"] is not None:
-        checks["physical_continuity"] = "PASS"
+    def check_unchanged():
+        with failure_context("unchanged"):
+            require(locked_inventory(paths.cache_dir) == files, "quality_unchanged", True, False)
+            inputs["handler"].check_source_unchanged()
+        if history is not None:
+            with failure_context("historical_comparison"):
+                require(locked_inventory(paths.historical_cache_dir) == history, "historical_unchanged", True, False)
+
+    def finish_audit():
+        check_unchanged()
+        report["inventory"] = [{"path": name, "size_bytes": signature[2], "sha256": digest}
+                               for name, (signature, digest) in sorted(files.items()) if digest is not None]
+        report["timings_seconds"]["audit"] = perf_counter() - before
+        checks["quality_content"] = "PASS"
+        if history is not None:
+            checks["historical_comparison"] = "PASS"
+        if inputs["physical_inventory"] is not None:
+            checks["physical_continuity"] = "PASS"
+
+    try:
+        if before_final_check is not None:
+            before_final_check(inputs)
+    except (Exception, KeyboardInterrupt) as error:
+        try:
+            finish_audit()
+        except (Exception, KeyboardInterrupt) as preservation_error:
+            error.add_note(f"Final preservation check also failed: {preservation_error}")
+        raise
+    finish_audit()
