@@ -322,10 +322,60 @@ def checked_inputs(paths, ref):
                 handler.check_source_unchanged()
 
 
+def _finalize_report(report, paths=None, *, report_requested=False, timing_start=None, caught=()):
+    from scripts.graph_cache_report import encode_report, publish_report, record_error
+
+    publication = "NOT_ATTEMPTED" if report_requested else "NOT_REQUESTED"
+    stdout_started = False
+    stage = "report_finalization"
+    try:
+        if timing_start is not None:
+            report["warnings"] = [{"category": item.category.__name__, "message": str(item.message)} for item in caught]
+            report["timings_seconds"]["total_before_publication"] = perf_counter() - timing_start
+        if paths is not None and paths.report_file is not None and report["exit_code"] != 130:
+            stage = "report_publication"
+            publication = "UNCONFIRMED"
+            try:
+                publish_report(paths, report, resolve_paths)
+            except Exception as error:
+                publication = "FAILED"
+                report.update(result="FAIL", full_cache_accepted=False, exit_code=1)
+                record_error(report, error, stage)
+            else:
+                publication = "PUBLISHED"
+
+        stage = "stderr_diagnostics"
+        for error in report["errors"]:
+            sys.stderr.write(error["traceback"])
+        stage = "stdout_serialization"
+        payload = encode_report(report)
+        stage = "stdout_write"
+        stdout = sys.stdout
+        write = stdout.write
+        # After invoking write, a partial transfer is possible even if it raises.
+        stdout_started = True
+        write(payload)
+        stage = "stdout_flush"
+        stdout.flush()
+        stage = "stdout_complete"
+        return report["exit_code"]
+    except KeyboardInterrupt as error:
+        report.update(result="BLOCKED", full_cache_accepted=False, exit_code=130)
+        record_error(report, error, stage)
+        diagnostic = report["errors"][-1]
+        diagnostic["context"].update(report_publication=publication, stdout_write_started=stdout_started)
+        sys.stderr.write(f"Interrupted during {stage} (report publication: {publication}).\n")
+        sys.stderr.write(diagnostic["traceback"])
+        if not stdout_started:
+            sys.stdout.write(encode_report(report))
+            sys.stdout.flush()
+        return 130
+
+
 def main(argv=None):
     from scripts.graph_cache_audit import audit_cache
     from scripts.graph_cache_consumer import probe_consumers, validate_consumer_result
-    from scripts.graph_cache_report import encode_report, git_head, new_report, publish_report, record_error
+    from scripts.graph_cache_report import git_head, new_report, record_error
     from Source.GraphDiagnostics import read_failure_context
 
     start = perf_counter()
@@ -337,8 +387,7 @@ def main(argv=None):
         report = new_report(None)
         report.update(result="FAIL", exit_code=2)
         record_error(report, error, "arguments")
-        print(encode_report(report), end="")
-        return 2
+        return _finalize_report(report)
 
     report = new_report(args)
     paths = None
@@ -402,27 +451,15 @@ def main(argv=None):
                     if value == "PASS":
                         report["checks"][key] = "BLOCKED"
             if isinstance(error, KeyboardInterrupt):
-                report.update(result="BLOCKED", exit_code=130)
+                report.update(result="BLOCKED", full_cache_accepted=False, exit_code=130)
             elif isinstance(error, FileNotFoundError) and check != "quality_content":
                 report["checks"][check] = "NOT_AVAILABLE"
             else:
                 report["checks"][check] = "FAIL"
                 report["result"] = "FAIL"
             record_error(report, error, stage)
-        report["warnings"] = [{"category": item.category.__name__, "message": str(item.message)} for item in caught]
-        report["timings_seconds"]["total_before_publication"] = perf_counter() - start
-        if paths is not None and paths.report_file is not None and report["exit_code"] != 130:
-            try:
-                publish_report(paths, report, resolve_paths)
-            except (Exception, KeyboardInterrupt) as error:
-                interrupted = isinstance(error, KeyboardInterrupt)
-                report.update(result="BLOCKED" if interrupted else "FAIL", full_cache_accepted=False,
-                              exit_code=130 if interrupted else 1)
-                record_error(report, error, "report_publication")
-    for error in report["errors"]:
-        print(error["traceback"], file=sys.stderr, end="")
-    print(encode_report(report), end="")
-    return report["exit_code"]
+    return _finalize_report(report, paths, report_requested=args.report_file is not None,
+                            timing_start=start, caught=caught)
 
 
 if __name__ == "__main__":
