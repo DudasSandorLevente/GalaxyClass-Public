@@ -85,6 +85,77 @@ def strict_equal(left, right):
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
 
+def _reader_signature(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _check_reader_handle(path, stream):
+    if entry_type(path) != "file":
+        raise ValueError(f"Missing or invalid input file: {path}")
+    named = path.lstat()
+    opened = os.fstat(stream.fileno())
+    if not opened.st_ino or _reader_signature(named) != _reader_signature(opened):
+        raise ValueError(f"Input path and open handle differ: {path}")
+    return _reader_signature(opened)
+
+
+def read_snapshot(path, expected_sha256=None, *, expected_size=None):
+    """Read a plain file once and verify the bytes returned to the caller."""
+    if entry_type(path) != "file":
+        raise ValueError(f"Missing or invalid input file: {path}")
+    with path.open("rb") as stream:
+        before = _check_reader_handle(path, stream)
+        data = stream.read()
+        if before != _check_reader_handle(path, stream) or len(data) != before[2]:
+            raise ValueError(f"Input changed during read: {path}")
+    if expected_size is not None and len(data) != expected_size:
+        raise ValueError(f"Input size mismatch: {path}")
+    digest = hashlib.sha256(data).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError(f"Input SHA-256 mismatch: {path}")
+    return data, digest
+
+
+def decode_json_snapshot(data, path):
+    try:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=unique_keys,
+                           parse_constant=invalid_constant, parse_float=finite_float)
+    except ValueError as error:
+        raise ValueError(f"Invalid UTF-8 JSON record: {path}: {error}") from error
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a JSON object: {path}")
+    return value
+
+
+def read_verified_json(path, expected_sha256, *, expected_size=None):
+    data, _ = read_snapshot(path, expected_sha256, expected_size=expected_size)
+    return decode_json_snapshot(data, path)
+
+
+@contextmanager
+def reader_lock(path):
+    """Hold the writer's Windows byte range through an existing read-only handle."""
+    import msvcrt
+
+    if entry_type(path) != "file":
+        raise ValueError(f"Missing or invalid cache lock: {path}")
+    with path.open("rb") as stream:
+        before = _check_reader_handle(path, stream)
+        try:
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            raise RuntimeError(f"Cache reader lock unavailable: {path}") from error
+        try:
+            if before != _check_reader_handle(path, stream):
+                raise ValueError(f"Cache lock changed during acquisition: {path}")
+            yield
+            if before != _check_reader_handle(path, stream):
+                raise ValueError(f"Cache lock changed during validation: {path}")
+        finally:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def validate_records(records, configs, arrays=None):
     """Check the shared ledger, including records outside the selected splits."""
     _validate_records(records, configs, arrays, sum(c["galaxy_count"] for c in configs.values()))

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "reference_id": "galaxyclass-quality-v1-59205",
+  "quality": {
+    "dataset_version": "quality_v1",
+    "rule_version": "constant-rgb-v1",
+    "excluded_indices": [
+      12659,
+      11492,
+      15422
+    ]
+  },
+  "canonical": {
+    "graphs": 17736,
+    "hdf5_size_bytes": 2735267419,
+    "hdf5_sha256": "19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571",
+    "split_sha256": "bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375",
+    "preprocessing_sha256": "d6e1ae4e4c2f4bd792b6500571f831f0a460734f94b387cc503c8212937935bd"
+  },
+  "quality_artifacts": {
+    "manifest_sha256": "ba9fdcbf1a86049e88bad8dff25c4d20b0c260b43fc5d48f7135420497774a92",
+    "split_sha256": "13f8d1beb16b4fe25f246145f1760eae773113a2f0dd0b28c25dd4e59aad7b56",
+    "preprocessing_sha256": "c8e862dde969b8771f403103ec20fb8bbb770041a71861dce689753245eacf73"
+  },
+  "cache": {
+    "manifest_sha256": "6f7f7a970ad7e6d268c3847fd1287ebb0c52a7f8c0eecbb4634b9a210e47349a",
+    "ledger_sha256": "0cf6163a50afb8908e79dd69e5fcd79c10809487f25c1accce4e435f3e41ecb4",
+    "graphs": 17733,
+    "batches": 711,
+    "batch_size": 25,
+    "graph_params": {
+      "neuron_count": 80,
+      "blur": 5,
+      "bottom": 50,
+      "top": 255,
+      "window_half_size": 4,
+      "density_window": 4
+    },
+    "splits": {
+      "train": {
+        "graphs": 12413,
+        "batches": 497,
+        "fingerprint": "56b893145df6c2eda976c37c7cf8422859c9d931161991bb98f8267ee3125aba"
+      },
+      "validation": {
+        "graphs": 2659,
+        "batches": 107,
+        "fingerprint": "3fbfca165fd26c1c12476de0b7675dd8b38125e9f9f9f8955ce9c27ab83cc617"
+      },
+      "test": {
+        "graphs": 2661,
+        "batches": 107,
+        "fingerprint": "09a00b06c5ceef416f5be11a6b8a62fcdded9bc9a03c2abaac5150d4d0557ea9"
+      }
+    },
+    "origins": {
+      "migrated": {
+        "batches": 305,
+        "graphs": 7625,
+        "run_id": "0d1b8acce4ed42ceb236c326eca2dc80",
+        "commit": "096225a9a26ea030759bb60ebac9ae7373684ff2"
+      },
+      "generated": {
+        "batches": 406,
+        "graphs": 10108,
+        "run_id": "2f2aa57f3cfa44008eeb801f8854bdf9",
+        "commit": "096225a9a26ea030759bb60ebac9ae7373684ff2"
+      }
+    }
+  },
+  "historical": {
+    "commit": "bf701dedd13da9bd858ad67179915b5d01b47eb9",
+    "manifest_sha256": "598df05decf7d5f9d311f49f67947b1f202e50c3e514289615ab61a64e4b2aba",
+    "ledger_sha256": "a930c69464b146fbcd8b8a8977a272648ccf44b7ea8b19f9ce49a15153f5d334",
+    "migrated_ranges": [
+      {
+        "split": "train",
+        "first_batch": 0,
+        "last_batch": 304,
+        "source_fingerprint": "67d1662e1371fd23d251d528eed69fe1d0168a39a3cb2cf7a773d8cdf390c6f4"
+      }
+    ]
+  }
+}
