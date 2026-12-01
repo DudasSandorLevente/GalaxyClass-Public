@@ -148,7 +148,7 @@ def reader_lock(path):
         try:
             if before != _check_reader_handle(path, stream):
                 raise ValueError(f"Cache lock changed during acquisition: {path}")
-            yield
+            yield stream
             if before != _check_reader_handle(path, stream):
                 raise ValueError(f"Cache lock changed during validation: {path}")
         finally:
@@ -253,7 +253,7 @@ def writer_lock(path):
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None):
+def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None, validate_graph=None):
     """Validate a trusted batch against the ordered canonical slice."""
     import numpy as np
     import torch
@@ -269,6 +269,8 @@ def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None
     except Exception as error:
         raise ValueError(f"Cannot read batch {path}: {error}") from error
     for offset, (graph, label, row) in enumerate(zip(graphs, labels, metadata, strict=True)):
+        if validate_graph is not None:
+            validate_graph(offset, graph, label, row)
         where = f"{path}, graph {offset}"
         if not isinstance(graph, Data) or not {"x", "edge_index", "y", "metadata"} <= set(graph.keys()):
             raise ValueError(f"{where}: missing PyG graph attributes")

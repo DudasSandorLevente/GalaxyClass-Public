@@ -1,18 +1,21 @@
 """Read-only input preparation for the graph cache validator."""
 
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, redirect_stdout
 from io import BytesIO
 import os
 from pathlib import Path
 import re
 import sys
+from time import perf_counter
+import warnings
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import graph_cache_integrity as integrity
 from scripts.build_graph_cache import SPLITS
+from Source.GraphDiagnostics import failure_context
 
 
 def fields(value, names):
@@ -126,7 +129,7 @@ def load_references(path):
     return ref, digest
 
 
-def plain_path(base, value, kind):
+def plain_path(base, value, kind, *, missing_is_unavailable=False):
     path = Path(value)
     if path.anchor.startswith(("\\\\?\\", "\\\\.\\")) or (path.anchor and not path.is_absolute()) or any(
         part == ".." or part.endswith((".", " ")) or ":" in part or os.path.isreserved(part)
@@ -135,9 +138,15 @@ def plain_path(base, value, kind):
         raise ValueError(f"Unsafe path: {value}")
     path = base / path
     for parent in reversed(path.parents):
-        if integrity.entry_type(parent) != "directory":
+        entry = integrity.entry_type(parent)
+        if entry is None and missing_is_unavailable:
+            raise FileNotFoundError(f"Missing requested directory: {parent}")
+        if entry != "directory":
             raise ValueError(f"Missing or invalid parent: {parent}")
-    if integrity.entry_type(path) != kind:
+    entry = integrity.entry_type(path)
+    if entry != kind:
+        if entry is None and missing_is_unavailable:
+            raise FileNotFoundError(f"Missing requested input: {path}")
         raise ValueError(f"Unexpected path type or existence: {path}")
     existing = path.parent if kind is None else path
     if os.path.normcase(str(existing.resolve(strict=True))) != os.path.normcase(str(existing)):
@@ -175,7 +184,13 @@ def resolve_paths(args):
     ):
         value = getattr(args, name)
         if value is not None:
-            setattr(args, name, plain_path(root, value, kind))
+            stage = {"historical_cache_dir": "historical_comparison",
+                     "physical_inventory": "physical_continuity"}.get(name)
+            if stage is None:
+                setattr(args, name, plain_path(root, value, kind))
+            else:
+                with failure_context(stage):
+                    setattr(args, name, plain_path(root, value, kind, missing_is_unavailable=True))
     caches = [args.cache_dir, args.quality_dir]
     if args.historical_cache_dir is not None:
         caches.append(args.historical_cache_dir)
@@ -195,14 +210,18 @@ def resolve_paths(args):
 
 
 @contextmanager
-def cache_reader_locks(paths):
+def cache_reader_locks(paths, *, historical_lock=None):
     paths = sorted(paths, key=lambda path: os.path.normcase(str(path)))
     if len(set(paths)) != len(paths):
         raise ValueError("Alias or duplicate cache locks")
     with ExitStack() as stack:
+        streams = {}
         for path in paths:
-            stack.enter_context(integrity.reader_lock(plain_path(path.parent, path, "file")))
-        yield
+            historical = path == historical_lock
+            with failure_context("historical_comparison" if historical else "quality_lock"):
+                name = plain_path(path.parent, path, "file", missing_is_unavailable=historical)
+                streams[path] = stack.enter_context(integrity.reader_lock(name))
+        yield streams
 
 
 def _cache_documents(directory, reference):
@@ -228,14 +247,17 @@ def checked_inputs(paths, ref):
 
     runs = paths.cache_dir / "_runs"
     historical = paths.historical_cache_dir
-    locks = [runs / "writer.lock"]
-    if historical is not None:
-        locks.append(historical / "_runs/writer.lock")
-    with cache_reader_locks(locks):
+    history_lock = historical / "_runs/writer.lock" if historical is not None else None
+    locks = [runs / "writer.lock"] if history_lock is None else [runs / "writer.lock", history_lock]
+    with cache_reader_locks(locks, historical_lock=history_lock) as lock_streams:
         cache = _cache_documents(runs, ref["cache"])
-        history = _cache_documents(historical / "_runs", ref["historical"]) if historical else None
-        physical = (integrity.read_verified_json(paths.physical_inventory, paths.physical_inventory_sha256)
-                    if paths.physical_inventory is not None else None)
+        history = physical = None
+        if historical is not None:
+            with failure_context("historical_comparison"):
+                history = _cache_documents(historical / "_runs", ref["historical"])
+        if paths.physical_inventory is not None:
+            with failure_context("physical_continuity"):
+                physical = integrity.read_verified_json(paths.physical_inventory, paths.physical_inventory_sha256)
         canonical, quality = ref["canonical"], ref["quality_artifacts"]
         canonical_dir = paths.root / "Cache/splits"
         names = {"dataset_splits.npz": "split_sha256", "metadata_preprocessing.joblib": "preprocessing_sha256"}
@@ -288,27 +310,83 @@ def checked_inputs(paths, ref):
             try:
                 yield dict(handler=handler, labels=handler.get_labels(), original=original, active=active,
                            configs=configs, quality_manifest=manifest, cache=cache, historical=history,
-                           physical_inventory=physical, references=ref)
+                           physical_inventory=physical, references=ref, lock_streams=lock_streams)
             finally:
                 handler.check_source_unchanged()
 
 
 def main(argv=None):
-    args = parse_arguments(argv)
+    from scripts.graph_cache_audit import audit_cache
+    from scripts.graph_cache_report import encode_report, git_head, new_report, publish_report, record_error
+    from Source.GraphDiagnostics import read_failure_context
+
+    start = perf_counter()
     try:
-        paths = resolve_paths(args)
-        ref, digest = load_references(paths.references)
-        with checked_inputs(paths, ref) as inputs:
-            for split, config in inputs["configs"].items():
-                print(f"{split}: {config['fingerprint']}")
-    except KeyboardInterrupt:
-        return 130
-    except (ValueError, OSError, RuntimeError) as error:
-        print(f"Input validation blocked: {error}", file=sys.stderr)
-        return 1
-    print(f"Verified input preparation. Reference snapshot SHA-256: {digest}")
-    print("full_cache_accepted=false (full validation is pending)")
-    return 1
+        args = parse_arguments(argv)
+    except SystemExit as error:
+        if error.code == 0:  # Conventional --help.
+            return 0
+        report = new_report(None)
+        report.update(result="FAIL", exit_code=2)
+        record_error(report, error, "arguments")
+        print(encode_report(report), end="")
+        return 2
+
+    report = new_report(args)
+    paths = None
+    stage = "paths"
+    with warnings.catch_warnings(record=True) as caught, redirect_stdout(sys.stderr):
+        try:
+            import psutil
+
+            process = psutil.Process()
+
+            def sample_rss():
+                memory = report["memory_bytes"]
+                memory["sampled_max"] = max(memory["sampled_max"] or 0, process.memory_info().rss)
+
+            paths = resolve_paths(args)
+            report["validator"]["git_head"] = git_head(paths.root)
+            stage = "inputs"
+            sample_rss()
+            ref, digest = load_references(paths.references)
+            report["references"] = {"reference_id": ref["reference_id"], "sha256": digest}
+            before_inputs = perf_counter()
+            with checked_inputs(paths, ref) as inputs:
+                report["timings_seconds"]["inputs"] = perf_counter() - before_inputs
+                sample_rss()
+                stage = "audit"
+                audit_cache(paths, inputs, report, sample_rss)
+                stage = "input_finalization"
+        except (Exception, KeyboardInterrupt) as error:
+            context = read_failure_context(error)
+            failed_stage = context.get("stage", stage)
+            check = failed_stage if failed_stage in ("historical_comparison", "physical_continuity") else "quality_content"
+            if stage == "input_finalization":
+                for key, value in report["checks"].items():
+                    if value == "PASS":
+                        report["checks"][key] = "BLOCKED"
+            if isinstance(error, KeyboardInterrupt):
+                report.update(result="BLOCKED", exit_code=130)
+            elif isinstance(error, FileNotFoundError) and check != "quality_content":
+                report["checks"][check] = "NOT_AVAILABLE"
+            else:
+                report["checks"][check] = "FAIL"
+                report["result"] = "FAIL"
+            record_error(report, error, stage)
+        report["warnings"] = [{"category": item.category.__name__, "message": str(item.message)} for item in caught]
+        report["timings_seconds"]["total_before_publication"] = perf_counter() - start
+        if paths is not None and paths.report_file is not None and report["exit_code"] != 130:
+            try:
+                publish_report(paths, report, resolve_paths)
+            except (Exception, KeyboardInterrupt) as error:
+                interrupted = isinstance(error, KeyboardInterrupt)
+                report.update(result="BLOCKED" if interrupted else "FAIL", exit_code=130 if interrupted else 1)
+                record_error(report, error, "report_publication")
+    for error in report["errors"]:
+        print(error["traceback"], file=sys.stderr, end="")
+    print(encode_report(report), end="")
+    return report["exit_code"]
 
 
 if __name__ == "__main__":

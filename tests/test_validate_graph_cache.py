@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -282,8 +283,10 @@ def test_authenticated_inputs_and_cli(synthetic_inputs, monkeypatch, capsys):
     reference["cache"]["splits"]["test"]["fingerprint"] = inputs["configs"]["test"]["fingerprint"]
     assert validator.main(["--root", str(paths.root), "--references", str(REFERENCE),
                            "--report-file", str(report)]) == 1
-    assert "full_cache_accepted=false" in capsys.readouterr().out
-    assert not report.exists()
+    result = json.loads(capsys.readouterr().out)
+    assert result["full_cache_accepted"] is False
+    assert result["exit_code"] == 1
+    assert json.loads(report.read_bytes()) == result
 
 
 @pytest.mark.parametrize(("section", "key", "message"), [
