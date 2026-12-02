@@ -6,9 +6,11 @@ import math
 from numbers import Real
 
 import torch
-from torch import Tensor
+from torch import Tensor, nn
 from torch.nn.functional import cross_entropy
-from torch.optim import Adam
+from torch.optim import Adam, Optimizer
+
+from Source.TrainingLoaders import CacheActivity, Coverage, DeliveredBatch, EpochPass, TrainingLoaders
 
 
 _CLASSES = 10
@@ -124,11 +126,15 @@ def _gradient_norm(parameters, phase):
     return norm
 
 
+def _check_max_grad_norm(max_grad_norm):
+    if max_grad_norm is not None and (not _finite_real(max_grad_norm) or max_grad_norm <= 0):
+        raise ValueError("max_grad_norm must be positive and finite or None")
+
+
 @torch.no_grad()
 def prepare_gradients(model, optimizer, *, max_grad_norm=None) -> float:
     """Validate gradients, optionally clip in place and return the pre-clip L2 norm."""
-    if max_grad_norm is not None and (not _finite_real(max_grad_norm) or max_grad_norm <= 0):
-        raise ValueError("max_grad_norm must be positive and finite or None")
+    _check_max_grad_norm(max_grad_norm)
     parameters = validate_optimizer_parameters(model, optimizer)
     norm = _gradient_norm(parameters, "After backward")
     if max_grad_norm is not None and norm > max_grad_norm:
@@ -156,15 +162,19 @@ def _check_optimizer_state(value, path):
         raise ValueError(f"After optimizer step: non-finite state at {path}")
 
 
-def validate_optimizer_step(model, optimizer):
-    """Validate a returned Adam step. A failure leaves its in-memory changes in place."""
-    _check_model_parameters(model, "After optimizer step")
-    names = {id(parameter): name for name, parameter in validate_optimizer_parameters(model, optimizer)}
+def _check_optimizer_groups(optimizer, phase):
     for index, group in enumerate(optimizer.param_groups):
         try:
             AdamConfig(**{name: group[name] for name in ("lr", "eps", "weight_decay", "betas")})
         except (KeyError, ValueError) as error:
-            raise ValueError(f"After optimizer step: group {index}: {error}") from error
+            raise ValueError(f"{phase}: group {index}: {error}") from error
+
+
+def validate_optimizer_step(model, optimizer):
+    """Validate a returned Adam step. A failure leaves its in-memory changes in place."""
+    _check_model_parameters(model, "After optimizer step")
+    names = {id(parameter): name for name, parameter in validate_optimizer_parameters(model, optimizer)}
+    _check_optimizer_groups(optimizer, "After optimizer step")
     for parameter, state in optimizer.state.items():
         _check_optimizer_state(state, names.get(id(parameter), "<unknown parameter>"))
 
@@ -358,3 +368,156 @@ class ClassificationAggregator:
         return ClassificationMetrics(matrix, _ratio(correct, total), tuple(per_class),
                                      _ratio(math.fsum(item.f1.value for item in per_class), _CLASSES),
                                      _ratio(math.fsum(recalls), len(recalls)))
+
+
+@dataclass(frozen=True)
+class SplitResult:
+    split: str
+    coverage: Coverage
+    cache_activity: CacheActivity
+    loss: LossResult
+    metrics: ClassificationMetrics
+
+    @property
+    def accepted_samples(self) -> int:
+        return self.coverage.accepted_samples
+
+    @property
+    def accepted_batches(self) -> int:
+        return self.coverage.accepted_batches
+
+
+@dataclass(frozen=True)
+class EpochResult:
+    epoch: int
+    initial_global_step: int
+    next_global_step: int
+    optimizer_steps: int
+    train: SplitResult
+    grad_norm_last: float
+    grad_norm_mean: float
+    grad_norm_max: float
+
+
+def _batch_tensor(graphs, field, dtype, shape):
+    value = getattr(graphs, field, None)
+    if (not isinstance(value, Tensor) or value.device.type != "cpu"
+            or value.dtype != dtype or value.layout != torch.strided):
+        raise ValueError(f"{field} must be a dense CPU {dtype} tensor")
+    if value.ndim != len(shape) or any(
+        expected is not None and size != expected for size, expected in zip(value.shape, shape)
+    ):
+        raise ValueError(f"Invalid {field} shape: {tuple(value.shape)}")
+    if value.is_floating_point() and not bool(torch.isfinite(value).all()):
+        raise ValueError(f"{field} must be finite")
+    return value
+
+
+def _check_delivered_batch(delivered: DeliveredBatch):
+    graphs = delivered.graphs
+    count = graphs.num_graphs
+    if count <= 0 or count != len(delivered.samples):
+        raise ValueError("Graph count must be positive and match the delivered sample count")
+    x = _batch_tensor(graphs, "x", torch.float32, (None, 3))
+    nodes = x.shape[0]
+    if nodes == 0:
+        raise ValueError("Expected a positive node count")
+    edges = _batch_tensor(graphs, "edge_index", torch.long, (2, None))
+    batch = _batch_tensor(graphs, "batch", torch.long, (nodes,))
+    _batch_tensor(graphs, "metadata", torch.float32, (count, 4))
+    labels = _batch_tensor(graphs, "y", torch.long, (count,))
+    _class_ids(labels, "y")
+    if bool(((batch < 0) | (batch >= count)).any()):
+        raise ValueError("Invalid graph ID in batch")
+    if torch.bincount(batch, minlength=count).count_nonzero().item() != count:
+        raise ValueError("Each graph ID must own at least one node")
+    if bool(((edges < 0) | (edges >= nodes)).any()):
+        raise ValueError("Invalid node index in edge_index")
+    if bool((batch[edges[0]] != batch[edges[1]]).any()):
+        raise ValueError("An edge connects different graphs")
+
+
+def _train_batch(model, delivered, optimizer, loss_spec, max_grad_norm):
+    _check_delivered_batch(delivered)
+    graphs = delivered.graphs
+    optimizer.zero_grad(set_to_none=True)
+    logits = model(graphs, graphs.metadata)
+    loss = compute_batch_loss(logits, graphs.y, loss_spec)
+    # A model may return a view of its parameters. Snapshot before their update.
+    detached_logits = logits.detach().clone()
+    loss.objective.backward()
+    norm = prepare_gradients(model, optimizer, max_grad_norm=max_grad_norm)
+    optimizer.step()
+    validate_optimizer_step(model, optimizer)
+    return loss.stats, detached_logits.argmax(dim=1), norm
+
+
+def _consume_train_pass(current: EpochPass, model, optimizer, loss_spec, max_grad_norm):
+    losses = LossAggregator(loss_spec)
+    metrics = ClassificationAggregator()
+    norms = []
+    for delivered in current:
+        stats, predictions, norm = _train_batch(model, delivered, optimizer, loss_spec, max_grad_norm)
+        current.accept(delivered)
+        losses.update(stats)
+        metrics.update_predictions(predictions, delivered.graphs.y)
+        norms.append(norm)
+    coverage = current.finish()
+    if not norms:
+        raise ValueError("Cannot complete an empty train epoch")
+    loss = losses.result()
+    classification = metrics.result()
+    samples = coverage.accepted_samples
+    if (not coverage.complete or coverage.missing_samples != 0
+            or not (samples == coverage.expected_samples == coverage.delivered_samples
+                    == coverage.unique_samples == loss.cross_entropy.denominator
+                    == sum(map(sum, classification.confusion_matrix)))
+            or coverage.accepted_batches != len(norms)):
+        raise ValueError("Inconsistent train epoch coverage and aggregation")
+    return SplitResult("train", coverage, current.cache_activity, loss, classification), norms
+
+
+def train_epoch(
+    model: nn.Module,
+    loader: TrainingLoaders,
+    optimizer: Optimizer,
+    loss_spec: LossSpec,
+    device: torch.device,
+    epoch: int,
+    global_step: int,
+    *,
+    max_grad_norm: float | None = None,
+) -> EpochResult:
+    """Train one authenticated epoch. Failures can leave in-memory updates in place."""
+    for name, value in (("epoch", epoch), ("global_step", global_step)):
+        if type(value) is not int:
+            raise TypeError(f"{name} must be an int")
+        if value < 0:
+            raise ValueError(f"{name} must be nonnegative")
+    if not isinstance(device, torch.device) or device.type != "cpu":
+        raise ValueError("Training device must be a CPU torch.device")
+    if not isinstance(loss_spec, LossSpec):
+        raise TypeError("Expected a LossSpec")
+    _check_max_grad_norm(max_grad_norm)
+    validate_optimizer_parameters(model, optimizer)
+    _check_model_parameters(model, "Before train epoch")
+    _check_optimizer_groups(optimizer, "Before train epoch")
+    model.train()
+    failure = None
+    try:
+        with loader.train_epoch(epoch) as current:
+            try:
+                train, norms = _consume_train_pass(current, model, optimizer, loss_spec, max_grad_norm)
+            except BaseException as error:
+                failure = error
+                raise
+    except BaseException as cleanup:
+        if failure is not None and cleanup is not failure:
+            failure.add_note(f"Train pass cleanup also failed: {cleanup!r}")
+            raise failure from None
+        raise
+    if failure is not None:
+        raise failure
+    steps = len(norms)
+    return EpochResult(epoch, global_step, global_step + steps, steps, train,
+                       norms[-1], math.fsum(norms) / steps, max(norms))
