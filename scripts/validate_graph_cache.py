@@ -123,9 +123,11 @@ def validate_references(ref):
         raise ValueError("Migrated ranges do not match origin totals")
 
 
-def load_references(path):
+def load_references(path, *, expected_sha256=None):
     """Return the validated reference and the digest of the parsed bytes."""
-    data, digest = integrity.read_snapshot(path)
+    if expected_sha256 is not None:
+        hex_value(expected_sha256, "reference SHA-256")
+    data, digest = integrity.read_snapshot(path, expected_sha256)
     ref = integrity.decode_json_snapshot(data, path)
     validate_references(ref)
     return ref, digest
@@ -237,7 +239,7 @@ def _cache_documents(directory, reference):
 
 
 @contextmanager
-def checked_inputs(paths, ref):
+def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
     """Yield authenticated inputs with the source and cooperative locks still open."""
     import numpy as np
     from Source.DataHandler import DataHandler
@@ -247,11 +249,16 @@ def checked_inputs(paths, ref):
     from Source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
     from Source.QualityArtifacts import load_quality_artifacts
 
+    if (ref is None) == (expected_reference_sha256 is None):
+        raise ValueError("Provide either parsed references or an expected reference SHA-256")
     runs = paths.cache_dir / "_runs"
     historical = paths.historical_cache_dir
     history_lock = historical / "_runs/writer.lock" if historical is not None else None
     locks = [runs / "writer.lock"] if history_lock is None else [runs / "writer.lock", history_lock]
     with cache_reader_locks(locks, historical_lock=history_lock) as lock_streams:
+        reference_digest = None
+        if ref is None:
+            ref, reference_digest = load_references(paths.references, expected_sha256=expected_reference_sha256)
         cache = _cache_documents(runs, ref["cache"])
         history = physical = None
         if historical is not None:
@@ -312,7 +319,8 @@ def checked_inputs(paths, ref):
             try:
                 yield dict(handler=handler, labels=handler.get_labels(), original=original, active=active,
                            configs=configs, quality_manifest=manifest, cache=cache, historical=history,
-                           physical_inventory=physical, references=ref, lock_streams=lock_streams)
+                           physical_inventory=physical, references=ref, lock_streams=lock_streams,
+                           reference_digest=reference_digest)
             except (Exception, KeyboardInterrupt) as error:
                 try:
                     handler.check_source_unchanged()

@@ -163,7 +163,7 @@ class DataHandler:
             self.check_source_unchanged()
             return images, labels, ascension, declination, scale, redshift
 
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             if hasattr(self, "_h5_file"):
                 self.close()
             else:

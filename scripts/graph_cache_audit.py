@@ -27,8 +27,8 @@ def _equal(left, right, invariant):
     require(integrity.strict_equal(left, right), invariant, right, left)
 
 
-def inventory(root, lock_stream=None):
-    """Snapshot only ordinary entries, with stable size, identity and content."""
+def inventory(root, lock_stream=None, *, hash_batches=True):
+    """Snapshot ordinary entries. A blank digest denotes an unhashed file."""
     result = {}
     if integrity.entry_type(root) != "directory":
         raise ValueError(f"Expected plain cache directory: {root}")
@@ -53,8 +53,14 @@ def inventory(root, lock_stream=None):
                 # Windows denies reads of the locked range through a second handle.
                 digest = digest_file(path, lock_stream)
             elif kind == "file":
-                with path.open("rb") as stream:
-                    digest = digest_file(path, stream)
+                administrative = re.fullmatch(
+                    r"_runs/(?:manifest\.json|batches\.json|run-[a-f0-9]{32}\.json)"
+                    r"|(?:train|validation|test)/config\.json", name,
+                )
+                digest = ""
+                if hash_batches or administrative:
+                    with path.open("rb") as stream:
+                        digest = digest_file(path, stream)
             else:
                 raise ValueError(f"Cache entry disappeared: {path}")
             signature = integrity.file_signature(before)
@@ -321,11 +327,15 @@ class Statistics:
                     coordinates=dict(min=self.coordinate_min, max=self.coordinate_max) if self.nodes else None)
 
 
-def _check_batch_inventory(files, records, *, stage="batch_inventory"):
+def _check_batch_inventory(files, records, *, stage="batch_inventory", check_hash=True):
     for key, record in records.items():
         with failure_context(stage, split=record["split"], batch_index=record["batch_id"], batch_path=key):
             signature, digest = files[key]
-            _equal([signature[2], digest], [record["size"], record["sha256"]], "batch_inventory")
+            actual, expected = [signature[2]], [record["size"]]
+            if check_hash:
+                actual.append(digest)
+                expected.append(record["sha256"])
+            _equal(actual, expected, "batch_inventory")
 
 
 def _verified_batch(root, key, record, config, labels, rows, validate_graph=None):
