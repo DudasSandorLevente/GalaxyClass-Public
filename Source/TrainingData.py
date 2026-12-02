@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
@@ -12,6 +13,7 @@ import numpy as np
 from scripts import graph_cache_audit as audit
 from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
+from Source.CachedGalaxyDataset import CachedGalaxyDataset
 from Source.GraphCache import batch_path
 from Source.GraphDiagnostics import failure_context
 
@@ -164,6 +166,21 @@ class AuthenticatedBatchLoader:
                     path.parent, config, batch_id, split_data.labels[start:stop],
                     split_data.metadata[start:stop], stream=stream, validate_graph=validate_graph,
                 )
+
+
+def make_training_dataset(context: TrainingDataContext, split: str, *,
+                          max_cached_batches: int = 1) -> CachedGalaxyDataset:
+    """Create a lazy train or validation dataset using the active preflight configuration."""
+    loader = AuthenticatedBatchLoader(context)
+    context._require_active()
+    if not isinstance(split, str) or split not in ("train", "validation"):
+        raise ValueError("Expected the train or validation split")
+    config = context.split_config(split)
+    return CachedGalaxyDataset(
+        context.summary["cache_dir"] / split, max_cached_batches,
+        expected_fingerprint=config["fingerprint"], batch_loader=partial(loader.load, split),
+        copy_samples=True, check_active=context._require_active, _verified_config=config,
+    )
 
 
 @contextmanager
