@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) és az 59308 dokumentáció Git-lezárása teljesült. Az [594 külső mentés és funkcionális visszaállítás](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás) elfogadva, az 59407 dokumentáció Git-adminisztrációja külön jóváhagyásra vár. A következő tervezett szakasz a modelltréning előkészítése.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) és az 59308 dokumentáció Git-lezárása teljesült. Az [594 külső mentés és funkcionális visszaállítás](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás) elfogadva, az 59407 Git-lezárása és push-a teljesült. Az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra) dokumentálva, az 59504 Git-lezárása jóváhagyásra vár.
 
 ## Komponensek és dokumentált eredmények
 
@@ -570,7 +570,7 @@ A sikeres futás helyi könyvtára `$env:TEMP\GalaxyClass-59307-repeat-f1nh4z_f`
 | 59404 | A felhasználó igazolta a nyolc fájl feltöltését a privát Google Drive-mappába. A feltöltés előtti méret- és hash-ellenőrzés 8/8 PASS. A Drive-műveletet a felhasználó végezte. |
 | 59405 | A felhasználó által letöltött 11 fájl 2 856 377 765 bájt. Mind a 11 teljes SHA-256 értéke és az öt ZIP 1205 tagja egyezett. A három korábbi kanonikus mentés újrafelhasználható. A letöltött HDF5 streaming hashművelete 5,98 s, a végleges futás 33,08 s. A fizikai elkülönülés, 1276 megőrzési bejegyzés és 75 fizikai Ctrl+C bizonyíték ellenőrzése sikeres. |
 | 59406 | Izolált funkcionális visszaállítás 10/10 PASS. 1208 új fizikai fájlpéldány, 2 857 911 488 bájt, teljes SHA-256 ellenőrzéssel. Kizárólag a hitelesített letöltések szolgáltak adatbemenetként. |
-| 59407 | A technikai célok teljesültek, a dokumentáció elkészült. A staging, commit és push külön jóváhagyásra vár. |
+| 59407 | A dokumentáció helyi commitja és push-a teljesült. Commit `PRIVATE_HISTORY_REVISION` (`Document verified external backup and isolated cache restoration`). Az 59504 kiindulásakor 87 commit, szinkronizált master. |
 
 Az első 59405 futás a hiteles hashlista sorrendjére tett téves feltételezésnél állt meg. A javított ellenőrzés a hét pontos fájlnév–hash párt veti össze, sorrendtől függetlenül. Az első FAIL jelentés megmaradt. A helyi ellenőrzés bájtazonosságot és fizikai elkülönülést igazol. A hálózati eredet a felhasználó által igazolt letöltésen alapul.
 
@@ -627,6 +627,62 @@ Az alábbi útvonalak a repository gyökeréhez relatívak. Az 59405 és 59406 b
 | `privát validálási hibakimenet` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 
 A restore a mentés bájt- és funkcionális azonosságát igazolja a rögzített forrásverzióval és a meglévő Python-környezettel. A fizikai fájlazonosság megőrzése az eredeti példány saját bizonyítási szintje. A független E3-hitelesítés, a történeti pixel- és RNG-szintű újraelőállítás, a tiszta Python-újratelepítés, a teljes gép katasztrófa utáni helyreállítása és a modell tanítási teljesítménye kívül esik az igazolt hatókörön. Az RSS-mérés mintavételezett.
+
+## 595. lépés – Véglegesített tréningarchitektúra
+
+| Lépés | Elfogadott eredmény |
+|---|---|
+| 59501 | Csak olvasási kiindulási audit, 10/10 PASS. Meglévő GalaxyGNN és produkciós cache. A korábbi fogyasztói audit CPU forwardot igazolt. Futtatható osztályozótréning és telepített TensorBoard az auditált környezetben nincs. |
+| 59502 | Tréningarchitektúra és elfogadási szerződés terve, 12/12 PASS. |
+| 59503 | Architekturális döntések véglegesítése, 12/12 PASS. A PASS a tervezési ellenőrzésekre vonatkozik. |
+| 59504 | A technikai tervezés dokumentálva. Git-lezárás jóváhagyásra vár. |
+
+### Modell és hitelesített adatbelépés
+
+A meglévő `GalaxyGNN` változatlan, 6954 tanulható paraméterrel. A két `GCNConv` 3 → 64 → 64, ReLU aktivációval és `global_mean_pool` aggregációval. A 64 elemű gráfembeddinghez négy metaadat csatlakozik, a 68 → 32 → 10 osztályozófej nyers logitsot ad. A v1 kiindulópont CPU és float32. Szerződés: `x[N,3]`, `edge_index[2,E]`, csúcs–gráf hozzárendelés, `metadata[B,4]`, egész `y[B]` és `logits[B,10]`.
+
+A jóváhagyott B stratégia független, explicit SHA-256-tal rögzített produkciós referenciája `references/quality_v1.production.json`, SHA-256 `b00ac5ee646ba1d0881c579012d000b1599404fe4adbd9a208b1f664ec0903fb`. A kötelező hitelesített preflight ellenőrzi a kanonikus és quality artefaktumokat, a fingerprinteket, a manifestet, a ledgert és a teljes fájlleltárt. A teljes batch-hash preflight opcionális. A test fájlok bájtszintű auditja megengedett.
+
+- Cache miss esetén a hitelesített ledger azonosítja a fájlt és az elvárt méretet, illetve hash-t. Útvonal- és megnyitott handle-azonosság ellenőrzése, útvonal-aliasok, hardlinkek, junctionök és más reparse pointok elutasítása szükséges. A beolvasás felső határa az elvárt méret plusz egy bájt. A méret és SHA-256 ellenőrzése után ugyanazt a bájtpillanatképet kell deszerializálni.
+- A teljes adatfogyasztás alatt kooperatív olvasási zár szükséges. Ez a protokollt követő írókkal koordinál. Az azonosság- és bájtellenőrzés külön védi az egyes olvasásokat.
+- A tervezett opcionális `batch_loader` bővítési pont megtartja a jelenlegi hívók működését. A fogyasztó az LRU-ban tárolt objektumtól független mintamásolatot kap. A hit, miss, sikeres és sikertelen betöltés külön számláló.
+
+| Split | Gráf | Cache-batch |
+|---|---:|---:|
+| Train | 12 413 | 497 |
+| Validation | 2 659 | 107 |
+| Test | 2 661 | 107 |
+| Összesen | 17 733 | 711 |
+
+A tárolási batchméret 25. Train alatt a `BatchAwareSampler` explicit seedet és `set_epoch()` hívást kap, validation alatt rögzített a sorrend. Mindkét split teljes pozíciónkénti lefedettségét ellenőrizni kell. A loader `drop_last=False` mellett részleges és egyelemű batcheket is kezel. A tréner train és validation datasetet és loadert hoz létre. A test predikció külön belépési ponton, lezárt run után fut.
+
+Az üres, egybatch-es LRU-ból induló ideális train+validation epoch 15 072 lekéréséből 604 miss (497 + 107) és 14 468 hit adódik, azaz körülbelül 95,99%. Ez számítás. A meleg LRU és a resume eltérő számlálókat adhat, a tényleges tréningsebesség mérésre vár.
+
+### Numerikus motor, metrikák és modellkiválasztás
+
+A tervezett `train_epoch` és `evaluate_split` a batch alakját, dtype-ját, device-át és végességét ellenőrzi. Train módban zero_grad, forward, loss és backward után az aktív paraméterek minden várt gradiensének jelen kell lennie és végesnek kell lennie. A globális L2 gradient normot rögzíteni kell, a clipping opcionális. Optimizer-lépés előtt a gradiensek és a norm, utána a paraméterek és az optimizer állapot végessége kötelező. Global step csak sikeres, ellenőrzött lépés után nő. Sikertelen epoch nem publikálható elfogadottként. Validation eval/no_grad módban a teljes splitet értékeli, változatlan modellállapottal.
+
+A cross-entropy epochnevezője súlyozatlanul a mintaszám, súlyozva a célcímkék súlyainak összege. Az osztálysúly pozitív, véges és kizárólag a train eloszlásából származik. A közös validation mutató súlyozatlan cross-entropy. Az opcionális súlyozott validation objective külön érték. A teljes split 10×10 confusion matrixában a sor a valódi, az oszlop a prediktált osztály, rögzített 0–9 sorrendben. A metrikák accuracy, osztályonkénti precision, recall, F1 és support, a tíz osztály F1-ének átlaga (macro F1), valamint a pozitív valódi supportú osztályok recall-átlaga (balanced accuracy). Nulla nevezőnél az érték nulla, külön érvényességi jelzéssel.
+
+1. Magasabb validation macro F1, a confusion matrix darabszámaiból képzett pontos racionális összehasonlítással.
+2. Alacsonyabb súlyozatlan validation cross-entropy, rögzített sorrendben float64-ben aggregálva, véges és kerekítetlen értékkel.
+3. Korábbi epoch.
+
+Az early stopping külön javulási horgonyt, `min_delta` értéket és patience számlálót használ. A best checkpoint tie-break miatti cseréje önmagában nem nullázza a patience számlálót. A best, a scheduler és a türelmi állapot validation után frissül, a checkpoint a következő epoch induló állapotát rögzíti.
+
+### Konfiguráció, run és publikáció
+
+- Szigorú UTF-8 JSON, `schema_version=1`, model, data, training, reproducibility, monitoring és output mezőcsoportokkal. Ismeretlen mező, duplikált kulcs és nem véges szám elutasítandó. A feloldott konfiguráció immutable; külön run manifest, provenance, checkpoint, metrikarekord és terminális állapot készül.
+- Elkülönített `Runs/` kimeneti gyökér és tervezett `/Runs/` Git-ignore szabály. A gyökér független a védett adatoktól, alias és reparse pont nélkül. Kizárólagos run-zár mellett `CREATED → RUNNING → COMPLETED / INTERRUPTED / FAILED` állapotátmenetek érvényesek.
+- Első batch előtt inicializációs checkpoint, `completed_epoch=null`, `next_epoch=0`, `global_step=0`, best kezdetben null. Az epochok nullától indexeltek. Az immutable checkpoint modell-, optimizer-, scheduler-, RNG-, loader- és sampler-állapotot, epoch/global-step, best/patience adatokat, konfigurációt, fingerprinteket és provenance-t tartalmaz. Betöltés előtt méret- és hash-ellenőrzés kell. Tensor- és primitívalapú reprezentáció szükséges, a `weights_only=True` roundtrip kompatibilitását teszttel kell igazolni.
+- A checkpoint és az epochrekord előkészítés, flush/sync ahol elérhető, visszaolvasás és hash után felülírás nélkül publikálható. Egy közös, atomikusan cserélt állapotmutató jelöli ki a last, best és elfogadott epochmetrikarekordot. Ez a commitpont. Az immutable rekordlánc alapján a JSONL újraépíthető. Az orphan checkpoint megmarad. A mutatóban tárolt belső hash önmagában kevés a mutató és a checkpoint együttes külső cseréjével szemben.
+- A resume explicit, epochhatárról indulhat megszakított vagy külön engedélyezett, diagnosztizált hibás run esetén. V1-ben azonos konfiguráció, adat, forrás és numerikus környezet szükséges. A `KeyboardInterrupt` esetén meg kell kísérelni a terminális állapot mentését, flush-t és lezárást. Hard kill esetén a korábbi érvényes mutató a helyreállítási alap. Áramszünetállóság nincs igazolva.
+
+### Monitorozás és nyitott értékek
+
+A commitált epochrekord az elsődleges adat, a JSONL a tartós metrikatörténet, a CSV származtatott export. A TensorBoard epoch tengelyén commitált loss, accuracy, macro F1, balanced accuracy, recall és confusion matrix jelenhet meg, a global-step tengely batch-telemetriája előzetes. LR, gradient norm, RSS, RAM, throughput, ETA és az LRU számlálói is naplózhatók. Resume-próbálkozásonként külön eseménykönyvtár készül, a kiszolgálás alapértelmezése localhost. Opcionális monitorhibánál jelzett degradáció kezelhető. Kötelező monitor vagy elsődleges tárolás hibája leállítja a futást a korábbi hiteles állapot megőrzésével.
+
+Nyitott a learning rate, weight decay, Adam vagy AdamW, scheduler, gradient clipping, loader-batchméret, CPU thread-szám, epochlimit, early stopping min_delta és patience, osztálysúlyozási stratégia, TensorBoard naplózási gyakoriság és checkpoint retention. A fenti szerződés elfogadott terv. Tréningsebesség, prediktív teljesítmény, TensorBoard és resume működése a későbbi futtatásokkal igazolandó. [Megvalósítási sorrend](ROADMAP.md#modell-tanítása-és-értékelése)
 
 ## Git-rendezés és célzott validációk
 

@@ -16,7 +16,11 @@
 - A produkciós gráfcache-validátort a projekt `.venv` interpreterével, jóváhagyott referenciákkal futtasd. A validátor és a writer külön fusson. A meglévő lockfájlokat, a cache-eket, a referenciákat és az eredeti E4 inventárt őrizd meg. Teljes bizonyításhoz kérd a történeti és a fizikai szintet is, és rögzítsd a kilépési kódot, a stdoutot, a stderr-t és az új fájlba publikált jelentést. [CLI és elfogadási feltételek](docs/DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
 - Őrizd meg a hitelesített produkciós cache-eket, a történeti cache-t és a provenance-t. A mentési manifest és hashlista a mentéskori állapotot rögzíti. Tartalmukat utólag ne írd át.
 - Restore során független hashreferenciával hitelesített külső letöltéseket használj új, elkülönített célkönyvtárban. Külön azonosítsd az eredeti, letöltött és visszaállított példányokat. A produkciós állományok restore-helyettesítőként nem használhatók. A III. fizikai folytonossági szint az eredeti fizikai példányra vonatkozik.
-- A tréninghez csak olvasd a hitelesített inputokat. A test splitet a végső értékeléshez tartsd fenn. Hyperparaméter-hangolást és korai leállítást validációs adatokra alapozz.
+- A produkciós és történeti cache változtathatatlan bemenet. Követelj független adatbizalmi referenciát és explicit referenciahash-t. A cache saját ledgeréből vagy configjából vett önhitelesítés tilos. A ténylegesen deszerializált batch-bájtokat hitelesítsd, és védd az LRU objektumait a fogyasztói módosításoktól.
+- Az adatfogyasztás alatt tartsd a kooperatív olvasási zárat. A zár a protokollt követő írókkal koordinál. A külső módosítások ellen külön ellenőrizd az azonosságot, a méretet és a tartalmat.
+- Ellenőrizd a train és validation minták teljes lefedettségét. A test split prediktív használata a külön végső értékelésre korlátozódik. Tréninghez, hangoláshoz, schedulerhez, early stoppinghoz és modellkiválasztáshoz tilos használni. A test bájtszintű integritásellenőrzése megengedett.
+- A run-kimeneteket a védett adatgyökerektől elkülönítve tárold. A félbeszakadt epoch elfogadatlan, a korábbi hiteles checkpoint felülírása tilos. A commitált epochrekord az elsődleges adat, a TensorBoard megjelenítési nézet.
+- A produkciós tréninghez külön jóváhagyás szükséges. A tervet és a futtatással igazolt tulajdonságokat egyértelműen jelöld.
 
 ## Git
 - A Git-ellenőrzés, staging és commit egyetlen összevont művelet legyen az adott jóváhagyott fejlesztési egységen vagy commitcsoporton belül.
@@ -28,5 +32,5 @@
 - A munkakezdéskor olvasd el a docs/PROJECT_CONTEXT.md, docs/DEVELOPMENT_STATUS.md és docs/ROADMAP.md fájlokat, ha léteznek.
 - A történeti dokumentáció állításait ellenőrizd a forráskóddal és Git-állapottal; eltérés esetén jelezd azt, ne javíts automatikusan.
 - Lezárt lépés után aktualizáld a fejlesztési státuszt a felhasználó jóváhagyásával: lépésszám, módosítások, teszteredmény, következő feladat.
-- Az 59308 Git-lezárása és az 594 funkcionális visszaállítása teljesült. Az 59407 Git-adminisztrációja külön jóváhagyásra vár. A letöltéseket, a restore-példányt és a helyi bizonyítékokat külön jóváhagyásig őrizd meg. [Mentési bizonyítékok](docs/DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
+- A letöltéseket, a restore-példányt és a helyi bizonyítékokat külön jóváhagyásig őrizd meg. [Mentési bizonyítékok](docs/DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 - A kontextusfájlok létrehozása nem új számozott GalaxyClass fejlesztési lépés.

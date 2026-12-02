@@ -1,6 +1,6 @@
 # GalaxyClass – projektkontextus
 
-A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. Az 592-ben előállított teljes `quality_v1` gráfcache az 593 önálló validációján mindhárom bizonyítási szinten átment. Az 59308 lezárása és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton. Az 594 külső mentése bájtszinten és funkcionálisan visszaállítható a jóváhagyott forrásverzióval és a meglévő Python-környezettel. Az 59407 Git-adminisztrációja, majd a modelltréning előkészítése külön jóváhagyásra vár. [Mentés és visszaállítás](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
+A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. Az 592-ben előállított teljes `quality_v1` gráfcache az 593 önálló validációján mindhárom bizonyítási szinten átment. Az 59308 lezárása és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton. Az 594 külső mentése bájtszinten és funkcionálisan visszaállítható a jóváhagyott forrásverzióval és a meglévő Python-környezettel. Az 59407 dokumentáció helyi commitja és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton (`Document verified external backup and isolated cache restoration`). Az 59504 kiindulásakor a helyi `master` és `origin/master` ezen a 87. commiton egyezett. [Mentés és visszaállítás](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
 ## Cél
 
@@ -39,6 +39,12 @@ A jelenlegi PyG reprezentáció `x` tenzorának `float32` oszlopai sorrendben: o
 ## Modell
 
 A `GalaxyGNN` alapértelmezésben két 64 dimenziós `GCNConv` réteget és `global_mean_pool` műveletet használ. A 64 elemű gráfembeddinghez négy metaadatot fűz. A 68 elemű bemenetből az MLP 32 elemű köztes rétegen át 10 osztálypontszámot állít elő. A `forward(graph, metadata)` egy gráfot és PyG-batch-et is fogad. A kis mintás előrecsatolást ellenőriztük. A modell betanítása és osztályozási teljesítménye nincs igazolva.
+
+## Tréning-előkészítés
+
+Az 59501 kiindulási audit, az 59502 architektúratervezés és az 59503 véglegesítés elfogadott. Az 59504 dokumentációs része elkészült, a Git-lezárás jóváhagyásra vár. A produkciós quality V2 cache változatlan, 17 733 gráffal és 711 batch-csel. A meglévő 6954 paraméteres GalaxyGNN marad a CPU/float32 kiindulópont. A terv a független referenciához kötött, azonos bájtpillanatképből deszerializáló betöltést, elkülönített train és validation futást, külön végső test-értékelést és epochhatáros checkpoint-publikációt rögzít. A következő tervezett implementáció, az 596, a hitelesített tréningadat-belépést valósítja meg.
+
+Nyitott a learning rate, weight decay, Adam vagy AdamW, scheduler, clipping, loader-batchméret, CPU thread-szám, epochlimit, early stopping min_delta és patience, osztálysúlyozás, TensorBoard naplózási gyakoriság és checkpoint retention. A tréningsebesség és a prediktív teljesítmény mérésre vár. A TensorBoard és a resume működését implementáció után kell igazolni. [Elfogadott szerződés](DEVELOPMENT_STATUS.md#595-lépés--véglegesített-tréningarchitektúra)
 
 ## Metaadatok és reprodukálhatóság
 
