@@ -212,8 +212,14 @@ def _check_history(root, files, inputs, sources, original, configs):
 
 def _check_physical(inputs, files, sources):
     physical = inputs["physical_inventory"]
-    if physical.keys() != {"head", "scope", "batches"} or not isinstance(physical["scope"], str):
+    base_fields = {"head", "scope", "batches"}
+    e3_field = "e3_inventory_sha256"
+    if physical.keys() not in (base_fields, base_fields | {e3_field}) or not isinstance(physical["scope"], str):
         raise ValueError("Invalid physical inventory schema")
+    if e3_field in physical:
+        e3_digest = physical[e3_field]
+        if not isinstance(e3_digest, str) or re.fullmatch(r"[0-9a-f]{64}", e3_digest) is None:
+            raise ValueError(f"Invalid hexadecimal reference: {e3_field}")
     ref = inputs["references"]
     _equal(physical["head"], ref["cache"]["origins"]["migrated"]["commit"], "physical_inventory_commit")
     expected = {}

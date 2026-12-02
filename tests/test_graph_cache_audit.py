@@ -142,6 +142,195 @@ def test_full_checks_and_statistics(complete):
     assert json.loads(reporting.encode_report(report)) == report
 
 
+def test_full_checks_accept_authenticated_e4_inventory(complete):
+    paths, ref, ledger = complete
+    snapshot = physical_snapshot(paths, ref, ledger)
+    snapshot["e3_inventory_sha256"] = "0123456789abcdef" * 4
+    set_physical(paths, snapshot)
+    assert integrity.read_verified_json(paths.physical_inventory, paths.physical_inventory_sha256) == snapshot
+
+    report = run_audit(paths, ref)
+
+    assert report["checks"]["physical_continuity"] == "PASS"
+
+
+@pytest.fixture
+def e4_inventory(complete):
+    paths, ref, ledger = complete
+    snapshot = physical_snapshot(paths, ref, ledger)
+    snapshot["e3_inventory_sha256"] = "0123456789abcdef" * 4
+    return snapshot
+
+
+@pytest.mark.parametrize("removed_field", [
+    pytest.param(None, id="N01-extra-fifth"),
+    pytest.param("e3_inventory_sha256", id="N02-unknown-fourth"),
+    pytest.param("head", id="N03-missing-head"),
+    pytest.param("scope", id="N04-missing-scope"),
+    pytest.param("batches", id="N05-missing-batches"),
+])
+def test_e4_field_set(complete, e4_inventory, removed_field):
+    paths, ref, _ = complete
+    if removed_field is not None:
+        del e4_inventory[removed_field]
+    if removed_field in (None, "e3_inventory_sha256"):
+        e4_inventory["unexpected"] = True
+    set_physical(paths, e4_inventory)
+    with pytest.raises(ValueError) as caught:
+        run_audit(paths, ref)
+    assert str(caught.value) == "Invalid physical inventory schema"
+
+
+@pytest.mark.parametrize("digest", [
+    pytest.param(None, id="N06-null"),
+    pytest.param(True, id="N07-bool"),
+    pytest.param(1, id="N08-int"),
+    pytest.param(1.5, id="N08-float"),
+    pytest.param([], id="N09-list"),
+    pytest.param({}, id="N10-object"),
+    pytest.param("", id="N11-empty"),
+    pytest.param("a" * 63, id="N12-short"),
+    pytest.param("a" * 65, id="N13-long"),
+    pytest.param("a" * 63 + "g", id="N14-nonhex"),
+    pytest.param("A" * 64, id="N15-uppercase"),
+    pytest.param(" " + "a" * 63, id="N16-leading-space"),
+    pytest.param("a" * 63 + " ", id="N16-trailing-space"),
+    pytest.param("a" * 64 + "\n", id="N17-trailing-newline"),
+])
+def test_e4_e3_digest_format(complete, e4_inventory, digest):
+    paths, ref, _ = complete
+    e4_inventory["e3_inventory_sha256"] = digest
+    set_physical(paths, e4_inventory)
+    with pytest.raises(ValueError) as caught:
+        run_audit(paths, ref)
+    assert str(caught.value) == "Invalid hexadecimal reference: e3_inventory_sha256"
+
+
+@pytest.mark.parametrize("duplicate_key", [
+    pytest.param("e3_inventory_sha256", id="N18-e3-digest"),
+    pytest.param("train/batch_00000.pt", id="N24-batch"),
+])
+def test_e4_duplicate_json_key(complete, e4_inventory, duplicate_key):
+    paths, ref, _ = complete
+    set_physical(paths, e4_inventory)
+    key = json.dumps(duplicate_key).encode("ascii") + b":"
+    original = paths.physical_inventory.read_bytes()
+    assert original.count(key) == 1
+    paths.physical_inventory.write_bytes(original.replace(key, key + b" null, " + key))
+    paths.physical_inventory_sha256 = integrity.sha256(paths.physical_inventory)
+    with pytest.raises(ValueError, match=f"Duplicate JSON key: {duplicate_key}") as caught:
+        run_audit(paths, ref)
+    report = reporting.new_report(paths)
+    reporting.record_error(report, caught.value, "audit")
+    assert report["errors"][0]["stage"] == "physical_continuity"
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    pytest.param("head", "0" * 40, id="N20-head"),
+    pytest.param("scope", None, id="N21-scope"),
+])
+def test_e4_head_and_scope(complete, e4_inventory, field, value):
+    paths, ref, _ = complete
+    e4_inventory[field] = value
+    set_physical(paths, e4_inventory)
+    if field == "scope":
+        with pytest.raises(ValueError) as caught:
+            run_audit(paths, ref)
+        assert str(caught.value) == "Invalid physical inventory schema"
+    else:
+        with pytest.raises(audit.AuditError) as caught:
+            run_audit(paths, ref)
+        assert caught.value.invariant == "physical_inventory_commit"
+
+
+@pytest.mark.parametrize("with_e3", [False, True], ids=["three-fields", "e4"])
+@pytest.mark.parametrize("change", [
+    pytest.param("missing-batch", id="N22-missing-batch"),
+    pytest.param("extra-batch", id="N23-extra-batch"),
+    pytest.param("sha256", id="N25-sha256"),
+    pytest.param("size_bytes", id="N26-size"),
+    pytest.param("file_id", id="N27-file-id"),
+    pytest.param("mtime_ns", id="N28-mtime"),
+    pytest.param("missing-field", id="N29-missing-field"),
+    pytest.param("unknown-field", id="N29-unknown-field"),
+])
+def test_physical_inventory_record_integrity(complete, e4_inventory, with_e3, change):
+    paths, ref, _ = complete
+    if not with_e3:
+        del e4_inventory["e3_inventory_sha256"]
+    batches = e4_inventory["batches"]
+    key = "train/batch_00000.pt"
+    record = batches[key]
+    if change == "missing-batch":
+        del batches[key]
+    elif change == "extra-batch":
+        batches["train/batch_99999.pt"] = record.copy()
+    elif change == "sha256":
+        record[change] = "0" * 64
+    elif change == "missing-field":
+        del record["file_id"]
+    elif change == "unknown-field":
+        record["unexpected"] = True
+    else:
+        record[change] += 1
+    set_physical(paths, e4_inventory)
+    with pytest.raises(audit.AuditError) as caught:
+        run_audit(paths, ref)
+    assert caught.value.invariant == "physical_inventory"
+
+
+@pytest.mark.parametrize(("case", "diagnostic", "invariant"), [
+    pytest.param("extra", "Invalid physical inventory schema", None, id="N01-extra"),
+    pytest.param("format", "Invalid hexadecimal reference: e3_inventory_sha256", None, id="N14-format"),
+    pytest.param("external-hash", "Input SHA-256 mismatch", None, id="N19-external-hash"),
+    pytest.param("record", "physical_inventory:", "physical_inventory", id="N27-record"),
+])
+def test_cli_e4_failure_and_retry(complete, e4_inventory, case, diagnostic, invariant):
+    paths, _, _ = complete
+    caches = (paths.cache_dir, paths.historical_cache_dir)
+    before = [audit.inventory(cache) for cache in caches]
+    set_physical(paths, e4_inventory)
+    valid_bytes = paths.physical_inventory.read_bytes()
+    valid_digest = paths.physical_inventory_sha256
+    if case == "extra":
+        e4_inventory["unexpected"] = True
+    elif case == "format":
+        e4_inventory["e3_inventory_sha256"] = "a" * 63 + "g"
+    elif case == "record":
+        e4_inventory["batches"]["train/batch_00000.pt"]["file_id"] += 1
+    set_physical(paths, e4_inventory)
+    invalid_digest = "0" * 64 if case == "external-hash" else paths.physical_inventory_sha256
+    args = [sys.executable, "-B", "-m", "scripts.validate_graph_cache", "--root", str(paths.root),
+            "--references", str(paths.references), "--historical-cache-dir", str(paths.historical_cache_dir),
+            "--physical-inventory", str(paths.physical_inventory)]
+    failure_target = paths.root / "physical-failure.json"
+    failed = subprocess.run([*args, "--physical-inventory-sha256", invalid_digest, "--report-file", str(failure_target)],
+                            capture_output=True, timeout=60)
+    report = json.loads(failed.stdout)
+    assert (failed.returncode, report["exit_code"], report["result"], report["full_cache_accepted"]) == (
+        1, 1, "FAIL", False)
+    assert report == json.loads(failure_target.read_bytes())
+    assert report["checks"]["physical_continuity"] == "FAIL"
+    error, = report["errors"]
+    assert error["stage"] == "physical_continuity" and error["invariant"] == invariant
+    assert error["exception_type"] == ("AuditError" if invariant else "ValueError")
+    assert error["message"].startswith(diagnostic) and diagnostic.encode("ascii") in failed.stderr
+    assert [audit.inventory(cache) for cache in caches] == before
+
+    paths.physical_inventory.write_bytes(valid_bytes)
+    target = paths.root / "physical-pass.json"
+    retry = subprocess.run([*args, "--physical-inventory-sha256", valid_digest, "--report-file", str(target)],
+                           capture_output=True, timeout=60)
+    report = json.loads(retry.stdout)
+    assert (retry.returncode, report["exit_code"], report["result"], report["full_cache_accepted"]) == (
+        0, 0, "PASS", True), retry.stderr
+    assert report == json.loads(target.read_bytes())
+    assert report["checks"] == dict.fromkeys(
+        ("quality_content", "historical_comparison", "physical_continuity", "consumer_integration"), "PASS")
+    assert report["errors"] == []
+    assert [audit.inventory(cache) for cache in caches] == before
+
+
 def test_restored_cache_without_history(complete):
     paths, ref, _ = complete
     original = paths.cache_dir
