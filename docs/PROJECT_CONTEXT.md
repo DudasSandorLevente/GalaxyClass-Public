@@ -1,6 +1,6 @@
 # GalaxyClass – projektkontextus
 
-A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. A jelenlegi állapotot az 592. lépésben előállított és auditált produkciós quality gráfcache határozza meg. A részletes történetet a [fejlesztési státusz](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache) rögzíti.
+A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. Az 592. lépésben előállított produkciós quality gráfcache az 593. lépés önálló validációján mindhárom bizonyítási szinten átment. Az 59308 dokumentáció Git-lezárása jóváhagyásra vár. A következő önálló munkacsomag az 594 külső mentés. [Produkciós validáció](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
 
 ## Cél
 
@@ -74,7 +74,9 @@ Az 583. lépés 60. notebookcellája elkülönített train, validation és test 
 
 A `scripts/build_graph_cache.py` eredeti futásából a `Cache/graphs_v2/` alatt 305 train batch és 7625 gráf maradt meg. A `Cache/splits/quality_v1/` három artefaktuma a három dokumentált konstans RGB-kép kizárását, a megtartott split-tagságot és sorrendet, valamint a 12 413 aktív train sorra illesztett előfeldolgozót rögzíti.
 
-A `scripts/migrate_graph_cache.py` állította elő a végleges `Cache/graphs_v2_quality_v1/` cache-t. A 3-as cache manifest és a 2-es batch-leltár külön rögzíti a történeti gráfépítést, a kizárólag metaadatcserével végzett migrációt és az új generálást. A V2 formátum és fingerprint megmaradt. A teljes cache 711 batch-ben 17 733 gráfot tartalmaz, ebből 7625 migrált és 10 108 generált. Az egyszeri teljes tartalmi audit elkészült. A reprodukálható streaming validáció az 593. lépés feladata. [Produkciós referenciák és audit](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
+A `scripts/migrate_graph_cache.py` állította elő a végleges `Cache/graphs_v2_quality_v1/` cache-t. A 3-as cache manifest és a 2-es batch-leltár külön rögzíti a történeti gráfépítést, a kizárólag metaadatcserével végzett migrációt és az új generálást. A V2 formátum és fingerprint megmaradt. A teljes cache 711 batch-ben 17 733 gráfot tartalmaz, ebből 7625 migrált és 10 108 generált. [Produkciós referenciák és audit](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
+
+A `scripts/validate_graph_cache.py` a független `references/quality_v1.production.json` alapján, csak olvasási zárakkal ellenőrzi a teljes quality tartalmat és a fogyasztói integrációt. Opcionálisan összeveti a történeti cache-t, valamint hitelesített E4 inventárral a 305 migrált batch jelenlegi fizikai azonosságát. A sikeres 59307 futás mind a négy ellenőrzésre PASS állapotot adott. A fogyasztói próba a lazy datasetet, egybatch-es LRU-t, samplert, DataLoadert és a véges CPU GNN-forwardot igazolja. A modell betanítása és értékelése későbbi munkacsomag. [CLI és elfogadási bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
 
 ## Kutatási irányok (nem kész funkciók)
 

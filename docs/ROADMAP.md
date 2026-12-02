@@ -32,8 +32,8 @@ Az 584–588. refaktorálási szakasz lezárult.
 590. **Lezárva.** Önálló generálóprogram, célzott auditjavítások és automatizált validáció. [CLI és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
 591. **Lezárva.** Kis mintás Windows-folyamatintegráció, írózár, 13 kényszerített leállítási határpont, öt kézi Ctrl+C próba és resume-integritás. [Audit és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-591-lépés--windows-folyamatintegráció-és-megszakítás)
 592. **Produkció és tartalmi audit lezárva (59201–59205).** A quality V2 cache 711 batch-ben 17 733 gráfot tartalmaz. Az 59206 adminisztratív lezárása a dokumentáció jóváhagyott commitjával válik véglegessé. [Produkciós eredmények](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
-593. **Következő, még el nem kezdett lépés.** Önálló, verziókezelt produkciós validátor teljes streaming ellenőrzéssel, független fingerprinttel és fájlinventárral. A lazy dataset, a batch-aware sampler és a PyG DataLoader integrációját `GalaxyGNN.eval()` és `torch.no_grad()` módban futó, véges `(B, 10)` kimenetű forward próbával kell ellenőrizni.
-594. **Tervezett.** A végleges quality gráfcache és a szükséges quality artefaktumok külső mentésének terve, visszaellenőrzése és dokumentációs lezárása.
+593. **Teljesítve.** A produkciós CLI-validáció mindhárom bizonyítási szintje és a fogyasztói integráció PASS. Az 59308 dokumentáció stagingje, commitja és push-a jóváhagyásra vár. [CLI, eredmény és bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
+594. **Következő, jóváhagyásra vár.** Külső biztonsági mentés és végleges adatállomány-megőrzés. Tervezett hatóköre a validált quality cache, a quality artefaktumok, a hitelesített referenciák, a történeti cache és provenance megőrzési terve, az eredeti E4, valamint a sikeres és sikertelen produkciós futások bizonyítékai. A mentett bájtokat méret és SHA-256 alapján kell ellenőrizni. A hordozható visszaállítás és az azt követő validáció eljárását dokumentálni kell. A mentési struktúra és végrehajtás külön jóváhagyást igényel.
 
 A modelltréning külön jóváhagyást igényel.
 

@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az 59206 adminisztratív lezárása a dokumentáció jóváhagyott commitjával válik véglegessé. A következő, még el nem kezdett fejlesztési lépés az 593 önálló, reprodukálható cache-validáció.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) elfogadva, az 59308 dokumentáció Git-lezárása jóváhagyásra vár. A következő munkacsomag az 594 ellenőrzött külső mentés és adatállomány-megőrzés. A mentés és a modelltréning külön jóváhagyást igényel.
 
 ## Komponensek és dokumentált eredmények
 
@@ -329,7 +329,7 @@ Az auditkor Intel Core i7-9700, 8 fizikai és 8 logikai mag, 15,78 GiB látható
 
 ### Teljes cache elfogadása
 
-A 593. lépés batchenként ellenőrzi a három configot, a tényleges bemenetekből számított fingerprintet, mind a 711 batch-et és 17736 gráfot, a rövid záró batcheket, a címkét, a metaadatot, a csúcsjellemzők alakját és végességét, valamint az élindexeket, a szimmetriát és a hurokmentességet. A teljes sampler-indexlefedettség mellett reprezentatív lazy és DataLoader próba, valamint véges modell-forward szükséges. A teljes leltár relatív útvonalat, méretet és SHA-256 értéket tartalmaz. A külső indexszelet-leltár és a pozíciós címke- és metaadategyezés nem igazolja önmagában minden gráf képforrását. A próba modelltréning nélkül fut.
+Az 593. lépés az auditált quality populáción ellenőrizte a három configot, a független fingerprintet, mind a 711 batch-et és a kizárások után aktív 17 733 gráfot. Az elfogadott audit és a fogyasztói ellenőrzés eredménye az [593 összefoglalójában](#593-lépés--produkciós-gráfcache-validáció) található.
 
 A 590. implementáció és a 591. biztonsági próbák sikeres lezárása feltétele az 592. jóváhagyásának. Nyitott a provenance megvalósítása és validációja, a V2 fingerprint általános hosszú távú érvényessége, a tiszta Python-újratelepítés és a PyTorch CPU-wheel eredeti forrása. A korábbi 417 regressziós és egy kanonikus teszt eredménye megmaradt.
 
@@ -409,7 +409,7 @@ Az első C1 próba Git-hibán állt meg. A naplóban a `git rev-parse HEAD` 128-
 
 Az izolált ideiglenes környezetet a bizonyítékok ellenőrzése, a folyamatok lezárásának ellenőrzése és az útvonal reparse point vizsgálata után eltávolítottuk. A produkciós forráskód és tesztek változatlanságát a Git, a notebook és a két kanonikus artefaktum egyezését a rögzített SHA-256 és az artefaktumok leltára igazolta. A produkciós HDF5 ellenőrzése a méretre, fájl- és kötetazonosítóra, időadatokra és attribútumra terjedt ki. Új teljes produkciós HDF5-hash nem készült. A `Cache/` alatt csak a két kanonikus artefaktum található, `Cache/graphs_v2` nem jött létre.
 
-A szintetikus próbák a generálási és folytatási szerződést ellenőrizték. A teljes produkciós cache tartalmi validációja a 593. lépés feladata. A kényszerített leállítási próbák nem adnak áramszünet utáni tartóssági garanciát.
+A szintetikus próbák a generálási és folytatási szerződést ellenőrizték. A teljes produkciós cache tartalmi validációja később, az 593. lépésben történt meg. A kényszerített leállítási próbák nem adnak áramszünet utáni tartóssági garanciát.
 
 ## 592. lépés – Produkciós quality gráfcache
 
@@ -472,7 +472,93 @@ Az 59205B egyszeri teljes tartalmi audit **8/8 PASS**. Mind a 711 célbatch desz
 
 A teljes quality állomány átlagos csúcsszáma 69,56, a tartomány 14–80. Az átlagos irányított élszám 168,90, a tartomány 22–264. Az átlagos fokszám 2,416. A lokális sűrűség átlaga 0,14815, szórása 0,09249. Az osztályeloszlás 0–9 sorrendben 1081, 1853, 2645, 2027, 334, 2043, 1828, 2627, 1422, 1873. Az egyenlőtlen osztálylétszám későbbi tanítási és értékelési szempont.
 
-Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadategyezés együtt támasztja alá. A tárolt PyG objektumokból a teljes képi eredet és a történeti RNG-állapot nem rekonstruálható. Az 59206 dokumentációs lezárása a jóváhagyott Git-committal válik véglegessé. Az 593 önálló, verziókezelt streaming validációja, majd az 594 ellenőrzött külső mentése még hátravan. Az 593 a független fingerprint és a fájlinventár mellett lazy dataset, batch-aware sampler, PyG DataLoader és véges `(B, 10)` GNN forward próbát tartalmaz majd.
+Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadategyezés együtt támasztja alá. A tárolt PyG objektumokból a teljes képi eredet és a történeti RNG-állapot nem rekonstruálható. Az egyszeri auditot az 593 önálló produkciós validációja követte. Az 594 ellenőrzött külső mentése még hátravan.
+
+## 593. lépés – Produkciós gráfcache-validáció
+
+| Lépés | Elfogadott eredmény |
+|---|---|
+| 59301–59302 | Csak olvasási kiindulási audit, önálló validátorarchitektúra és három bizonyítási szint. |
+| 59303 | CLI, függetlenül hitelesített referenciák, bemeneti integritás és a meglévő írói lockfájlokon végzett olvasási zárkezelés. |
+| 59304 | Streaming audit, történeti összehasonlítás, fizikai folytonosság, statisztikák, strukturált jelentés és kizárólag új célfájlra történő publikálás. |
+| 59305 | Lazy dataset, LRU, batch-aware sampler, PyG DataLoader és GalaxyGNN integráció. |
+| 59306 | Tíz elfogadott munkacsomag. Teljes regresszió, Windows CLI- és folyamatközi zártesztek, megszakítási és hard-kill próbák, valamint visszaállítási bizonyítékok. |
+| 59307 | Az eredeti E4 sémahibát követő egyszeri produkciós újrafuttatás tíz elfogadási pontja PASS. |
+| 59307A | Szigorú kompatibilitás az eredeti E4 inventárral. Commit `PRIVATE_HISTORY_REVISION`. |
+| 59308 | Dokumentációs lezárás. A Git-adminisztráció külön jóváhagyásra vár. |
+
+### A validátor futtatása
+
+A belépési pont a `scripts/validate_graph_cache.py`, modulindítással `scripts.validate_graph_cache`. A `--references` kötelező. Az ellenőrzött bemenetekből függetlenül kiszámított fingerprintet és a fájlokat a jóváhagyott referenciához kell viszonyítani. A `--root` alapértelmezése az aktuális munkakönyvtár. A relatív útvonalakat a projektgyökérhez képest oldja fel. A `--cache-dir` és a `--quality-dir` alapértelmezése az alábbi produkciós könyvtár. A történeti cache külön, opcionális kapcsolóval kérhető, a fizikai inventárt és annak független SHA-256 értékét pedig együtt kell megadni. A `--report-file` opcionális, elkülönített, még nem létező célfájlt igényel.
+
+Az elfogadott produkciós beállítás PowerShellben, a repository gyökeréből:
+
+```powershell
+$e4 = Join-Path $env:TEMP 'GalaxyClass-59204E4-migrated-5661l8gj.json'
+$report = Join-Path $env:TEMP ("GalaxyClass-59307-" + [guid]::NewGuid().ToString("N") + ".json")
+& '.\.venv\Scripts\python.exe' -B -m scripts.validate_graph_cache `
+    --root '.' --references 'references/quality_v1.production.json' `
+    --cache-dir 'Cache/graphs_v2_quality_v1' --quality-dir 'Cache/splits/quality_v1' `
+    --historical-cache-dir 'Cache/graphs_v2' `
+    --physical-inventory $e4 `
+    --physical-inventory-sha256 '2ee345a40e5ef79503089d5339d2aa6d2106d50aa50835b25e1beeb3584c6130' `
+    --report-file $report
+```
+
+| Szint | Ellenőrzés |
+|---|---|
+| I | A teljes quality cache tartalma és provenance-e, beleértve a független fingerprintet, az indexeket, címkéket, metaadatokat, tenzorokat, topológiát és fogyasztói integrációt. Opcionális történeti összehasonlítás nélkül is futtatható. |
+| II | A történeti cache és leltár hitelesítése, mind a 7625 migrált gráf nem metadata mezőinek egzakt összevetése és a quality metaadatok ellenőrzése. |
+| III | Az eredeti E4 hitelesítése és mind a 305 migrált batch SHA-256, `size_bytes`, file ID és `mtime_ns` egyezése. Hordozható visszaállítás után a megváltozott file ID vagy mtime miatt az I. és II. szint sikeressége mellett is meghiúsulhat. |
+
+A `requested_checks` rögzíti a kért ellenőrzéseket. `full_cache_accepted=true` akkor megengedett, ha minden kért szakasz PASS. A kihagyott opcionális szakasz `NOT_REQUESTED`, a kért, de hiányzó bemenet `NOT_AVAILABLE` állapotot kaphat, és gátolja a teljes elfogadást. A futás közben el nem ért szakasz `BLOCKED`. A stdout a strukturált JSON-é, a stderr a diagnosztikáé. Kilépési kódok: `0` siker vagy `--help`, `1` sikertelen validáció vagy publikáció, `2` hibás CLI-argumentumok, `130` kezelt megszakítás.
+
+Az artefaktumok hitelesítéséhez megbízható, a validálandó állománytól független referenciákat használj. A validátor a hashelt bájtpillanatképből deszerializál. A PyTorch és joblib betöltést megbízható helyi artefaktumokra korlátozd. Az olvasási zár a meglévő `_runs/writer.lock` fájlon foglalja a writer bájttartományát. Hiányzó, foglalt vagy nem biztonságos lockfájl meghiúsítja az elfogadást. A writer és a validátor egymást kizáró futásra szolgál. Validáció közben a cache, a lockfájlok és a referenciák változatlanságát meg kell őrizni. A validátor ellenőrzi a történeti writer provenance-t, a jelenlegi Git HEAD egyezése a történeti commitokkal nem feltétel. A writer saját provenance-követelményei érvényben maradtak. A validátor kizárólag ellenőrzésre szolgál.
+
+### Megszakítások és E4-kompatibilitás
+
+Az 59306A a jelentéspublikáció utáni megszakítást javította. Az 59306B az audit és a véglegesítés közötti vezérlésátadást, valamint a CLI további életciklus-határait közös `KeyboardInterrupt`-kezelés alá vonta. Egy kezelt megszakítás `130` kódot, `BLOCKED` végállapotot és `full_cache_accepted=false` értéket ad. A még meg nem kezdett stdout esetén a kezelő egyetlen megszakítási JSON-t ír. Megkezdett írás után a kezelő elkerüli a második JSON-t, így a már kiírt adat részleges maradhat. A már publikált jelentés változatlan marad. A publikációs állapot `NOT_ATTEMPTED`, bizonytalan határponton `UNCONFIRMED`, sikeres visszatérés után `PUBLISHED`. Újabb megszakítás, hard-kill vagy I/O-hiba esetén a teljes stdout JSON és a szabályos hibakezelés nem garantált.
+
+A korábbi 59306 bizonyítékok között hat elfogadott fizikai Ctrl+C próba szerepel, tényleges különfolyamatos `130` és független újrafuttatási `0` kóddal. A barrier előtt megszakított első consumer próba érvénytelen volt. A folyamatközi zár-, hard-kill és restore eredmények a korábbi futásokból származnak.
+
+Az eredeti produkciós CLI `1`-gyel, a streaming előtt állt meg az `Invalid physical inventory schema` hibával. A `_check_physical()` három mezőt várt, az eredeti E4 negyedik mezőt is tartalmazott. A javítás két zárt sémát fogad el: `head`, `scope`, `batches`, vagy ugyanezek `e3_inventory_sha256` mezővel. A negyedik mező pontosan 64 kisbetűs hexadecimális karakterből álló szöveg lehet. Az E4 egészének független SHA-256 hitelesítése és a batchrekordok egzakt ellenőrzése kötelező. Az eredeti E3 inventár független hitelesítése továbbra sincs igazolva.
+
+Az E4 regresszió RED állapota 1 failed, 1 passed, a GREEN 2 passed. A kibővített P01–P05 és N01–N29 mátrix PASS, az auditmodul 85 passed. Négy önálló Windows CLI-hibapróba `1`-gyel, négy érvényes újrafuttatás `0`-val zárult. A végleges teljes regresszió 895 collected, 894 passed, 1 skipped, 0 failed, 221 ismert figyelmeztetés, `0` exit és 629,06 s. A kihagyott Windows symlink-próba oka `WinError 1314`. Az 50 forrás- és tesztfájl futás előtti és utáni hashértéke egyezett.
+
+### Elfogadott produkciós eredmény
+
+2026-12-02, 14:55:26–14:56:00, Europe/Budapest. Az önálló CLI exit `0`, `result=PASS`, `full_cache_accepted=true`. A `quality_content`, `historical_comparison`, `physical_continuity` és `consumer_integration` egyaránt PASS. A stdout egyetlen teljes JSON-ja szemantikailag egyezett a publikált jelentéssel. A CLI 34,43 s, a bemenet 14,82 s, az audit 18,48 s, ezen belül a fogyasztói próba 0,55 s volt. Külön HDF5-hashidő nem áll rendelkezésre. A mintavételezett RSS-maximum 463 618 048 bájt (442,14 MiB). A külön megőrzési ellenőrzés 1,11 s alatt 1194 egyező bejegyzést igazolt. Mindkét zár újra megszerezhető volt.
+
+| Split | Gráf | Batch |
+|---|---:|---:|
+| Train | 12 413 | 497 |
+| Validation | 2 659 | 107 |
+| Test | 2 661 | 107 |
+| Összesen | 17 733 | 711 |
+
+A kanonikus HDF5 17 736 sorából a `constant-rgb-v1` szabály a 12659, 11492 és 15422 indexet zárta ki. A legmagasabb aktív index 17735. A 305 migrált batch 7625 gráfot tartalmaz, run ID `0d1b8acce4ed42ceb236c326eca2dc80`. A 406 generált batch 10 108 gráfot tartalmaz, run ID `2f2aa57f3cfa44008eeb801f8854bdf9`. A batchadatok mérete 82 435 321 bájt. A teljes cache 720 fájlban 83 464 445 bájt (79,60 MiB).
+
+Az 59205B audit és az 59307 eredménye a közölt pontossággal egyezik. Csomópontok 14–80, átlag 69,56, medián 71. Irányított élek 22–264, átlag 168,90, medián 170. Átlagos gráffok 2,41612. A normalizált koordinátatartományok 0,01256–0,98358 és 0,01284–0,98337. A density 0–0,51852, átlaga 0,14815, szórása 0,09249, nullaértékeinek száma 47 877. Osztályeloszlás 0–9 sorrendben `[1081,1853,2645,2027,334,2043,1828,2627,1422,1873]`. A 4-es osztály ritkasága későbbi tanítási és értékelési szempont.
+
+Mindhárom splitben a lazy dataset nulla kezdeti betöltéssel indult. A determinisztikus minták egzaktul egyeztek az eager adatokkal, és az egybatch-es LRU találatai, váltásai és kiszorításai megfeleltek a szerződésnek. A sampler seed 42-vel a 0. és 1. epochban teljes, duplikációmentes, reprodukálható sorrendet adott, batchbetöltés nélkül. Splitenként két négygráfos PyG DataLoader-batch futott, `num_workers=0` mellett. A CPU GalaxyGNN `eval()` és `no_grad()` módban véges `(4, 10)` logitsot adott. A modellparaméterek, bufferek és a CPU RNG-állapot változatlanok maradtak.
+
+A globális HDF5-indexkapcsolatot a PyG rekordok sorrendje és a rendezett ledger biztosítja. A történeti pixel- és RNG-szintű újraelőállítás, valamint a backward pass, optimizer, checkpoint és modellminőség kívül esik az audit hatókörén. A mintavétel nem ad OS-szintű csúcsmemória-mérést. A validáció nem garantál védelmet minden hardverhiba, áramkimaradás vagy rosszindulatú fájlmódosítás ellen.
+
+### Hitelesített referenciák és helyi bizonyítékok
+
+A sikeres futás helyi könyvtára `$env:TEMP\GalaxyClass-59307-repeat-f1nh4z_f`. Az `execution.json` a pontos parancsot, időpontokat és folyamatadatokat rögzíti. A `before.json` és az `after.json` a megőrzési pillanatképek. A sikertelen futás könyvtára `$env:TEMP\GalaxyClass-59307-jyqd8j5u`. Ezek helyi ideiglenes bizonyítékok, tartós megőrzésüket az 594 tervezi.
+
+| Referencia | Méret, bájt | SHA-256 |
+|---|---:|---|
+| `references/quality_v1.production.json` | 2731 | `b00ac5ee646ba1d0881c579012d000b1599404fe4adbd9a208b1f664ec0903fb` |
+| `$env:TEMP\GalaxyClass-59204E4-migrated-5661l8gj.json` | 69 905 | `2ee345a40e5ef79503089d5339d2aa6d2106d50aa50835b25e1beeb3584c6130` |
+| A quality cache `_runs/manifest.json` fájlja | | `6f7f7a970ad7e6d268c3847fd1287ebb0c52a7f8c0eecbb4634b9a210e47349a` |
+| A quality cache `_runs/batches.json` fájlja | | `0cf6163a50afb8908e79dd69e5fcd79c10809487f25c1accce4e435f3e41ecb4` |
+| `Galaxy/Galaxy10_DECals.h5` | 2 735 267 419 | `19aefc477c41bb7f77ff07599a6b82a038dc042f889a111b0d4d98bb755c1571` |
+| Sikeres `report.json` | 120 141 | `9fd69464e31e45c147b56d3320f18dfbc96994b232e0715918a7d0dcf3628bba` |
+| Sikeres `stdout.json` | 120 142 | `a6c1272d4ab338023de77dce614c00e3a8686ab386b947aa36bc53aad0b2f9ae` |
+| Sikeres `stderr.log` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| Eredeti FAIL `report.json` | 11 780 | `64af6448445eb88779d71d08d28e33377fa1e9c1613bf8b91169efe048dd686f` |
 
 ## Git-rendezés és célzott validációk
 
