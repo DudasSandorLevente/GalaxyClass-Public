@@ -2,13 +2,21 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from scripts import graph_cache_audit as audit
+from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
+from Source.GraphCache import batch_path
+from Source.GraphDiagnostics import failure_context
+
+if TYPE_CHECKING:
+    from torch_geometric.data import Data
 
 
 @dataclass(frozen=True)
@@ -47,7 +55,7 @@ def _freeze(value):
 class TrainingDataContext:
     """Borrowed access to authenticated records while the cache read lock is held."""
 
-    def __init__(self, paths, ref, digest, inputs, records, *, full_batch_hash):
+    def __init__(self, paths, ref, digest, inputs, records, files, *, full_batch_hash):
         self._active = True
         self._summary = _freeze({
             "reference_id": ref["reference_id"],
@@ -68,6 +76,7 @@ class TrainingDataContext:
             },
         })
         self._records = _freeze(records)
+        self._batch_identities = MappingProxyType({key: files[key][0][:2] for key in records})
         self._configs = _freeze(inputs["configs"])
         self._splits = {}
         for split in ("train", "validation"):
@@ -111,6 +120,52 @@ class TrainingDataContext:
         self._splits.clear()
 
 
+class AuthenticatedBatchLoader:
+    """Load one trusted local batch per call while its training context is active."""
+
+    def __init__(self, context: TrainingDataContext):
+        if not isinstance(context, TrainingDataContext):
+            raise TypeError("Expected a TrainingDataContext")
+        self._context = context
+
+    def load(self, split: str, batch_id: int) -> list["Data"]:
+        context = self._context
+        context._require_active()
+        if not isinstance(split, str) or split not in ("train", "validation"):
+            raise ValueError("Expected the train or validation split")
+        if type(batch_id) is not int:
+            raise TypeError("batch_id must be an int")
+        if not 0 <= batch_id < context.summary["splits"][split]["batches"]:
+            raise IndexError(f"Batch ID out of range for {split}: {batch_id}")
+
+        config = context.split_config(split)
+        root = context.summary["cache_dir"]
+        key = batch_path(Path(split), batch_id).as_posix()
+        record = context.batch_records[key]["record"]
+        start = batch_id * config["batch_size"]
+        stop = start + record["graph_count"]
+        split_data = context._splits[split]
+
+        with failure_context("batch_snapshot", split=split, batch_index=batch_id, batch_path=key):
+            path = validator.plain_path(root, record["path"], "file")
+            snapshot, _ = integrity.read_snapshot(
+                path, record["sha256"], expected_size=record["size"], bounded=True,
+                expected_identity=context._batch_identities[key],
+            )
+
+        def validate_graph(offset, graph, label, row):
+            with failure_context("graph", batch_position=offset, split_position=start + offset,
+                                 hdf5_index=record["indices"][offset]):
+                audit._graph_values(graph, label, row, config["graph_params"]["neuron_count"])
+
+        with failure_context("batch_content", split=split, batch_index=batch_id, batch_path=key):
+            with BytesIO(snapshot) as stream:
+                return integrity.validate_batch(
+                    path.parent, config, batch_id, split_data.labels[start:stop],
+                    split_data.metadata[start:stop], stream=stream, validate_graph=validate_graph,
+                )
+
+
 @contextmanager
 def open_training_data(spec: TrainingDataSpec):
     """Authenticate training inputs and keep their cooperative lock until exit."""
@@ -135,7 +190,7 @@ def open_training_data(spec: TrainingDataSpec):
         )
         inputs["handler"].check_source_unchanged()
         context = TrainingDataContext(
-            paths, inputs["references"], inputs["reference_digest"], inputs, records,
+            paths, inputs["references"], inputs["reference_digest"], inputs, records, files,
             full_batch_hash=spec.full_batch_hash,
         )
         try:

@@ -99,20 +99,37 @@ def _check_reader_handle(path, stream):
     return _reader_signature(opened)
 
 
-def read_snapshot(path, expected_sha256=None, *, expected_size=None):
+def read_snapshot(path, expected_sha256=None, *, expected_size=None, bounded=False,
+                  expected_identity=None):
     """Read a plain file once and verify the bytes returned to the caller."""
+    if bounded and (type(expected_size) is not int or expected_size <= 0):
+        raise ValueError(f"Expected a positive input size: {path}")
     if entry_type(path) != "file":
         raise ValueError(f"Missing or invalid input file: {path}")
-    with path.open("rb") as stream:
+    named = None
+    if bounded:
+        named = _reader_signature(path.lstat())
+        if expected_identity is not None and named[:2] != expected_identity:
+            raise ValueError(f"Input identity differs from preflight: {path}")
+        if named[2] != expected_size:
+            raise ValueError(f"Input size mismatch: {path}: expected {expected_size}, got {named[2]}")
+    with (path.open("rb", buffering=0) if bounded else path.open("rb")) as stream:
         before = _check_reader_handle(path, stream)
-        data = stream.read()
-        if before != _check_reader_handle(path, stream) or len(data) != before[2]:
+        if bounded and before != named:
+            raise ValueError(f"Input changed during open: {path}")
+        data = stream.read(expected_size + 1) if bounded else stream.read()
+        if before != _check_reader_handle(path, stream):
+            raise ValueError(f"Input changed during read: {path}")
+        if bounded and len(data) != expected_size:
+            raise ValueError(f"Input size mismatch: {path}: expected {expected_size}, got {len(data)}")
+        if len(data) != before[2]:
             raise ValueError(f"Input changed during read: {path}")
     if expected_size is not None and len(data) != expected_size:
         raise ValueError(f"Input size mismatch: {path}")
     digest = hashlib.sha256(data).hexdigest()
     if expected_sha256 is not None and digest != expected_sha256:
-        raise ValueError(f"Input SHA-256 mismatch: {path}")
+        details = f": expected {expected_sha256}, got {digest}" if bounded else ""
+        raise ValueError(f"Input SHA-256 mismatch: {path}{details}")
     return data, digest
 
 
