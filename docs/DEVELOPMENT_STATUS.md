@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) és az 59308 dokumentáció Git-lezárása teljesült. Az [594 külső mentés és funkcionális visszaállítás](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás) elfogadva, az 59407 Git-lezárása és push-a teljesült. Az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra) dokumentálva, az 59504 Git-lezárása jóváhagyásra vár.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra) és az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra) lezárult. A következő munkacsomag az 597 tréningmotor, loss, optimizer és metrikák.
 
 ## Komponensek és dokumentált eredmények
 
@@ -635,7 +635,7 @@ A restore a mentés bájt- és funkcionális azonosságát igazolja a rögzítet
 | 59501 | Csak olvasási kiindulási audit, 10/10 PASS. Meglévő GalaxyGNN és produkciós cache. A korábbi fogyasztói audit CPU forwardot igazolt. Futtatható osztályozótréning és telepített TensorBoard az auditált környezetben nincs. |
 | 59502 | Tréningarchitektúra és elfogadási szerződés terve, 12/12 PASS. |
 | 59503 | Architekturális döntések véglegesítése, 12/12 PASS. A PASS a tervezési ellenőrzésekre vonatkozik. |
-| 59504 | A technikai tervezés dokumentálva. Git-lezárás jóváhagyásra vár. |
+| 59504 | Dokumentáció és Git-lezárás teljesült. Commit `PRIVATE_HISTORY_REVISION`. |
 
 ### Modell és hitelesített adatbelépés
 
@@ -683,6 +683,68 @@ Az early stopping külön javulási horgonyt, `min_delta` értéket és patience
 A commitált epochrekord az elsődleges adat, a JSONL a tartós metrikatörténet, a CSV származtatott export. A TensorBoard epoch tengelyén commitált loss, accuracy, macro F1, balanced accuracy, recall és confusion matrix jelenhet meg, a global-step tengely batch-telemetriája előzetes. LR, gradient norm, RSS, RAM, throughput, ETA és az LRU számlálói is naplózhatók. Resume-próbálkozásonként külön eseménykönyvtár készül, a kiszolgálás alapértelmezése localhost. Opcionális monitorhibánál jelzett degradáció kezelhető. Kötelező monitor vagy elsődleges tárolás hibája leállítja a futást a korábbi hiteles állapot megőrzésével.
 
 Nyitott a learning rate, weight decay, Adam vagy AdamW, scheduler, gradient clipping, loader-batchméret, CPU thread-szám, epochlimit, early stopping min_delta és patience, osztálysúlyozási stratégia, TensorBoard naplózási gyakoriság és checkpoint retention. A fenti szerződés elfogadott terv. Tréningsebesség, prediktív teljesítmény, TensorBoard és resume működése a későbbi futtatásokkal igazolandó. [Megvalósítási sorrend](ROADMAP.md#modell-tanítása-és-értékelése)
+
+## 596. lépés – Hitelesített tréningadat-infrastruktúra
+
+Az 59601 audit, az 59602 preflight, az 59603 batch-loader, az 59604 lazy dataset és LRU, az 59605 loader és lefedettség, az 59606 integrációs ellenőrzés és az 59607 produkciós adatfogyasztás elfogadva. Az 59608 dokumentációs és helyi Git-lezárással az 596 teljesült. A következő lépés az 597. Az egyszerűsített ellenőrzési szintek az 59607-től érvényesek. [Munkamódszer](../AGENTS.md#ellenőrzési-szintek-az-59607-től)
+
+### Megvalósított szerződés
+
+- A [TrainingData.py](../Source/TrainingData.py) immutable `TrainingDataSpec(root, references, reference_sha256, cache_dir, quality_dir, full_batch_hash=False)` konfigurációt fogad. A gyökér és az útvonalak `Path` típusúak. A cache és quality útvonal alapértéke `Cache/graphs_v2_quality_v1` és `Cache/splits/quality_v1`. A kötelező, független referencia SHA-256 értéke 64 kisbetűs hex karakter. Az `open_training_data(spec)` a JSON-feldolgozás előtt hitelesíti a feldolgozandó bájtpillanatképet. A produkciós referenciát és digestjét a 593 referencialeltára rögzíti.
+- A preflight hitelesíti a kanonikus HDF5-öt és artefaktumait, a quality artefaktumokat, a manifestet és a ledgert, valamint ellenőrzi a configokat, fingerprinteket, provenance-t és a fájlleltárt. Egy adott kontextusban a HDF5 teljes SHA-256 számítása egyszer történik. A címke és nyers metaadat ugyanabból a HDF5-handle-ből származik. Az alapértelmezett inventory mód a gráfbatch-ek típusát, fizikai azonosságát és méretét vizsgálja, tartalmi olvasás nélkül. Az opcionális teljes batch-hash mód streaming ellenőrzést végez mindhárom splitre, gráf-deszerializáció nélkül.
+- A `TrainingDataContext` a teljes kontextus alatt tartja a meglévő quality cache `_runs/writer.lock` Windows bájttartományzárát és a HDF5-handle-t. A kooperatív, nem blokkoló zár az azonos protokollt követő folyamatokat koordinálja. A külső módosítások ellen a betöltő külön útvonal-, handle-, fizikai azonossági és hash-ellenőrzést végez. A kontextus lezárása megszünteti az aktív hozzáférést. Az immutable `summary` továbbra is olvasható, a `split_data(split)` aktív állapotban a train vagy validation indexek, címkék és metaadatok másolatát adja. A `split_config(split)` és `batch_records` immutable adminisztratív nézet.
+- Az `AuthenticatedBatchLoader(context).load(split, batch_id)` csak train és validation esetén működik. A hitelesített ledger alapján legfeljebb az elvárt méret plusz egy bájtot kér. A lezárt fájlhandle után ugyanaz az ellenőrzött snapshot jut a CPU PyG deszerializálóhoz, a megbízható helyi `weights_only=False` szerződéssel. A teljes batch tartalmi validációja megelőzi a visszaadást.
+- A `make_training_dataset(context, split, *, max_cached_batches=1)` az aktív, hitelesített configból készít lazy `CachedGalaxyDataset` példányt. Cache missnél a splithez kötött hitelesített loader fut. Egy sikertelen miss megőrzi a korábbi LRU-tartalmat és sorrendet. A dataset minden sikeres lekérésnél független gráfmásolatot ad. A `cache_stats` immutable pillanatkép mezői `hits`, `misses`, `successful_loads`, `failed_loads`.
+- A [TrainingLoaders.py](../Source/TrainingLoaders.py) immutable `TrainingLoaderConfig` alapértékei `train_batch_size=4`, `validation_batch_size=4`, `sampler_seed=42`, `generator_seed=42`, `train_lru_capacity=1` és `validation_lru_capacity=1`. A `make_training_loaders(context, config=TrainingLoaderConfig())` egy `TrainingLoaders` objektumot ad két lazy PyG loaderrel, `num_workers=0`, `drop_last=False`, `pin_memory=False`, `shuffle=False` beállítással. A train a `BatchAwareSampler.set_epoch(epoch)` hívást az iteráció előtt végzi, a validation szekvenciális. A train és validation CPU-generátor külön állapotú, a seed a konfigurációs érték, illetve az érték plusz egy. A `generator_state(split)` állapotmásolatot és a `cache_stats(split)` splitenkénti pillanatképet ad. A generator-state visszaállítása, checkpoint és resume a későbbi munkacsomagok része.
+- A `train_epoch(epoch)` és `validation_epoch()` kontextus egy `EpochPass` iterátort ad. A `DeliveredBatch.graphs` a PyG batch, a `samples` az immutable split-, pozíció- és globálisindex-adatok tuple-je. A feldolgozás után `accept(batch)` hívandó. A tracker csak az aktuális átadást fogadja el egyszer, az azonosítók teljes ellenőrzése után. A következő iterációs lépés lejáratja az el nem fogadott átadást. A `finish()` kimerített iterator és teljes elfogadott lefedettség esetén sikeres. Egy splithez egyszerre egy menet aktív. A lezárt kontextusban új menet és meglévő iterator további fogyasztása is tiltott. A `coverage` és `cache_activity` külön eredmény. A tréningútvonal csak train és validation datasetet és loadert hoz létre. A test adminisztratív integritásának ellenőrzése megengedett.
+
+### Elfogadott tesztek és helyi bizonyítékok
+
+- **59605 teljes regresszió:** 1045 gyűjtött, 1042 sikeres, 3 skip, 0 hiba, 221 warning, 719,90 s, exit 0.
+- **59606:** 14/14 PASS. Kilenc integritási, 13 lefedettségi és fogyasztói, 22 injektált kivételpróba, hét Windows folyamatközi zárellenőrzés az A–G mátrixban, nyolc valódi hard kill és hat fizikai Ctrl+C, utóbbiaknál exit 130. A fizikai próbák a dokumentált várakozási pontokon történtek. A snapshotnál a handle már nyitva volt és az olvasás még nem kezdődött meg. A validation próba a gráfvalidáció belépési pontján várt. A venv-indító és az interpreter eltérő PID-jét közvetlen interpreterindítással kezelték. A közös fixture miatt ütköző ismétlőpróba elkülönített fixture-ön sikerült. Az első próbák naplói megmaradtak.
+- **59606 kapcsolódó regresszió:** 179 gyűjtött, 177 sikeres, 2 skip, 0 hiba, 1 warning, 158,91 s, exit 0. A symlink-próbák a Windows `WinError 1314` jogosultsági korlátja miatt maradtak ki.
+
+A következő, repository-gyökérhez relatív bizonyítékok helyi, Git által ignorált `.venv` könyvtárakban vannak.
+
+| 59606 fájl a `.venv/PRIVATE_EVIDENCE/` alatt | Bájt | SHA-256 |
+|---|---:|---|
+| `report-3e98d1d8abd242f98ee7aa7b591de8b2.json` | 408394 | `33a991618d23b35e79333f443d309666482537ae5c1b16d1936ce673a1d4c42d` |
+| `evidence-inventory-3e98d1d8abd242f98ee7aa7b591de8b2.json` | 149345 | `1b81f7911950983ac72a818aeccb73e17788086ddc21d4f36eaaa20fe84cdd76` |
+| `final-physical-verification.json` | 20537 | `69c150439fd6c666e29a5678134300de90ea9e3a457b080b7db1e8cf3d053738` |
+
+### 59607 produkciós adatfogyasztás
+
+**8/8 PASS, exit 0.** A train epoch 0 és a validation egy olvasási kontextusban futott. Mindkét loader batchmérete 4, sampler és generator seed 42, splitenként 1 LRU batch, workers 0, drop last és pin memory kikapcsolva. Az inventory-alapú preflight `full_batch_hash=False` mellett futott. Python 3.13.7, PyTorch 2.15.0+cpu, PyG 2.8.1, Torch CPU/interop szálak 8/8.
+
+| Mutató | Train | Validation | Összesen |
+|---|---:|---:|---:|
+| Elfogadott egyedi minták | 12413 | 2659 | 15072 |
+| Elfogadott DataLoader-batchek | 3104 | 665 | 3769 |
+| Cache miss és sikeres hitelesített load | 497 | 107 | 604 |
+| Cache hit | 11916 | 2552 | 14468 |
+| Sikertelen betöltés | 0 | 0 | 0 |
+| Utolsó DataLoader-batch elemszáma | 1 | 3 | — |
+| Fogyasztási idő (s) | 14,84 | 3,23 | 18,06 |
+| Gráf/s | 836,73 | 824,14 | — |
+
+Az összesített cache-találati arány 95,99%. Mindkét `finish()` teljes lefedettséget adott, 0 hiányzó és 0 duplikált mintával. A test batch fájlmegnyitások és gráf-deszerializációk száma 0. A preflight 10,62 s, a loader-konstrukció 1,41 ms, a teljes mérés 41,20 s. A mintavételezett maximális RSS 442,11 MiB, az induláskori és a minimális elérhető RAM 7,13, illetve 6,84 GiB. A mérés az adatfogyasztást és a fogyasztói ellenőrzéseket méri. A tanítási benchmark a 601 feladata. A közvetlenül érintett produkciós fájlok fizikai inventárja egyezett, a zár a kontextus alatt foglalt, a lezárás után újra megszerezhető volt.
+
+| Split | Mintasorrend SHA-256 | Osztályeloszlás 0–9 |
+|---|---|---|
+| Train | `2f1fff151a599b94d850e2f8b560dc38948b41aace1130648ee04e525ef97506` | 757, 1297, 1851, 1419, 234, 1430, 1279, 1839, 996, 1311 |
+| Validation | `e77697918d483727c16417dc7732689e96e8ed9b429b83e5cf7f88a5c0b13204` | 162, 278, 397, 304, 50, 306, 274, 394, 213, 281 |
+
+A mintasorrend digestje little-endian uint64 `(splitpozíció, globális index)` párokból készült.
+
+| 59607 fájl a `.venv/PRIVATE_EVIDENCE/` alatt | Bájt | SHA-256 |
+|---|---:|---|
+| `result.json` | 5290 | `bd7d620ee76c95b2911e44f30219d8f50e6895edb539460c2e75ae7ee1418288` |
+| `consume.py` | 13780 | `9c413cbfb9c4d87117f6fd716fb3650a2a743e08275f1e75418a3f1d322612f9` |
+| `console.log` | 8584 | `950af69a880caf4d17b0a795af24636694fca38be417d1a99ef5c8a2d3f7b094` |
+| `inventory-before.json` és `inventory-after.json` | egyenként 151097 | `99f48960262ecd8f6cf25ec477f0433fb1ca54572f650620a09f7f29db618f29` |
+| `evidence.json` | 1260 | `37c31445e800686320f2c12e576bdfe91a1d5b38e5bcac2af42e7edd0806e930` |
+
+A tréningmotor, a TensorBoard és a tréning CLI a következő munkacsomagok része.
 
 ## Git-rendezés és célzott validációk
 

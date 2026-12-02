@@ -35,7 +35,7 @@ Az 584–588. refaktorálási szakasz lezárult.
 593. **Lezárva.** A produkciós CLI-validáció mindhárom bizonyítási szintje és a fogyasztói integráció PASS. Az 59308 dokumentáció commitja és push-a teljesült. [CLI, eredmény és bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
 594. **Lezárva.** A privát külső mentés, a hitelesített visszatöltés és az 1208 fájlos izolált, funkcionális visszaállítás PASS. Az 59407 dokumentáció commitja és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton. [Mentési referenciák és restore](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
-Az 595 tréningarchitektúrája dokumentálva. Az 59504 Git-lezárása és a következő implementációs munkacsomag külön jóváhagyást igényel.
+Az 595 tréningarchitektúrája és az 596 hitelesített tréningadat-infrastruktúrája lezárult. A következő munkacsomag az 597.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -61,18 +61,18 @@ Az [elfogadott tréningarchitektúra](DEVELOPMENT_STATUS.md#595-lépés--végleg
 | 59501 – Kiindulási audit | Teljesítve |
 | 59502 – Tréningarchitektúra tervezése | Teljesítve |
 | 59503 – Architekturális döntések véglegesítése | Teljesítve |
-| 59504 – Dokumentáció és Git-lezárás | Dokumentáció teljesítve, Git-lezárás jóváhagyásra vár |
+| 59504 – Dokumentáció és Git-lezárás | Teljesítve |
 
-A 596–604 tervezett munkacsomagok. A 603 előtt az összes szükséges P0 (integritás, splitizoláció, numerikus védelem, tartós publikáció és helyreállítás) és P1 (monitorozás, reprodukálhatóság és CPU-mérési kapuk) feltétel teljesítése kötelező.
+A 597–604 tervezett munkacsomagok. A 603 előtt az összes szükséges P0 (integritás, splitizoláció, numerikus védelem, tartós publikáció és helyreállítás) és P1 (monitorozás, reprodukálhatóság és CPU-mérési kapuk) feltétel teljesítése kötelező.
 
 | Lépés és cél | Függőség és fő hatókör | Elfogadási kapu és szükséges teszt | Fő kockázat |
 |---|---|---|---|
-| 596 – Hitelesített tréningadat-belépés | 59504. Független referencia, preflight, ledgervezérelt bájtpillanatkép, zár, lazy dataset és sampler. | Szintetikus pozitív és negatív integritási, identitás-, alias- és zárpróbák, LRU izoláció, kompatibilitás és pozíciólefedettség. | Fájlcsere, önhitelesítés, objektummutáció, splitkeveredés. |
+| 596 – Hitelesített tréningadat-belépés | **Lezárva.** Hitelesített preflight, batch-loader, dataset, PyG loader és tényleges lefedettség. | Szintetikus integráció és Windows-próbák, teljes produkciós train és validation adatfogyasztás. [Bizonyítékok](DEVELOPMENT_STATUS.md#596-lépés--hitelesített-tréningadat-infrastruktúra) | A tréningmotor, a generátorállapot visszaállítása és a checkpoint későbbi munkacsomagok része. |
 | 597 – Tréningmotor, loss, optimizer és metrikák | 596 szerződés. Train/eval ciklus, numerikus védelem, CE aggregáció, teljes split metrikák. | Kézzel számolt metrikák és nevezők, részleges/egyelemű batch, hiányzó vagy nem véges gradiensek és hibás optimizer-állapot próbája. | Hibás aggregáció, rossz modellmód, érvénytelen lépés elfogadása. |
 | 598 – TensorBoard és tartós monitorozás | 597 metrikák és 599 közös epochrekord-szerződés. JSONL, CSV, TensorBoard és erőforrás-telemetria. | Szintetikus commitált és előzetes események, writer-hiba, újraépítés, tengelyek és külön attempt könyvtárak ellenőrzése. | Előzetes esemény elfogadottnak látszik, monitorhiba elfedi a tartós állapotot. |
-| 599 – Checkpoint, resume és modellkiválasztás | 597 számlálók/metrikák és 598 közös epochrekord-szerződés. Bootstrap, epochrekord, atomikus mutató, best és explicit resume. | Méret/hash és safe-load roundtrip, tie-break és patience, megszakítás több publikációs határon, megszakított és folytonos futás összevetése. | Részleges publikáció, állapot- vagy RNG-eltérés, korábbi checkpoint felülírása. |
-| 600 – Integrációs tesztek és smoke test | 596–599 elkészült komponensei. CLI, szintetikus end-to-end train/validation és külön test útvonal. | Replay, Ctrl+C/hard kill, rollback a korábbi epochhatárra, publikált JSONL és TensorBoard egyezése, test izoláció. | Külön működő komponensek integrációs hibája vagy védett útvonalra írás. |
-| 601 – Teljes egyepochos CPU-benchmark és kontrollált konfigurációmérések | 600 és külön futtatási jóváhagyás. Teljes train+validation, kontrollált thread- és loader-beállítások. | Lefedettség, véges mutatók, idő, throughput, memória és cache-számlálók tényleges mérése. | Környezeti zaj, memória- vagy I/O-korlát, túl korai extrapoláció. |
+| 599 – Checkpoint, resume, modellválasztás és tréning CLI | 597 számlálók/metrikák és 598 közös epochrekord-szerződés. Bootstrap, epochrekord, atomikus mutató, best, explicit resume és önálló tréning CLI. | Méret/hash és safe-load roundtrip, tie-break és patience, megszakítás több publikációs határon, megszakított és folytonos futás összevetése. | Részleges publikáció, állapot- vagy RNG-eltérés, korábbi checkpoint felülírása. |
+| 600 – Integrációs és smoke tesztek, külön test evaluator | 596–599 elkészült komponensei. Szintetikus end-to-end train/validation és külön test evaluator. | Replay, Ctrl+C/hard kill, rollback a korábbi epochhatárra, publikált JSONL és TensorBoard egyezése, test izoláció. | Külön működő komponensek integrációs hibája vagy védett útvonalra írás. |
+| 601 – Első teljes produkciós epoch és CPU-benchmark | 600 és külön futtatási jóváhagyás. Teljes train+validation, kontrollált thread- és loader-beállítások. | Lefedettség, véges mutatók, idő, throughput, memória és cache-számlálók tényleges mérése. | Környezeti zaj, memória- vagy I/O-korlát, túl korai extrapoláció. |
 | 602 – Rövid kontrollált próba-tréning | 601. Rövid többepochos futás, best, early stopping, monitorozás és resume. | Véges epochmetrikák, változatlan input, visszatöltés, megismételhető döntések és elfogadható erőforrás-használat. | Instabilitás, túlillesztés, resume-eltérés vagy hibás kiválasztás. |
 | 603 – Produkciós baseline tréning | 602, minden szükséges P0/P1 és külön jóváhagyás. Rögzített konfiguráció, train/validation és hiteles best checkpoint. | Lezárt run, visszaolvasható checkpoint és metrikatörténet, teljes lefedettség, megőrzési ellenőrzés. | Hosszú futás megszakadása, erőforráskimerülés, adatszivárgás. |
 | 604 – Végső modellértékelés | Lezárt 603 és előre kiválasztott hiteles best checkpoint. Külön test belépési pont. | Teljes test lefedettség, fagyasztott modell, 10×10 confusion matrix, teljes split és osztályonkénti metrikák. | Test-visszacsatolás, hibás checkpoint vagy mintaelhagyás. |

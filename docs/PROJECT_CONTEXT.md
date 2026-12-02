@@ -42,7 +42,7 @@ A `GalaxyGNN` alapértelmezésben két 64 dimenziós `GCNConv` réteget és `glo
 
 ## Tréning-előkészítés
 
-Az 59501 kiindulási audit, az 59502 architektúratervezés és az 59503 véglegesítés elfogadott. Az 59504 dokumentációs része elkészült, a Git-lezárás jóváhagyásra vár. A produkciós quality V2 cache változatlan, 17 733 gráffal és 711 batch-csel. A meglévő 6954 paraméteres GalaxyGNN marad a CPU/float32 kiindulópont. A terv a független referenciához kötött, azonos bájtpillanatképből deszerializáló betöltést, elkülönített train és validation futást, külön végső test-értékelést és epochhatáros checkpoint-publikációt rögzít. A következő tervezett implementáció, az 596, a hitelesített tréningadat-belépést valósítja meg.
+Az 595 tervezése és az 596 hitelesített tréningadat-infrastruktúrája lezárult. A változatlan produkciós quality V2 cache 17 733 gráfot tartalmaz 711 batchben. Az 59607 csak olvasó próbája 15 072 train és validation mintát fogadott el teljes lefedettséggel. A 6954 paraméteres GalaxyGNN marad a CPU/float32 kiindulópont. A következő munkacsomag az 597 tréningmotor, loss, optimizer és metrikák. [Interfészek, tesztek és adatfogyasztási mérés](DEVELOPMENT_STATUS.md#596-lépés--hitelesített-tréningadat-infrastruktúra)
 
 Nyitott a learning rate, weight decay, Adam vagy AdamW, scheduler, clipping, loader-batchméret, CPU thread-szám, epochlimit, early stopping min_delta és patience, osztálysúlyozás, TensorBoard naplózási gyakoriság és checkpoint retention. A tréningsebesség és a prediktív teljesítmény mérésre vár. A TensorBoard és a resume működését implementáció után kell igazolni. [Elfogadott szerződés](DEVELOPMENT_STATUS.md#595-lépés--véglegesített-tréningarchitektúra)
 

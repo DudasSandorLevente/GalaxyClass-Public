@@ -3,9 +3,16 @@
 ## Kommunikáció és munkamenet
 - Magyarul kommunikálj; a meglévő angol kódazonosítókat és elnevezési konvenciókat őrizd meg.
 - Folytasd a számozott fejlesztési lépéseket. Az utolsó véglegesített lépés és az aktuális munkacsomag állapotát a `docs/DEVELOPMENT_STATUS.md`, a `docs/ROADMAP.md` és a tényleges projektállapot alapján ellenőrizd.
-- Egyszerre egy jól körülhatárolt lépést végezz. Ismertesd a célt, az érintett fájlokat és az elvárt eredményt, majd várj jóváhagyásra a módosítás előtt.
-- Az implementáció és az önálló funkcionális teszt külön számozott lépés is lehet, az eddigi gyakorlat szerint. Ne lépj tovább a felhasználó visszajelzése nélkül.
+- A projekten a felhasználó és az AI dolgozik. Párhuzamos fejlesztő nincs.
+- Az aktuális jóváhagyott munkacsomag célja és hatóköre vezesse a munkát. A kritikus és előre nem engedélyezett műveletek külön jóváhagyást igényelnek.
 - Ne változtass meg működő komponenseket indokolatlanul; ne végezz mellékes refaktorálást.
+
+## Ellenőrzési szintek az 59607-től
+
+- **A — Normál fejlesztés.** Célzott implementáció és tesztek, Git diff és releváns változásellenőrzés, rövid átadás. Az engedélyezett implementáció, teszt és helyi commit összevonható. Teljes regresszió és teljes megőrzési audit csak feladatspecifikus indokkal szükséges.
+- **B — Fontos mérföldkő.** Teljes regresszió, releváns integrációs ellenőrzés, a feladathoz igazított megőrzési audit, dokumentáció és Git-lezárás.
+- **C — Kritikus adatművelet.** Teljes releváns integritásellenőrzés, szükség szerint SHA-256 és fizikai leltár, megszakítási és helyreállítási próbák, szükség esetén ellenőrzött mentés.
+- A tudományos helyesség, adatbiztonság és reprodukálhatóság, a splitizoláció és a szükséges folyamatközi zárak minden szinten kötelezők. A cache-, mentési, visszaállítási és bizonyítékleltár ellenőrzésének hatókörét az érintett adatokhoz igazítsd.
 
 ## Tesztelés
 - Kövesd a meglévő projektstruktúrát és Python-környezetet; ne telepíts csomagokat jóváhagyás nélkül.
@@ -23,14 +30,14 @@
 - A produkciós tréninghez külön jóváhagyás szükséges. A tervet és a futtatással igazolt tulajdonságokat egyértelműen jelöld.
 
 ## Git
-- A Git-ellenőrzés, staging és commit egyetlen összevont művelet legyen az adott jóváhagyott fejlesztési egységen vagy commitcsoporton belül.
+- Az engedélyezett Git-ellenőrzést, staginget és helyi commitot az adott fejlesztési egységen belül végezd.
 - Ellenőrizd a git status --short, git diff és git diff --cached kimenetét; csak az adott feladathoz tartozó fájlokat stage-eld.
 - Jóváhagyás után készíts rövid, angol nyelvű commit üzenetet, majd ellenőrizd a munkakönyvtár állapotát.
-- Ne commitolj idegen módosításokat, ne pusholj automatikusan, ne használj destruktív Git-parancsokat.
+- Kizárólag a jóváhagyott változtatásokat commitold. A GitHub push-t kizárólag a felhasználó végzi a saját PowerShelljében. Destruktív Git-parancsok tilosak.
 
 ## Kontextus és folytonosság
 - A munkakezdéskor olvasd el a docs/PROJECT_CONTEXT.md, docs/DEVELOPMENT_STATUS.md és docs/ROADMAP.md fájlokat, ha léteznek.
 - A történeti dokumentáció állításait ellenőrizd a forráskóddal és Git-állapottal; eltérés esetén jelezd azt, ne javíts automatikusan.
-- Lezárt lépés után aktualizáld a fejlesztési státuszt a felhasználó jóváhagyásával: lépésszám, módosítások, teszteredmény, következő feladat.
+- Az engedélyezett dokumentációs lezárásban rögzítsd a lépésszámot, a módosításokat, a teszteredményeket és a következő feladatot.
 - A letöltéseket, a restore-példányt és a helyi bizonyítékokat külön jóváhagyásig őrizd meg. [Mentési bizonyítékok](docs/DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 - A kontextusfájlok létrehozása nem új számozott GalaxyClass fejlesztési lépés.
