@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra) és az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra) lezárult. A következő munkacsomag az 597 tréningmotor, loss, optimizer és metrikák.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra) és az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) lezárult. A következő munkacsomag az 598, a TensorBoard és a tartós tréningmonitorozás.
 
 ## Komponensek és dokumentált eredmények
 
@@ -744,7 +744,94 @@ A mintasorrend digestje little-endian uint64 `(splitpozíció, globális index)`
 | `inventory-before.json` és `inventory-after.json` | egyenként 151097 | `99f48960262ecd8f6cf25ec477f0433fb1ca54572f650620a09f7f29db618f29` |
 | `evidence.json` | 1260 | `37c31445e800686320f2c12e576bdfe91a1d5b38e5bcac2af42e7edd0806e930` |
 
-A tréningmotor, a TensorBoard és a tréning CLI a következő munkacsomagok része.
+A tréningmotor az 597-ben lezárult. A TensorBoard és a tréning CLI az 598, illetve az 599 tervezett feladata.
+
+## 597. lépés – Ellenőrzött tréningmotor
+
+Az 59701 rögzítette az interfészeket és az elfogadási feltételeket. Az 59702 a losst és a metrikákat, az 59703 az Adam optimizert és a numerikus ellenőrzéseket, az 59704 a train epochot, az 59705 a validation értékelést valósította meg. Az 59706 szintetikus rendszerintegrációja és az 59707 teljes B szintű ellenőrzése sikeres. Az 59708 a dokumentációs lezárás.
+
+### Publikus API és numerikus szerződés
+
+A [TrainingEngine](../Source/TrainingEngine.py) a változatlan, 6954 tanítható paraméteres GalaxyGNN-t CPU-n, `float32` modellparaméterekkel és bemenetekkel használja. A gráf node feature alakja `(N, 3)`, a metaadaté `(B, 4)`, a címke `long` típusú `(B,)`, értéktartománya 0–9. A motor ellenőrzi a batch gráf- és élindexeit, a mintaszámot és azt, hogy minden gráfhoz tartozik node. Egyetlen mintából álló batch is érvényes. A CE nyers, véges CPU `float32` `(B, 10)` logitsból számolódik.
+
+| API | Mezők és szerződés |
+|---|---|
+| `LossSpec(class_weights: tuple[float, ...] \| None = None)` | A baseline súlyozatlan. A megadott tuple tíz pozitív, véges értéket tartalmaz, amelyek `float32`-re konvertálva is pozitívak és végesek. A train eredet biztosítása a hívó felelőssége. |
+| `BatchLossStats` | `cross_entropies: tuple[float, ...]`, `target_weights: tuple[float, ...] \| None`, mintasorrendben. |
+| `compute_batch_loss(logits: Tensor, labels: Tensor, spec: LossSpec = LossSpec()) -> BatchLoss` | A `BatchLoss` mezői `objective: Tensor` és `stats: BatchLossStats`. Az objective differenciálható, a mintastatisztikák leválasztottak. |
+| `LossAggregator(spec: LossSpec = LossSpec())` | `update(stats: BatchLossStats) -> None`, `result() -> LossResult`. Az elfogadott minták sorrendjében, 64 bites lebegőpontos pontossággal összesít. |
+| `LossResult` | `cross_entropy: LossTotal`, `weighted_objective: LossTotal \| None`. A `LossTotal` mezői `numerator: float`, `denominator: float`, a `value: float` tulajdonság a hányados. A CE számlálója a mintánkénti CE-k összege, nevezője a mintaszám. A súlyozott összeg nevezője a targetekhez tartozó súlyok összege. |
+| `ClassificationAggregator()` | `update(logits: Tensor, labels: Tensor) -> None`, `update_predictions(predictions: Tensor, labels: Tensor) -> None`, `result() -> ClassificationMetrics`. A címke és az argmax-predikció párok egész számlálóit összesíti. |
+| `ClassificationMetrics` | `confusion_matrix: tuple[tuple[int, ...], ...]`, `accuracy: MetricValue`, `per_class: tuple[ClassMetrics, ...]`, `macro_f1: MetricValue`, `balanced_accuracy: MetricValue`. A 10×10 mátrix sora a valódi, oszlopa a prediktált osztály. |
+| `AdamConfig(lr: float, eps: float = 1e-8, weight_decay: float = 0.0, betas: tuple[float, float] = (0.9, 0.999))` | Explicit, pozitív és véges `lr` és `eps`, nemnegatív véges `weight_decay`, két véges `beta` a [0, 1) tartományban. A validált számokat Python `float` típusra alakítja. |
+| `make_adam(model, config: AdamConfig) -> Adam` | Véges, sűrű CPU `float32` modellparamétereket ellenőriz, és az Adamnek csak a trainable paramétereket adja át. |
+| `validate_optimizer_parameters(model, optimizer)` | A név–paraméter párok tuple-jét adja vissza. Objektumazonosság alapján ellenőrzi a legalább egy trainable paramétert és a pontos lefedettséget. A hiányzó, idegen, duplikált vagy fagyasztott optimizerparaméter hibát okoz. |
+| `prepare_gradients(model, optimizer, *, max_grad_norm=None) -> float` | Minden aktív paraméterhez jelen lévő, sűrű, azonos alakú, dtype-ú és device-ú, véges gradient szükséges. A nulla gradient érvényes. A globális L2 norma `float64` akkumulációval készül. Pozitív véges küszöb fölött közös tényezővel skáláz, és újra ellenőrzi a gradienseket és a normát. A visszatérési érték a clipping előtti norma. |
+| `validate_optimizer_step(model, optimizer)` | A sikeresen visszatért lépés után ellenőrzi a modellparamétereket, az Adam-csoportok numerikus konfigurációját és a beágyazott lebegőpontos állapotot, ideértve a `step`, `exp_avg` és `exp_avg_sq` mezőket. |
+| `SplitResult` | `split: str`, `coverage: Coverage`, `cache_activity: CacheActivity`, `loss: LossResult`, `metrics: ClassificationMetrics`. Az `accepted_samples` és `accepted_batches` egész tulajdonságok a lefedettségből származnak. |
+| `EpochResult` | `epoch`, `initial_global_step`, `next_global_step` és `optimizer_steps` típusa `int`. A `train` mező `SplitResult`. A `grad_norm_last`, `grad_norm_mean` és `grad_norm_max` clipping előtti `float` értékek. |
+
+A `ClassMetrics` mezői `precision`, `recall` és `f1` (`MetricValue`), valamint `support: int`. A `MetricValue` mezői `value: float` és `valid: bool`. Nulla nevező esetén az érték 0 és az érvényességi jelző hamis. Az accuracy a helyes predikciók aránya, a macro F1 mind a tíz osztály F1-ének átlaga, a balanced accuracy a ténylegesen jelen lévő valódi osztályok recall-átlaga. Az eredményrekordok és a leválasztott statisztikák változtathatatlanok. A `BatchLoss.objective` ennek részeként továbbra is autogradot használó tenzor.
+
+```python
+train_epoch(
+    model: nn.Module, loader: TrainingLoaders, optimizer: Optimizer,
+    loss_spec: LossSpec, device: torch.device, epoch: int, global_step: int,
+    *, max_grad_norm: float | None = None,
+) -> EpochResult
+
+evaluate_split(
+    model: nn.Module, loader: TrainingLoaders,
+    loss_spec: LossSpec, device: torch.device,
+) -> SplitResult
+```
+
+A hívó kezeli a modell, az optimizer és a hitelesített adatkontextus életciklusát. A train módot a motor állítja be. A batch ellenőrzése után a forward, loss, backward, gradient-ellenőrzés és optimizerlépés következik. A motor az utóellenőrzés után fogadja el az eredeti deliveryt, az aggregáció a súlyfrissítés előtti forward alapján történik. Az `epoch` és `global_step` nemnegatív egész, a következő `global_step` az induló érték és a sikeresen elfogadott train batchek számának összege. A train és validation az eredeti batchet a következő iteratorlépés előtt fogadja el. Sikeres eredményhez kimerített iterator, sikeres `finish()`, teljes, egyedi lefedettség és egyező számlálók szükségesek.
+
+A validation `eval` módban, `torch.no_grad()` alatt fut. A kezdeti és záró állapotot független pillanatképpel ellenőrzi minden regisztrált paraméterre és bufferre, a nem perzisztens bufferekre is. A modell `eval` módban marad, a következő train epoch visszaállítja a train módot. A validationnek nincs optimizer- vagy global-step művelete, a gradienseket érintetlenül hagyja. A prediktív útvonal csak train és validation splitet használ. A preflight adminisztratív test-inventory ellenőrzése megengedett.
+
+A hiba és a `KeyboardInterrupt` továbbterjed, a menet lezárul, és nincs sikeres epocheredmény. A cleanup során fellépő másodlagos hiba mellett az eredeti kivétel megmarad. Egy már végrehajtott optimizerlépés után a memóriabeli állapot módosult maradhat. Az automatikus rollback és a tartós helyreállítás az 599-hez tartozik.
+
+### 59706 szintetikus rendszerintegráció
+
+A fixture 8 soros HDF5-ből, kanonikus és quality split/preprocessing artefaktumokból, quality manifestből, batch ledgerből és független SHA-256 referenciából állt. A V2 cache 6 quality gráfot tárolt 4 batchben. A train 3 gráfot kapott két tárolási batchből, a validation 1 gráfot egy batchből, a test 2 gráfot egy batchből. A valódi preflight, hitelesített batch-loader, dataset, LRU és DataLoader két teljes train és validation epochot szolgált ki ugyanannak a GalaxyGNN-nek és Adam optimizernek. A train loader mindkét epochban 2 és 1 mintás batchet adott. A `global_step` 5 → 7 → 9 volt.
+
+Az A konfiguráció súlyozatlan, clipping nélkül. A B konfiguráció szintetikus train címkékből képzett `1 / (darabszám + 1)` súlyokat és 0,05 clippingküszöböt használt. Az A futásban 2544 paraméterérték változott, a maximális abszolút eltérés 0,040066. A B futásban 2551 érték változott, a maximum 0,040110 volt.
+
+| Konfiguráció | Epoch | Split | Minta / batch | Global step | CE | Súlyozott objective | Accuracy | Macro F1 | Balanced accuracy |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| A | 0 | train | 3 / 2 | 5 → 7 | 2,188314 | — | 0 | 0 | 0 |
+| A | 0 | validation | 1 / 1 | 7 → 7 | 2,471474 | — | 0 | 0 | 0 |
+| A | 1 | train | 3 / 2 | 7 → 9 | 1,953691 | — | 1 | 0,300000 | 1 |
+| A | 1 | validation | 1 / 1 | 9 → 9 | 2,539926 | — | 0 | 0 | 0 |
+| B | 0 | train | 3 / 2 | 5 → 7 | 2,188319 | 2,188319 | 0 | 0 | 0 |
+| B | 0 | validation | 1 / 1 | 7 → 7 | 2,471020 | 2,471020 | 0 | 0 | 0 |
+| B | 1 | train | 3 / 2 | 7 → 9 | 1,953384 | 1,953384 | 0,666667 | 0,166667 | 0,666667 |
+| B | 1 | validation | 1 / 1 | 9 → 9 | 2,539575 | 2,539575 | 0 | 0 | 0 |
+
+Az aggregált súlyozott és súlyozatlan loss a B konfigurációban ugyanazt az értéket adta, mert a train targetek súlya megegyezett, a validation pedig egyetlen mintából állt. A külön számlálók és nevezők ellenőrzése sikerült. Ezek a metrikák kizárólag a szintetikus fixture-re vonatkoznak.
+
+Mind a nyolc menet teljes lefedettséggel zárult, a confusion matrix és a support összege egyezett az elfogadott mintaszámmal. A validation megőrizte a modellparamétereket, buffereket, meglévő gradienseket és az Adam-állapotot. Az egyszálas friss ismétlésekben a mintasorrend, a lépések, a numerikus eredmények és a modell- és Adam-tenzorok pontosan egyeztek. A `full_batch_hash=False` próba kizárta a test datasetet, loadert, gráfdeszerializációt és prediktív feldolgozást. A train epochonként egy cache-találatot és két sikeres betöltést adott, a validation az első epochban egy betöltést, a másodikban egy találatot. A még nem cache-elt train batch hash-hibája, a nem véges logits és az injektált validation `KeyboardInterrupt` megszakította az érintett menetet, sikeres eredmény nélkül. A writer lock a kontextus lezárása után mindhárom esetben újra megszerezhető volt. A sikeres futásokban 28 szintetikus bemeneti fájl mérete és SHA-256 értéke egyezett.
+
+### 59707 teljes regresszió és bizonyítékok
+
+Python 3.13.7 és pytest 9.2.0 alatt 1259 teszt gyűlt össze, 1256 sikeres, 3 skip, 0 failed, 0 error, 0 xfailed és 0 xpassed eredménnyel. A pytest-futásidő 763,01 s, a teljes eltelt idő 765,24 s, az exit code 0. Mind a 214 tréningmotor-teszt sikeres (45 loss/metrika, 70 optimizer, 58 train, 36 validation, 5 rendszerintegráció). Az 59605-höz képest 214-gyel nőtt a begyűjtött és sikeres tesztek száma. A három skip oka továbbra is a Windows szimbolikuslink-létrehozási jogosultsága (`WinError 1314`).
+
+A 375 figyelmeztetésből 1 a PyTorch `torch.jit.script` kivezetéséről, 374 a PyG `typing._eval_type` hívásáról szólt. A 154 új előfordulás a már ismert PyG kategóriába esett. Ez jövőbeli Python 3.15-kompatibilitási kérdés, a jelenlegi futás sikeres. A célzott diff az 596 lezárásától az 59707-ig hat új követett fájlt mutatott, összesen +2136 / −0 sorral. A GalaxyGNN architektúrája és az adatbetöltési, illetve hitelesítési infrastruktúra Git-objektumai egyeztek.
+
+A helyi bizonyítékkönyvtárak `.venv/PRIVATE_EVIDENCE/` és `.venv/PRIVATE_EVIDENCE/`. A fenti szintetikus mérések az 59706-ból származnak. Az 59708 során az inventár és a hivatkozott fájlok mérete és SHA-256 értéke egyezett a korábban rögzített értékekkel.
+
+| Lépés és fájl | Bájt | SHA-256 |
+|---|---:|---|
+| 59706 `integration-results.json` | 12860 | `35d71e7c35190bc61ca3e94dcd62150f211eabb0cd29c65f1bbe3828a629cd9b` |
+| 59707 `pytest.log` | 11662 | `1a569069e6cb633124b696e06d8063ce70cdebb3d422740df07c37cd613fe9cf` |
+| 59707 `execution.json` | 660 | `9237b94585ce762ecca8abfba48b28c5c13cf45302bfa2be743828a3b5ffa1a9` |
+| 59707 `summary.json` | 2860 | `0c1a1fd1ed4915ea9863fa50fac82e4be84a5f4e99681f71ef830c1f061ada50` |
+| 59707 `warnings-and-skips.json` | 3163 | `fc93afedbf9b17467d95703d098a74a117a19bc02a68fc921d2c2ac2e6ef1dea` |
+| 59707 `change-review.json` | 5421 | `af4fc0199b769e762844f0167ed6f74b8acf7b022aeeeffd14a5c9ec5271d9f9` |
+| 59707 `evidence-inventory.json` | 1192 | `60c63d1b2b2e8961e7b4a9fa54384f4e0b368e699227a6b24cef07a91cf4d2d6` |
+
+A következő munkacsomag az 598, a TensorBoard és a tartós tréningmonitorozás. A produkciós hyperparaméterek és osztálysúlyozási stratégia, a tanítási sebesség és memóriaigény, a többszálas és checkpoint-resume reprodukálhatóság, valamint a produkciós modellpontosság külön ellenőrzésre vár.
 
 ## Git-rendezés és célzott validációk
 

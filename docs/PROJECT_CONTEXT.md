@@ -42,7 +42,9 @@ A `GalaxyGNN` alapértelmezésben két 64 dimenziós `GCNConv` réteget és `glo
 
 ## Tréning-előkészítés
 
-Az 595 tervezése és az 596 hitelesített tréningadat-infrastruktúrája lezárult. A változatlan produkciós quality V2 cache 17 733 gráfot tartalmaz 711 batchben. Az 59607 csak olvasó próbája 15 072 train és validation mintát fogadott el teljes lefedettséggel. A 6954 paraméteres GalaxyGNN marad a CPU/float32 kiindulópont. A következő munkacsomag az 597 tréningmotor, loss, optimizer és metrikák. [Interfészek, tesztek és adatfogyasztási mérés](DEVELOPMENT_STATUS.md#596-lépés--hitelesített-tréningadat-infrastruktúra)
+Az 595 tervezése és az 596 hitelesített tréningadat-infrastruktúrája lezárult. A változatlan produkciós quality V2 cache 17 733 gráfot tartalmaz 711 batchben. Az 59607 csak olvasó próbája 15 072 train és validation mintát fogadott el teljes lefedettséggel. [Interfészek, tesztek és adatfogyasztási mérés](DEVELOPMENT_STATUS.md#596-lépés--hitelesített-tréningadat-infrastruktúra)
+
+Az 597 tréningmotor lezárult. A változatlan, 6954 tanítható paraméteres GalaxyGNN CPU/`float32` alapon, hitelesített train és validation menetekkel működik. Az Adam numerikus ellenőrzései, a súlyozatlan és opcionálisan súlyozott loss, a teljes splitmetrikák és a validation állapotmegőrzése szintetikus integrációban igazolt. Az 59707 teljes regressziójában 1256 teszt sikerült, 3 ismert Windows-jogosultsági skip mellett, köztük mind a 214 tréningmotor-teszt. A produkciós tanítási teljesítmény és modellpontosság mérése későbbi feladat. A következő munkacsomag az 598, a TensorBoard és a tartós tréningmonitorozás. [Szerződés és mérési bizonyítékok](DEVELOPMENT_STATUS.md#597-lépés--ellenőrzött-tréningmotor)
 
 Nyitott a learning rate, weight decay, Adam vagy AdamW, scheduler, clipping, loader-batchméret, CPU thread-szám, epochlimit, early stopping min_delta és patience, osztálysúlyozás, TensorBoard naplózási gyakoriság és checkpoint retention. A tréningsebesség és a prediktív teljesítmény mérésre vár. A TensorBoard és a resume működését implementáció után kell igazolni. [Elfogadott szerződés](DEVELOPMENT_STATUS.md#595-lépés--véglegesített-tréningarchitektúra)
 
