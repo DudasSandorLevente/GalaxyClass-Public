@@ -32,10 +32,10 @@ Az 584–588. refaktorálási szakasz lezárult.
 590. **Lezárva.** Önálló generálóprogram, célzott auditjavítások és automatizált validáció. [CLI és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-590-lépés--folytatható-v2-gráfcache-cli)
 591. **Lezárva.** Kis mintás Windows-folyamatintegráció, írózár, 13 kényszerített leállítási határpont, öt kézi Ctrl+C próba és resume-integritás. [Audit és teszteredmények](DEVELOPMENT_STATUS.md#befejezett-591-lépés--windows-folyamatintegráció-és-megszakítás)
 592. **Produkció és tartalmi audit lezárva (59201–59205).** A quality V2 cache 711 batch-ben 17 733 gráfot tartalmaz. Az 59206 adminisztratív lezárása a dokumentáció jóváhagyott commitjával válik véglegessé. [Produkciós eredmények](DEVELOPMENT_STATUS.md#592-lépés--produkciós-quality-gráfcache)
-593. **Teljesítve.** A produkciós CLI-validáció mindhárom bizonyítási szintje és a fogyasztói integráció PASS. Az 59308 dokumentáció stagingje, commitja és push-a jóváhagyásra vár. [CLI, eredmény és bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
-594. **Következő, jóváhagyásra vár.** Külső biztonsági mentés és végleges adatállomány-megőrzés. Tervezett hatóköre a validált quality cache, a quality artefaktumok, a hitelesített referenciák, a történeti cache és provenance megőrzési terve, az eredeti E4, valamint a sikeres és sikertelen produkciós futások bizonyítékai. A mentett bájtokat méret és SHA-256 alapján kell ellenőrizni. A hordozható visszaállítás és az azt követő validáció eljárását dokumentálni kell. A mentési struktúra és végrehajtás külön jóváhagyást igényel.
+593. **Lezárva.** A produkciós CLI-validáció mindhárom bizonyítási szintje és a fogyasztói integráció PASS. Az 59308 dokumentáció commitja és push-a teljesült. [CLI, eredmény és bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
+594. **Technikailag teljesítve.** A privát külső mentés, a hitelesített visszatöltés és az 1208 fájlos izolált, funkcionális visszaállítás PASS. Az 59407 dokumentáció Git-adminisztrációja külön jóváhagyásra vár. [Mentési referenciák és restore](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
-A modelltréning külön jóváhagyást igényel.
+A következő tervezett szakasz a modelltréning előkészítése. Minden munkacsomag külön jóváhagyást igényel.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -53,6 +53,14 @@ A PDF 234–243. oldalán dokumentált cél a reprodukálható, újraindítható
 - A többórás teljes generálást csak külön jóváhagyás után indítani. A cache-konfiguráció eltéréseit nem szabad figyelmen kívül hagyni.
 
 ## Modell tanítása és értékelése
+
+Tervezett előkészítés a validált és visszaállítással ellenőrzött adatállományra:
+
+- A tréningkód és modellarchitektúra auditja, a loss, optimizer, learning rate és checkpoint-kezelés ellenőrzése.
+- Reprodukálhatóság és CPU-erőforrások felmérése, az osztályegyensúlytalanság kezelési lehetőségeinek vizsgálata.
+- TensorBoard-alapú élő monitorozás, tartós metrikák és futtatási konfigurációk előkészítése.
+- Kis mintás forward/backward és optimizer smoke test, majd teljes egyepochos teljesítménymérés és rövid kontrollált próba-tréning.
+- Későbbi baseline tréning és modellértékelés. A hyperparaméterek, loss-súlyok, epochdarabszám és tréningstratégia nyitottak.
 
 A PDF 35. és 119. oldala szerint a baseline GalaxyGNN adatfolyama működik, de a modell még nincs betanítva. A funkcionális forward teszt nem bizonyít osztályozási teljesítményt.
 

@@ -1,6 +1,6 @@
 # GalaxyClass – projektkontextus
 
-A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. Az 592. lépésben előállított produkciós quality gráfcache az 593. lépés önálló validációján mindhárom bizonyítási szinten átment. Az 59308 dokumentáció Git-lezárása jóváhagyásra vár. A következő önálló munkacsomag az 594 külső mentés. [Produkciós validáció](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
+A történeti háttér forrása a GalaxyClass_devflow.pdf és a korábbi fejlesztési beszélgetés 514–580. lépése. Az 592-ben előállított teljes `quality_v1` gráfcache az 593 önálló validációján mindhárom bizonyítási szinten átment. Az 59308 lezárása és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton. Az 594 külső mentése bájtszinten és funkcionálisan visszaállítható a jóváhagyott forrásverzióval és a meglévő Python-környezettel. Az 59407 Git-adminisztrációja, majd a modelltréning előkészítése külön jóváhagyásra vár. [Mentés és visszaállítás](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
 ## Cél
 
@@ -48,9 +48,9 @@ A történeti notebook két, osztálycímke szerint rétegzett `train_test_split
 
 ## Helyi adatok és mentések
 
-A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a kanonikus és quality split-artefaktumokra, valamint mindkét gráfcache-re a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. A végleges quality cache és a quality split-artefaktumok külső mentése a 594. lépés feladata.
+A notebook a projekt gyökeréhez viszonyított `Galaxy/Galaxy10_DECals.h5` bemenetet használja. A HDF5-re a `Galaxy/*.h5`, a kanonikus és quality split-artefaktumokra, valamint mindkét gráfcache-re a gyökérhez kötött `/Cache/` Git-ignore szabály vonatkozik. Az 594 visszatöltéssel igazolta a kanonikus HDF5, a split- és preprocessing-artefaktumok, valamint a quality és történeti cache megőrzését. Az izolált példányon az I–II. szint és a fogyasztói integráció PASS. A III. szint az eredeti fizikai példányhoz kötött. A tiszta Python-újratelepítés továbbra is nyitott. [Külső referenciák és restore](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
-A verziókövetett projekt privát GitHub-repositoryban érhető el, a `master` upstreamje `origin/master`. A felhasználó a `c29901c` commitig ellenőrizte a távoli egyezést. Az ignorált helyi fájlokat a GitHub-checkout nem tartalmazza. A két split-artefaktum és a jelenlegi helyi HDF5 rendelkezik felhasználó által visszatöltéssel ellenőrzött Google Drive-mentéssel. Összméretük 2735532554 bájt. [GitHub-integráció](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
+A verziókövetett projekt privát GitHub-repositoryban érhető el, a `master` upstreamje `origin/master`. A GitHub-integráció során a felhasználó a `c29901c` commitnál ellenőrizte a távoli egyezést. Az ignorált helyi fájlokat a GitHub-checkout nem tartalmazza. A két split-artefaktum és a jelenlegi helyi HDF5 rendelkezik felhasználó által visszatöltéssel ellenőrzött Google Drive-mentéssel. Összméretük 2735532554 bájt. [GitHub-integráció](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
 | Helyi fájl | Ellenőrzött méret | SHA-256 |
 |---|---:|---|

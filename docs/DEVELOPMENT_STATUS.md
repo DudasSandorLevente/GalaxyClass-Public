@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) elfogadva, az 59308 dokumentáció Git-lezárása jóváhagyásra vár. A következő munkacsomag az 594 ellenőrzött külső mentés és adatállomány-megőrzés. A mentés és a modelltréning külön jóváhagyást igényel.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az 59201–59205 produkciós és auditmunkacsomagok lezárultak. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció) és az 59308 dokumentáció Git-lezárása teljesült. Az [594 külső mentés és funkcionális visszaállítás](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás) elfogadva, az 59407 dokumentáció Git-adminisztrációja külön jóváhagyásra vár. A következő tervezett szakasz a modelltréning előkészítése.
 
 ## Komponensek és dokumentált eredmények
 
@@ -472,7 +472,7 @@ Az 59205B egyszeri teljes tartalmi audit **8/8 PASS**. Mind a 711 célbatch desz
 
 A teljes quality állomány átlagos csúcsszáma 69,56, a tartomány 14–80. Az átlagos irányított élszám 168,90, a tartomány 22–264. Az átlagos fokszám 2,416. A lokális sűrűség átlaga 0,14815, szórása 0,09249. Az osztályeloszlás 0–9 sorrendben 1081, 1853, 2645, 2027, 334, 2043, 1828, 2627, 1422, 1873. Az egyenlőtlen osztálylétszám későbbi tanítási és értékelési szempont.
 
-Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadategyezés együtt támasztja alá. A tárolt PyG objektumokból a teljes képi eredet és a történeti RNG-állapot nem rekonstruálható. Az egyszeri auditot az 593 önálló produkciós validációja követte. Az 594 ellenőrzött külső mentése még hátravan.
+Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadategyezés együtt támasztja alá. A tárolt PyG objektumokból a teljes képi eredet és a történeti RNG-állapot nem rekonstruálható. Az egyszeri auditot az 593 önálló produkciós validációja, majd az 594 ellenőrzött külső mentése és izolált visszaállítása követte.
 
 ## 593. lépés – Produkciós gráfcache-validáció
 
@@ -485,7 +485,7 @@ Az indexhozzárendelést a rendezett leltár és az egzakt címke- és metaadate
 | 59306 | Tíz elfogadott munkacsomag. Teljes regresszió, Windows CLI- és folyamatközi zártesztek, megszakítási és hard-kill próbák, valamint visszaállítási bizonyítékok. |
 | 59307 | Az eredeti E4 sémahibát követő egyszeri produkciós újrafuttatás tíz elfogadási pontja PASS. |
 | 59307A | Szigorú kompatibilitás az eredeti E4 inventárral. Commit `PRIVATE_HISTORY_REVISION`. |
-| 59308 | Dokumentációs lezárás. A Git-adminisztráció külön jóváhagyásra vár. |
+| 59308 | Dokumentációs lezárás és push teljesült. Commit `PRIVATE_HISTORY_REVISION`. |
 
 ### A validátor futtatása
 
@@ -546,7 +546,7 @@ A globális HDF5-indexkapcsolatot a PyG rekordok sorrendje és a rendezett ledge
 
 ### Hitelesített referenciák és helyi bizonyítékok
 
-A sikeres futás helyi könyvtára `$env:TEMP\GalaxyClass-59307-repeat-f1nh4z_f`. Az `execution.json` a pontos parancsot, időpontokat és folyamatadatokat rögzíti. A `before.json` és az `after.json` a megőrzési pillanatképek. A sikertelen futás könyvtára `$env:TEMP\GalaxyClass-59307-jyqd8j5u`. Ezek helyi ideiglenes bizonyítékok, tartós megőrzésüket az 594 tervezi.
+A sikeres futás helyi könyvtára `$env:TEMP\GalaxyClass-59307-repeat-f1nh4z_f`. Az `execution.json` a pontos parancsot, időpontokat és folyamatadatokat rögzíti. A `before.json` és az `after.json` a megőrzési pillanatképek. A sikertelen futás könyvtára `$env:TEMP\GalaxyClass-59307-jyqd8j5u`. Mindkét futás eredeti bájtjai szerepelnek az 594 validációs bizonyítékarchívumában.
 
 | Referencia | Méret, bájt | SHA-256 |
 |---|---:|---|
@@ -559,6 +559,74 @@ A sikeres futás helyi könyvtára `$env:TEMP\GalaxyClass-59307-repeat-f1nh4z_f`
 | Sikeres `stdout.json` | 120 142 | `a6c1272d4ab338023de77dce614c00e3a8686ab386b947aa36bc53aad0b2f9ae` |
 | Sikeres `stderr.log` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | Eredeti FAIL `report.json` | 11 780 | `64af6448445eb88779d71d08d28e33377fa1e9c1613bf8b91169efe048dd686f` |
+
+## 594. lépés – Ellenőrzött külső mentés és izolált visszaállítás
+
+| Lépés | Elfogadott eredmény |
+|---|---|
+| 59401 | Kiindulási, csak olvasási audit. 1050 kötelező fájl, 2 856 854 932 bájt és 158 ajánlott bizonyítékfájl, 1 056 556 bájt. A teljes restore 1208 fájl, 2 857 911 488 bájt. Az önálló E3 inventár független hitelesítéshez nem áll rendelkezésre. |
+| 59402 | Öt ZIP, három adminisztratív fájl, három korábbi kanonikus mentés újrafelhasználása. Független SHA-256 referenciák és zárt fájllistás, manifestvezérelt restore. A hordozható tartalmi azonosság és az E4 fizikai folytonosság külön ellenőrzés. |
+| 59403 | Az öt ZIP mind az 1205 tagja, összesen 122 378 934 bájt logikai tartalom, teljes SHA-256 visszaolvasással PASS. A nyolcfájlos készlet 120 845 211 bájt. A Windows útvonal- és handle-statmezők eltérő reprezentációja miatt az első harness-próba megállt. Az azonosság-ellenőrzés javítása után 21 szintetikus próba sikerült. A symlink-próbát `WinError 1314` blokkolta. 1276 megőrzési bejegyzés egyezett. A végleges harness 23,89 s alatt futott le. |
+| 59404 | A felhasználó igazolta a nyolc fájl feltöltését a privát Google Drive-mappába. A feltöltés előtti méret- és hash-ellenőrzés 8/8 PASS. A Drive-műveletet a felhasználó végezte. |
+| 59405 | A felhasználó által letöltött 11 fájl 2 856 377 765 bájt. Mind a 11 teljes SHA-256 értéke és az öt ZIP 1205 tagja egyezett. A három korábbi kanonikus mentés újrafelhasználható. A letöltött HDF5 streaming hashművelete 5,98 s, a végleges futás 33,08 s. A fizikai elkülönülés, 1276 megőrzési bejegyzés és 75 fizikai Ctrl+C bizonyíték ellenőrzése sikeres. |
+| 59406 | Izolált funkcionális visszaállítás 10/10 PASS. 1208 új fizikai fájlpéldány, 2 857 911 488 bájt, teljes SHA-256 ellenőrzéssel. Kizárólag a hitelesített letöltések szolgáltak adatbemenetként. |
+| 59407 | A technikai célok teljesültek, a dokumentáció elkészült. A staging, commit és push külön jóváhagyásra vár. |
+
+Az első 59405 futás a hiteles hashlista sorrendjére tett téves feltételezésnél állt meg. A javított ellenőrzés a hét pontos fájlnév–hash párt veti össze, sorrendtől függetlenül. Az első FAIL jelentés megmaradt. A helyi ellenőrzés bájtazonosságot és fizikai elkülönülést igazol. A hálózati eredet a felhasználó által igazolt letöltésen alapul.
+
+### Külső állományok és hitelesített referenciák
+
+Az új privát Drive-könyvtár `PRIVATE_BACKUP/`. A kanonikus split és preprocessing mentés helye `PRIVATE_BACKUP/splits/`, a kanonikus HDF5-é `PRIVATE_BACKUP/`. A három kanonikus fájl együttesen 2 735 532 554 bájt. A teljes SHA-256 referenciák a kanonikus split-artefaktumoknál és az 593 referenciatáblájában is szerepelnek. [Kanonikus split-artefaktumok](PROJECT_CONTEXT.md#helyi-adatok-és-mentések)
+
+| Külső fájl | Méret, bájt | SHA-256 |
+|---|---:|---|
+| `quality_graph_cache.zip` | 83 587 863 | `354ce3792b257e668439e94ee49949e0284f92f9bc878b91c4aeddbc9fe84848` |
+| `historical_graph_cache.zip` | 35 961 065 | `b0a617ad1a719346be4a7e0992c5ea2f1f9465c8943ce3e69aa2c5642ba478eb` |
+| `quality_artifacts.zip` | 268 359 | `06a1fbd6114de12adb36f4a6ce183fd38feed8cf2ff5e0405b54e39052ac6d32` |
+| `validation_evidence.zip` | 350 555 | `f838a8f4f55ba94636d0a3ba2c9116a4df8796af9978ec78e65d328c863a74d4` |
+| `regression_evidence.zip` | 317 117 | `845b2492449e4638410e1d43e98c399a639efadafd23bd1d09355f58f3ceb516` |
+| `backup_manifest.json` | 356 238 | `c54ece5af2debf0ec5f166d856b3a45d3611dda1085150e6e4f2241a5e95c5e6` |
+| `RESTORE.md` | 3 399 | `ca9ec695e755e4fbefad68b1da6b99f3135fcfdde7f091573a90ed04e9c0caa3` |
+| `SHA256SUMS.txt` | 615 | `9c22e522d36bb83631d8222527fb363965c3da231d48d9db265abfd2ba90520a` |
+
+A készlet forráscommitja `PRIVATE_HISTORY_REVISION`. A manifest `pending` mezői a csomag létrehozásakor fennálló állapotot rögzítik újraírás nélkül. A helyi készlet a repository alatti `privát helyi mentési hely`, a független eredeti hashlista a `.venv/backup59403-work-20261202/independent-hashes.json`, a letöltések gyökere a `.venv/PRIVATE_BACKUP-20261202`.
+
+### Izolált restore és validáció
+
+A restore gyökere `privát helyreállítási gyökér`. A 18 végrehajtott szintetikus biztonsági próba PASS. A külön symlink-próbát `WinError 1314` blokkolta. A teljes inventár és mindkét visszaállított üres lockfájl ellenőrzése után egyetlen önálló Windows validátorfolyamat futott, PID `8676`, tényleges exit `0`. Minden feloldott adatútvonal az izolált gyökér alá esett, beleértve a kanonikus HDF5 és split fájlokat.
+
+Az elmentett `cli-command.json` parancsa hordozható változókkal, a rögzített repository-verzió gyökeréből. A tényleges `$restoreRoot` a fenti adatgyökér abszolút útvonala volt. A tényleges jelentés az alábbi 59406 bizonyítékkönyvtár `validator-report.json` fájlja. Új futás csak külön jóváhagyással, új jelentéscélra mehet.
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B -m scripts.validate_graph_cache `
+    --root $restoreRoot `
+    --references 'references/quality_v1.production.json' `
+    --cache-dir 'Cache/graphs_v2_quality_v1' `
+    --quality-dir 'Cache/splits/quality_v1' `
+    --historical-cache-dir 'Cache/graphs_v2' `
+    --report-file $newRestoreReport
+```
+
+`result=PASS`, `full_cache_accepted=true`. A `quality_content`, `historical_comparison` és `consumer_integration` PASS, a `physical_continuity` elvárt állapota `NOT_REQUESTED`. A stdout pontosan egy teljes JSON-t tartalmazott, szemantikailag egyezően a publikált jelentéssel. Az eredeti E4 az eredeti fizikai példány bizonyítéka maradt.
+
+Train 12 413 gráf / 497 batch, validation 2659 / 107, test 2661 / 107. Összesen 17 733 / 711, ebből migrált 7625 / 305 és generált 10 108 / 406. Batchadat 82 435 321 bájt, teljes quality cache 83 464 445 bájt. A teljes tartalmi statisztika, provenance, split-fingerprint és fogyasztói eredmény mező szerint egyezett az eredeti 59307 jelentéssel. Mind a 7625 migrált gráf metaadatokon kívüli mezője egyezett a történeti példánnyal. Lazy, eager/lazy, LRU, sampler, DataLoader és CPU GalaxyGNN integráció PASS. A `(4, 10)` logits véges volt, a modellparaméterek, bufferek és a CPU RNG megmaradtak.
+
+Restore és első visszaolvasás 28,76 s, CLI 35,51 s, validáció utáni teljes restore-inventár 8,88 s. A letöltött HDF5 előzetes hashművelete 6,06 s, másolása egyidejű hash-ellenőrzéssel 7,71 s. A teljes harness 99,98 s, a validátor mintavételezett RSS-maximuma 464 048 128 bájt. Egyezett mind az 1276 védett bejegyzés, a 75 fizikai Ctrl+C bizonyíték, a 11 letöltés és az 1208 visszaállított fájl. Mind a négy cache-zár újra megszerezhető volt. A korábbi PASS és FAIL bizonyítékok megmaradtak.
+
+### Helyi utóellenőrzési bizonyítékok
+
+Az alábbi útvonalak a repository gyökeréhez relatívak. Az 59405 és 59406 bizonyítékai az eredeti nyolcfájlos Drive-készlet elkészülte után keletkeztek, jelenleg helyben vannak. A helyi letöltések, a restore-példány és a bizonyítékok külön jóváhagyásig megőrzendők.
+
+| Helyi fájl | Méret, bájt | SHA-256 |
+|---|---:|---|
+| `privát mentési jelentés` | 7 856 | `cac31c20f8d6c70b0eefa934d44fd1cdb866e6373ee2dd57602c9b2f2b969e23` |
+| `privát mentési jelentés` | 5 864 | `31b162160d2318ca5add58762c3129df70f829d3e98ed7d5c68ac64136596dd8` |
+| `privát helyreállítási bizonyíték` | 13 659 | `5e00826cfbbce485a9013a8593144dd7bdb8e99e593b475708a2da7366bd30b4` |
+| `privát validálási bizonyíték` | 120 151 | `636996bbfb4cd1bfc5c0982b343a803a2f20d8f22abfdd606b6ecd5b4e46e216` |
+| `privát validálási standard kimenet` | 120 152 | `fa80e066765ce65245a8d9d2eea6b4d1a8c08efe4f8551aeacf567ec0fe0e2f2` |
+| `privát validálási hibakimenet` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+A restore a mentés bájt- és funkcionális azonosságát igazolja a rögzített forrásverzióval és a meglévő Python-környezettel. A fizikai fájlazonosság megőrzése az eredeti példány saját bizonyítási szintje. A független E3-hitelesítés, a történeti pixel- és RNG-szintű újraelőállítás, a tiszta Python-újratelepítés, a teljes gép katasztrófa utáni helyreállítása és a modell tanítási teljesítménye kívül esik az igazolt hatókörön. Az RSS-mérés mintavételezett.
 
 ## Git-rendezés és célzott validációk
 
