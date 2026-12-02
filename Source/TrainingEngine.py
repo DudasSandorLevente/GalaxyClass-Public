@@ -1,5 +1,6 @@
 """Numerical components for CPU GalaxyGNN classification."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import math
 from numbers import Real
@@ -7,6 +8,7 @@ from numbers import Real
 import torch
 from torch import Tensor
 from torch.nn.functional import cross_entropy
+from torch.optim import Adam
 
 
 _CLASSES = 10
@@ -19,6 +21,152 @@ def _finite_real(value):
         return math.isfinite(value)
     except OverflowError:
         return False
+
+
+@dataclass(frozen=True)
+class AdamConfig:
+    """CPU Adam settings with an explicit learning rate."""
+
+    lr: float
+    eps: float = 1e-8
+    weight_decay: float = 0.0
+    betas: tuple[float, float] = (0.9, 0.999)
+
+    def __post_init__(self):
+        for name in ("lr", "eps", "weight_decay"):
+            value = getattr(self, name)
+            if not _finite_real(value) or value < 0 or (name != "weight_decay" and value == 0):
+                raise ValueError(f"Invalid Adam {name}")
+            converted = float(value)
+            if name != "weight_decay" and converted == 0:
+                raise ValueError(f"Invalid Adam {name}")
+            object.__setattr__(self, name, converted)
+        if not isinstance(self.betas, tuple) or len(self.betas) != 2 or not all(
+            _finite_real(beta) and 0 <= beta < 1 for beta in self.betas
+        ):
+            raise ValueError("Adam betas must be a tuple of two finite values in [0, 1)")
+        betas = tuple(float(beta) for beta in self.betas)
+        if any(beta >= 1 for beta in betas):
+            raise ValueError("Adam betas must stay below 1 as floats")
+        object.__setattr__(self, "betas", betas)
+
+
+def _active_parameters(model):
+    active = {id(parameter): (name, parameter)
+              for name, parameter in model.named_parameters() if parameter.requires_grad}
+    if not active:
+        raise ValueError("Optimizer requires at least one trainable model parameter")
+    return active
+
+
+def _check_model_parameters(model, phase):
+    for name, parameter in model.named_parameters():
+        if parameter.device.type != "cpu" or parameter.dtype != torch.float32:
+            raise ValueError(f"{phase}: parameter {name} must be CPU float32")
+        if parameter.layout != torch.strided or not bool(torch.isfinite(parameter.detach()).all()):
+            raise ValueError(f"{phase}: parameter {name} must be dense and finite")
+
+
+def make_adam(model, config: AdamConfig) -> Adam:
+    """Create Adam over the model's active, validated parameters."""
+    if not isinstance(config, AdamConfig):
+        raise TypeError("Expected an AdamConfig")
+    active = _active_parameters(model)
+    _check_model_parameters(model, "Adam initialization")
+    return Adam(
+        [parameter for _, parameter in active.values()],
+        lr=config.lr,
+        eps=config.eps,
+        weight_decay=config.weight_decay,
+        betas=config.betas,
+    )
+
+
+def validate_optimizer_parameters(model, optimizer):
+    """Return named trainable parameters after checking optimizer membership by identity."""
+    active = _active_parameters(model)
+    names = {id(parameter): name for name, parameter in model.named_parameters()}
+    seen = set()
+    for group in optimizer.param_groups:
+        for parameter in group["params"]:
+            identity = id(parameter)
+            if identity not in names:
+                raise ValueError("Optimizer contains a foreign parameter")
+            if identity not in active:
+                raise ValueError(f"Optimizer contains frozen parameter {names[identity]}")
+            if identity in seen:
+                raise ValueError(f"Optimizer contains duplicate parameter {names[identity]}")
+            seen.add(identity)
+    missing = [name for identity, (name, _) in active.items() if identity not in seen]
+    if missing:
+        raise ValueError(f"Optimizer is missing parameters: {', '.join(missing)}")
+    return tuple(active.values())
+
+
+def _gradient_norm(parameters, phase):
+    squares = []
+    for name, parameter in parameters:
+        gradient = parameter.grad
+        if gradient is None:
+            raise ValueError(f"{phase}: missing gradient for {name}")
+        if gradient.layout != torch.strided:
+            raise ValueError(f"{phase}: unsupported gradient layout for {name}")
+        if (gradient.shape, gradient.dtype, gradient.device) != (
+            parameter.shape, parameter.dtype, parameter.device
+        ):
+            raise ValueError(f"{phase}: gradient shape, dtype or device mismatch for {name}")
+        if not bool(torch.isfinite(gradient).all()):
+            raise ValueError(f"{phase}: non-finite gradient for {name}")
+        squares.append(gradient.detach().double().square().sum().item())
+    norm = math.sqrt(math.fsum(squares))
+    if not math.isfinite(norm):
+        raise ValueError(f"{phase}: non-finite global gradient norm")
+    return norm
+
+
+@torch.no_grad()
+def prepare_gradients(model, optimizer, *, max_grad_norm=None) -> float:
+    """Validate gradients, optionally clip in place and return the pre-clip L2 norm."""
+    if max_grad_norm is not None and (not _finite_real(max_grad_norm) or max_grad_norm <= 0):
+        raise ValueError("max_grad_norm must be positive and finite or None")
+    parameters = validate_optimizer_parameters(model, optimizer)
+    norm = _gradient_norm(parameters, "After backward")
+    if max_grad_norm is not None and norm > max_grad_norm:
+        scale = max_grad_norm / norm
+        for _, parameter in parameters:
+            gradient = parameter.grad
+            gradient.copy_(gradient.double().mul_(scale))
+        clipped = _gradient_norm(parameters, "After clipping")
+        if clipped > max_grad_norm and not math.isclose(clipped, max_grad_norm, rel_tol=1e-6):
+            raise ValueError("After clipping: global gradient norm exceeds max_grad_norm")
+    return norm
+
+
+def _check_optimizer_state(value, path):
+    if isinstance(value, Tensor):
+        if value.is_floating_point() and not bool(torch.isfinite(value.detach()).all()):
+            raise ValueError(f"After optimizer step: non-finite state at {path}")
+    elif isinstance(value, Mapping):
+        for key, item in value.items():
+            _check_optimizer_state(item, f"{path}.{key}")
+    elif isinstance(value, (tuple, list)):
+        for index, item in enumerate(value):
+            _check_optimizer_state(item, f"{path}[{index}]")
+    elif isinstance(value, Real) and not isinstance(value, int) and not _finite_real(value):
+        raise ValueError(f"After optimizer step: non-finite state at {path}")
+
+
+def validate_optimizer_step(model, optimizer):
+    """Validate a returned Adam step. A failure leaves its in-memory changes in place."""
+    _check_model_parameters(model, "After optimizer step")
+    names = {id(parameter): name for name, parameter in validate_optimizer_parameters(model, optimizer)}
+    for index, group in enumerate(optimizer.param_groups):
+        try:
+            AdamConfig(**{name: group[name] for name in ("lr", "eps", "weight_decay", "betas")})
+        except (KeyError, ValueError) as error:
+            raise ValueError(f"After optimizer step: group {index}: {error}") from error
+    for parameter, state in optimizer.state.items():
+        _check_optimizer_state(state, names.get(id(parameter), "<unknown parameter>"))
 
 
 @dataclass(frozen=True)
