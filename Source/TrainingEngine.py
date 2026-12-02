@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 import math
 from numbers import Real
 
@@ -437,9 +438,7 @@ def _check_delivered_batch(delivered: DeliveredBatch):
         raise ValueError("An edge connects different graphs")
 
 
-def _train_batch(model, delivered, optimizer, loss_spec, max_grad_norm):
-    _check_delivered_batch(delivered)
-    graphs = delivered.graphs
+def _train_batch(graphs, *, model, optimizer, loss_spec, max_grad_norm):
     optimizer.zero_grad(set_to_none=True)
     logits = model(graphs, graphs.metadata)
     loss = compute_batch_loss(logits, graphs.y, loss_spec)
@@ -452,19 +451,29 @@ def _train_batch(model, delivered, optimizer, loss_spec, max_grad_norm):
     return loss.stats, detached_logits.argmax(dim=1), norm
 
 
-def _consume_train_pass(current: EpochPass, model, optimizer, loss_spec, max_grad_norm):
+def _evaluate_batch(graphs, *, model, loss_spec):
+    logits = model(graphs, graphs.metadata)
+    loss = compute_batch_loss(logits, graphs.y, loss_spec)
+    return loss.stats, logits.detach().argmax(dim=1), None
+
+
+def _consume_pass(current: EpochPass, split, loss_spec, process_batch):
     losses = LossAggregator(loss_spec)
     metrics = ClassificationAggregator()
     norms = []
+    batches = 0
     for delivered in current:
-        stats, predictions, norm = _train_batch(model, delivered, optimizer, loss_spec, max_grad_norm)
+        _check_delivered_batch(delivered)
+        stats, predictions, norm = process_batch(delivered.graphs)
         current.accept(delivered)
         losses.update(stats)
         metrics.update_predictions(predictions, delivered.graphs.y)
-        norms.append(norm)
+        batches += 1
+        if norm is not None:
+            norms.append(norm)
     coverage = current.finish()
-    if not norms:
-        raise ValueError("Cannot complete an empty train epoch")
+    if not batches:
+        raise ValueError(f"Cannot complete an empty {split} epoch")
     loss = losses.result()
     classification = metrics.result()
     samples = coverage.accepted_samples
@@ -472,9 +481,35 @@ def _consume_train_pass(current: EpochPass, model, optimizer, loss_spec, max_gra
             or not (samples == coverage.expected_samples == coverage.delivered_samples
                     == coverage.unique_samples == loss.cross_entropy.denominator
                     == sum(map(sum, classification.confusion_matrix)))
-            or coverage.accepted_batches != len(norms)):
-        raise ValueError("Inconsistent train epoch coverage and aggregation")
-    return SplitResult("train", coverage, current.cache_activity, loss, classification), norms
+            or coverage.accepted_batches != batches):
+        raise ValueError(f"Inconsistent {split} epoch coverage and aggregation")
+    return SplitResult(split, coverage, current.cache_activity, loss, classification), norms
+
+
+def _run_pass(pass_context, split, loss_spec, process_batch):
+    failure = None
+    try:
+        with pass_context as current:
+            try:
+                result = _consume_pass(current, split, loss_spec, process_batch)
+            except BaseException as error:
+                failure = error
+                raise
+    except BaseException as cleanup:
+        if failure is not None and cleanup is not failure:
+            failure.add_note(f"{split.capitalize()} pass cleanup also failed: {cleanup!r}")
+            raise failure from None
+        raise
+    if failure is not None:
+        raise failure
+    return result
+
+
+def _check_split_inputs(loss_spec, device):
+    if not isinstance(device, torch.device) or device.type != "cpu":
+        raise ValueError("Training engine device must be a CPU torch.device")
+    if not isinstance(loss_spec, LossSpec):
+        raise TypeError("Expected a LossSpec")
 
 
 def train_epoch(
@@ -494,30 +529,62 @@ def train_epoch(
             raise TypeError(f"{name} must be an int")
         if value < 0:
             raise ValueError(f"{name} must be nonnegative")
-    if not isinstance(device, torch.device) or device.type != "cpu":
-        raise ValueError("Training device must be a CPU torch.device")
-    if not isinstance(loss_spec, LossSpec):
-        raise TypeError("Expected a LossSpec")
+    _check_split_inputs(loss_spec, device)
     _check_max_grad_norm(max_grad_norm)
     validate_optimizer_parameters(model, optimizer)
     _check_model_parameters(model, "Before train epoch")
     _check_optimizer_groups(optimizer, "Before train epoch")
     model.train()
-    failure = None
-    try:
-        with loader.train_epoch(epoch) as current:
-            try:
-                train, norms = _consume_train_pass(current, model, optimizer, loss_spec, max_grad_norm)
-            except BaseException as error:
-                failure = error
-                raise
-    except BaseException as cleanup:
-        if failure is not None and cleanup is not failure:
-            failure.add_note(f"Train pass cleanup also failed: {cleanup!r}")
-            raise failure from None
-        raise
-    if failure is not None:
-        raise failure
+    process_batch = partial(_train_batch, model=model, optimizer=optimizer, loss_spec=loss_spec,
+                            max_grad_norm=max_grad_norm)
+    train, norms = _run_pass(loader.train_epoch(epoch), "train", loss_spec, process_batch)
     steps = len(norms)
     return EpochResult(epoch, global_step, global_step + steps, steps, train,
                        norms[-1], math.fsum(norms) / steps, max(norms))
+
+
+def _named_model_state(model):
+    return {
+        **{("parameter", name): value for name, value in model.named_parameters(remove_duplicate=False)},
+        **{("buffer", name): value for name, value in model.named_buffers(remove_duplicate=False)},
+    }
+
+
+def _snapshot_model_state(model):
+    snapshot = {}
+    for (kind, name), value in _named_model_state(model).items():
+        if kind == "buffer" and (value.is_floating_point() or value.is_complex()):
+            if not bool(torch.isfinite(value).all()):
+                raise ValueError(f"Before validation: buffer {name} must be finite")
+        snapshot[kind, name] = value.detach().clone()
+    return snapshot
+
+
+def _check_model_state_unchanged(model, snapshot):
+    current = _named_model_state(model)
+    if current.keys() != snapshot.keys():
+        raise ValueError("After validation: parameter or buffer names changed")
+    for (kind, name), before in snapshot.items():
+        after = current[kind, name]
+        if ((before.shape, before.dtype, before.device, before.layout)
+                != (after.shape, after.dtype, after.device, after.layout)
+                or not torch.equal(before, after)):
+            raise ValueError(f"After validation: {kind} {name} changed")
+
+
+@torch.no_grad()
+def evaluate_split(
+    model: nn.Module,
+    loader: TrainingLoaders,
+    loss_spec: LossSpec,
+    device: torch.device,
+) -> SplitResult:
+    """Evaluate the authenticated validation split and leave the model in eval mode."""
+    _check_split_inputs(loss_spec, device)
+    _check_model_parameters(model, "Before validation")
+    model.eval()
+    snapshot = _snapshot_model_state(model)
+    process_batch = partial(_evaluate_batch, model=model, loss_spec=loss_spec)
+    result, _ = _run_pass(loader.validation_epoch(), "validation", loss_spec, process_batch)
+    _check_model_state_unchanged(model, snapshot)
+    return result
