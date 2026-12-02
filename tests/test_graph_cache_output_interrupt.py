@@ -64,6 +64,49 @@ raise SystemExit(validator.main(sys.argv[1:]))
     assert not list(paths.root.glob(".graph-audit-*"))
 
 
+def test_windows_interrupt_before_finalizer_handoff(complete):
+    paths, _, _ = complete
+    target = paths.root / "handoff.json"
+    before = audit.inventory(paths.cache_dir), audit.inventory(paths.historical_cache_dir)
+    child = """
+import inspect, sys, _thread
+from scripts import validate_graph_cache as validator
+
+run = getattr(validator, "_run_cli", validator.main)
+lines, first = inspect.getsourcelines(run)
+boundary = first + next(i for i, line in enumerate(lines)
+                        if line.lstrip().startswith("return _finalize_report(") and "paths" in line)
+
+def interrupt_once(frame, event, arg):
+    if frame.f_code is run.__code__:
+        if event == "line" and frame.f_lineno == boundary:
+            sys.settrace(None)
+            _thread.interrupt_main()
+        return interrupt_once
+    return None
+
+sys.settrace(interrupt_once)
+raise SystemExit(validator.main(sys.argv[1:]))
+"""
+    args = [*args_for(paths), "--historical-cache-dir", str(paths.historical_cache_dir),
+            "--report-file", str(target)]
+    process = subprocess.run([sys.executable, "-B", "-c", child, *args],
+                             capture_output=True, text=True, timeout=60)
+    assert not target.exists()
+    assert (process.returncode, bool(process.stdout)) == (130, True), process.stderr
+    report = json.loads(process.stdout)
+    assert (report["exit_code"], report["result"], report["full_cache_accepted"]) == (130, "BLOCKED", False)
+    assert report["checks"] == {"quality_content": "PASS", "historical_comparison": "PASS",
+                                "physical_continuity": "NOT_REQUESTED", "consumer_integration": "PASS"}
+    assert report["errors"][-1]["context"] == {"report_publication": "NOT_ATTEMPTED", "stdout_write_started": False}
+    assert "KeyboardInterrupt" in process.stderr
+    retry = subprocess.run([sys.executable, "-B", str(Path(validator.__file__)), *args],
+                           capture_output=True, text=True, timeout=60)
+    assert retry.returncode == 0 and json.loads(retry.stdout) == json.loads(target.read_bytes()), retry.stderr
+    assert (audit.inventory(paths.cache_dir), audit.inventory(paths.historical_cache_dir)) == before
+    assert not list(paths.root.glob(".graph-audit-*"))
+
+
 @pytest.mark.parametrize(("phase", "stage", "publication", "started"), [
     ("before_publication", "report_finalization", "NOT_ATTEMPTED", False),
     ("during_publication", "report_publication", "UNCONFIRMED", False),
@@ -147,10 +190,17 @@ def test_output_boundary(tmp_path, monkeypatch, capsys, phase, stage, publicatio
             return None
 
         sys.settrace(interrupt_before_return)
+
+    def finalize_only(state, _argv):
+        state.report = report
+        state.publication = "NOT_ATTEMPTED" if paths is not None else "NOT_REQUESTED"
+        return validator._finalize_report(state, paths, timing_start=0)
+
+    monkeypatch.setattr(validator, "_run_cli", finalize_only)
     try:
         with monkeypatch.context() as patch:
             patch.setattr(sys, "stdout", output)
-            code = validator._finalize_report(report, paths, report_requested=paths is not None, timing_start=0)
+            code = validator.main([])
     finally:
         if phase == "complete":
             sys.settrace(prior_trace)
@@ -173,3 +223,108 @@ def test_output_boundary(tmp_path, monkeypatch, capsys, phase, stage, publicatio
     else:
         assert not target.exists()
     assert not list(tmp_path.iterdir() if publication != "PUBLISHED" else tmp_path.glob(".graph-audit-*"))
+
+
+@pytest.mark.parametrize(("phase", "stage", "publication", "started"), [
+    ("parsed", "arguments", "NOT_ATTEMPTED", False),
+    ("initialized", "report_initialization", "NOT_ATTEMPTED", False),
+    ("before_audit", "audit", "NOT_ATTEMPTED", False),
+    ("after_stream", "audit", "NOT_ATTEMPTED", False),
+    ("after_consumer", "audit", "NOT_ATTEMPTED", False),
+    ("context_exit", "input_finalization", "NOT_ATTEMPTED", False),
+    ("locks_released", "input_finalization", "NOT_ATTEMPTED", False),
+    ("audit_accepted", "audit_complete", "NOT_ATTEMPTED", False),
+    ("finalizer_entry", "audit_complete", "NOT_ATTEMPTED", False),
+    ("publication_uncertain", "report_publication", "UNCONFIRMED", False),
+    ("finalizer_return", "stdout_complete", "PUBLISHED", True),
+    ("main_return", "stdout_complete", "PUBLISHED", True),
+    ("process_exit", "stdout_complete", "PUBLISHED", True),
+])
+def test_lifecycle_handoffs(complete, monkeypatch, capsys, phase, stage, publication, started):
+    from scripts import graph_cache_consumer as consumer
+
+    paths, _, _ = complete
+    target = paths.root / "handoff.json"
+    before = audit.inventory(paths.cache_dir), audit.inventory(paths.historical_cache_dir)
+    args = [*args_for(paths), "--historical-cache-dir", str(paths.historical_cache_dir),
+            "--report-file", str(target)]
+    locations = {
+        "parsed": (validator._run_cli, "state.publication = "),
+        "initialized": (validator._run_cli, "paths = None"),
+        "context_exit": (validator.checked_inputs.__wrapped__, "handler.check_source_unchanged()", True),
+        "locks_released": (validator._run_cli, 'state.stage = "audit_complete"'),
+        "audit_accepted": (validator._run_cli, "return _finalize_report(state, paths"),
+        "main_return": (validator.main, "return code"),
+        "process_exit": (validator.main, "raise SystemExit(code)"),
+    }
+    calls = {
+        "before_audit": audit.audit_cache.__code__, "after_stream": consumer.probe_consumers.__code__,
+        "after_consumer": audit.audit_cache.__code__,
+        "finalizer_entry": validator._finalize_report.__code__,
+    }
+    code = calls.get(phase)
+    event = "call"
+    line = None
+    if phase in locations:
+        function, prefix, *last = locations[phase]
+        lines, first = inspect.getsourcelines(function)
+        matches = [i for i, text in enumerate(lines) if text.lstrip().startswith(prefix)]
+        code, event, line = function.__code__, "line", first + matches[-1 if last else 0]
+    if phase == "after_consumer":
+        code = next(item for item in audit.audit_cache.__code__.co_consts
+                    if getattr(item, "co_name", None) == "finish_audit")
+    if phase == "finalizer_return":
+        code, event = validator._finalize_report.__code__, "return"
+
+    triggered = False
+
+    def interrupt():
+        nonlocal triggered
+        triggered = True
+        raise KeyboardInterrupt(f"lifecycle boundary {phase}")
+
+    if phase == "publication_uncertain":
+        publish = reporting.publish_report
+
+        def finish_and_interrupt(*args):
+            publish(*args)
+            interrupt()
+
+        monkeypatch.setattr(reporting, "publish_report", finish_and_interrupt)
+
+    def trace(frame, observed, _arg):
+        if frame.f_code is code:
+            if not triggered and observed == event and (line is None or frame.f_lineno == line):
+                interrupt()
+            return trace
+        return None
+
+    previous = sys.gettrace()
+    sys.settrace(trace)
+    try:
+        if phase == "process_exit":
+            with pytest.raises(SystemExit) as result:
+                validator.main(args, _exit_process=True)
+            exit_code = result.value.code
+        else:
+            exit_code = validator.main(args)
+    finally:
+        sys.settrace(previous)
+
+    output = capsys.readouterr()
+    assert triggered and exit_code == 130
+    stdout = json.loads(output.out)
+    assert f"Interrupted during {stage} (report publication: {publication})" in output.err
+    if started:
+        assert stdout == json.loads(target.read_bytes())
+        assert stdout["result"] == "PASS"
+    else:
+        assert (stdout["result"], stdout["exit_code"], stdout["full_cache_accepted"]) == ("BLOCKED", 130, False)
+        assert stdout["errors"][-1]["context"] == {"report_publication": publication, "stdout_write_started": False}
+        if phase == "publication_uncertain":
+            assert json.loads(target.read_bytes())["result"] == "PASS"
+        else:
+            assert not target.exists()
+        if phase in ("context_exit", "locks_released", "audit_accepted", "finalizer_entry", "publication_uncertain"):
+            assert stdout["checks"]["quality_content"] == stdout["checks"]["consumer_integration"] == "PASS"
+    assert (audit.inventory(paths.cache_dir), audit.inventory(paths.historical_cache_dir)) == before
