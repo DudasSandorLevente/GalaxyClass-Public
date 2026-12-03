@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra) és az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) lezárult. A következő munkacsomag az 598, a TensorBoard és a tartós tréningmonitorozás.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. A következő munkacsomag az 599, a checkpoint, resume és tréning CLI.
 
 ## Komponensek és dokumentált eredmények
 
@@ -744,7 +744,7 @@ A mintasorrend digestje little-endian uint64 `(splitpozíció, globális index)`
 | `inventory-before.json` és `inventory-after.json` | egyenként 151097 | `99f48960262ecd8f6cf25ec477f0433fb1ca54572f650620a09f7f29db618f29` |
 | `evidence.json` | 1260 | `37c31445e800686320f2c12e576bdfe91a1d5b38e5bcac2af42e7edd0806e930` |
 
-A tréningmotor az 597-ben lezárult. A TensorBoard és a tréning CLI az 598, illetve az 599 tervezett feladata.
+A tréningmotor az 597-ben, a TensorBoard-monitorozás az 598-ban lezárult. A tréning CLI az 599 tervezett feladata.
 
 ## 597. lépés – Ellenőrzött tréningmotor
 
@@ -831,7 +831,100 @@ A helyi bizonyítékkönyvtárak `.venv/PRIVATE_EVIDENCE/` és `.venv/PRIVATE_EV
 | 59707 `change-review.json` | 5421 | `af4fc0199b769e762844f0167ed6f74b8acf7b022aeeeffd14a5c9ec5271d9f9` |
 | 59707 `evidence-inventory.json` | 1192 | `60c63d1b2b2e8961e7b4a9fa54384f4e0b368e699227a6b24cef07a91cf4d2d6` |
 
-A következő munkacsomag az 598, a TensorBoard és a tartós tréningmonitorozás. A produkciós hyperparaméterek és osztálysúlyozási stratégia, a tanítási sebesség és memóriaigény, a többszálas és checkpoint-resume reprodukálhatóság, valamint a produkciós modellpontosság külön ellenőrzésre vár.
+Az 598 monitorozás az erre épülő következő lépésben lezárult. A produkciós hyperparaméterek és osztálysúlyozási stratégia, a tanítási sebesség és memóriaigény, a többszálas és checkpoint-resume reprodukálhatóság, valamint a produkciós modellpontosság külön ellenőrzésre vár.
+
+## 598. lépés – Ellenőrzött tréningmonitorozás
+
+Az 59801 read-only audit és API-terv az 59503-ban elfogadott commitponttervre épült. Az 59802 ellenőrzött PyPI wheel-készletből telepítette a TensorBoard 2.22.0-t, a 73 meglévő csomagverzió megőrzésével. Mind az izolált, mind a projektkörnyezetben sikerült a `pip check`, a `SummaryWriter` és az `EventAccumulator` importja, a scalar- és kép-visszaolvasás és az Agg renderelés. A függőségek és az offline eljárás a környezeti dokumentumban szerepelnek. [Környezet](ENVIRONMENT_SETUP.md#tensorboard-kompatibilitás-és-helyi-megjelenítés)
+
+### 59803 metrikarekord és export
+
+A fagyasztott `EpochMetrics` v1 rekord az azonosítókat, az epoch és global step számlálóit, a két split teljes loss- és osztálymetrikáit, confusion matrixait, lefedettségét, cache-aktivitását, gradient normáit és runtime-ját őrzi. Az RSS-maximum a felvett minták maximuma. A szigorú séma ellenőrzi a pontos mezőket és típusokat, a véges számokat, a számlálók, metrikák és mátrix konzisztenciáját. A kanonikus kódolás rendezett kulcsú, kompakt UTF-8 JSON BOM és záró LF nélkül. A dekóder elutasítja a duplikált kulcsokat és a JSON után következő további tartalmat.
+
+```python
+build_epoch_metrics(
+    train: EpochResult, validation: SplitResult, *,
+    run_id: str, attempt_id: str, runtime: EpochRuntime,
+) -> EpochMetrics
+encode_epoch_metrics(record: EpochMetrics) -> bytes
+decode_epoch_metrics(payload: bytes) -> EpochMetrics
+AcceptedEpochEvent(record: EpochMetrics, record_sha256: str, commit_id: str)
+rebuild_metrics_exports(
+    events: Iterable[AcceptedEpochEvent], *, jsonl_path: Path, csv_path: Path,
+) -> None
+```
+
+Az `AcceptedEpochEvent` ellenőrzi a rekord kanonikus SHA-256 értékét. Az 59807 ezt szintetikus commitazonosítókkal próbálta. A teljes train és validation menetekből előállított `EpochMetrics` még előkészített rekord. Az autoritatív elfogadás az 599 checkpoint-commit mutatójához tartozik.
+
+Az explicit elfogadott eseménysor exportja egy teljes rekordot ír JSONL soronként, és egy sort epochonként a rögzített `CSV_COLUMNS` szerinti CSV-be. Mindkét export LF sorvéget használ. Az export egymást követő epochokat és folytonos global stepet követel, több attemptet támogat, és az azonos közvetlen ismétlést egyszer írja ki. Mindkét ideiglenes fájl elkészül a publikálás előtt, a két csere fájlonként atomi. Ha a második csere hibázik, az elfogadott láncból mindkét nézet újraépíthető. A későbbi elsődleges állapot a commitált lánc. [Metrikaséma és CSV-oszlopok](../Source/TrainingMetrics.py)
+
+### 59804–06 monitor, observer és élő telemetria
+
+```python
+MonitorConfig(
+    mode: TensorBoardMode = TensorBoardMode.OPTIONAL,
+    max_queue: int = 10, flush_secs: int = 30, batch_every: int = 25,
+    progress_seconds: float = 5.0, memory_seconds: float = 5.0,
+    console_progress: bool = True,
+)
+open_run_monitor(
+    run_dir: Path, *, run_id: str, attempt_id: str, config: MonitorConfig,
+) -> ContextManager[RunMonitor]
+RunMonitor.measure_epoch(self, epoch: int) -> ContextManager[EpochMeasurement]
+RunMonitor.begin_split(
+    self, split: Literal["train", "validation"], *, expected_samples: int,
+    expected_batches: int,
+) -> ContextManager[SplitMonitor]
+SplitMonitor.observe(self, event: BatchTelemetry) -> None
+SplitMonitor.finish(self, result: SplitResult) -> None
+RunMonitor.publish_accepted_epoch(self, event: AcceptedEpochEvent) -> None
+RunMonitor.flush(self) -> None
+RunMonitor.close(self) -> None
+```
+
+A `train_epoch` és az `evaluate_split` opcionális keyword-only `observer: BatchObserver | None = None` paramétert kapott. A `BatchObserver` típusa `Callable[[BatchTelemetry], None]`. Az immutable, tenzormentes esemény a splitet, epochot, global stepet, batch sorszámot, batch mintaszámot, elvárt batchszámot, `Coverage`-ot, objective-et, CE-t, opcionális súlyozott objective-et, clipping előtti normát és a `step()` előtt kiolvasott csoportonkénti LR-t tartalmazza. A train értesítése a numerikusan ellenőrzött optimizerlépés, a coverage-elfogadás és az aggregálás után, a következő batch előtt fut. A validation epochkontextusát a monitor adja, optimizerstep, gradient norm és LR nélkül.
+
+Az aktív split a teljes engine-eredményt a `finish()` hívásnál egyezteti a megfigyelt lefedettséggel. A külső monoton epochablak a splitközi időt is lefedi. A throughput az elfogadott minták száma osztva az eltelt idővel. A split ETA a hátralévő minták és a mért sebesség hányadosából becsülhető. A `psutil` process RSS-t és elérhető RAM-ot mér bájtban. A konzolos progress és memóriafigyelés időközös, a TensorBoard batch-nézet az első, minden N-edik és az utolsó teljes train batch pontját adja. Hiányzó méréshez hiányzó érték tartozik. A mérési alapértékek produkciós benchmarkra várnak.
+
+A meglévő run gyökerén belül minden új attempt saját `attempts/<attempt_id>/console.log` fájlt és aktív writer esetén `tensorboard/` alkönyvtárat kap. A Disabled mód eseménykönyvtár nélkül validálja az elfogadott eseményeket. Az Optional writerhiba jelzett degradációhoz vezet, a progress és runtime-mérés folytatódhat. A Required writerhiba és a megszakítás továbbterjed. Az async writer hibájánál részleges eventmaradvány lehetséges. Az eventfájlok származtatott nézetek.
+
+| Tengely | Tényleges tagok |
+|---|---|
+| Elfogadott epoch, `epoch/{train,validation}/` | `loss/objective`, `loss/cross_entropy`, opcionális `loss/weighted_objective`, `metrics/{accuracy,macro_f1,balanced_accuracy,confusion_matrix}`, érvényes `metrics/recall/class_0` … `class_9`, `runtime/{seconds,samples_per_second}`, `cache/{hits,misses,successful_loads,failed_loads,hit_ratio}`, `coverage/{samples,batches}` |
+| Elfogadott epoch, közös | `epoch/train/grad_norm/{last,mean,max}`, `epoch/runtime/{seconds,sampled_max_rss_bytes}` |
+| Provisional global step | `step/train/{loss,cross_entropy,weighted_objective,gradient_norm}`, `step/optimizer/lr/group_<n>`, `step/runtime/{samples_per_second,eta_seconds,rss_sampled_bytes,available_ram_bytes}` |
+
+Az epoch-tag stepje az epoch indexe. A confusion matrix képen a sorok a valódi, az oszlopok a prediktált osztályokat jelölik. A provisional batch-adat a sikeres optimizerlépés global stepjét használja, és kívül marad az elfogadott epoch exportján. A monitor önmagában nem hajt végre tartós elfogadást. [Monitor API és tagek](../Source/TrainingRun.py)
+
+### 59807 szintetikus rendszerintegráció
+
+A fixture 11 HDF5-sorból, 9 quality gráfból és 5 tárolási batchből állt. A train 5 mintát kapott `2, 2, 1` méretű batchekben, a validation 2 mintát egy batchben. A két test mintát csak adminisztratív ellenőrzés érintette. Mindkét loss-konfiguráció két teljes epochot futott observer nélkül, Disabled és Required módban. A 6954 paraméteres GalaxyGNN és az Adam állapota, a mintasorrend, a tudományos eredmények, lefedettség, cache-aktivitás és clipping előtti normák pontosan egyeztek. A `global_step` 7 → 10 → 13 volt. A Python, NumPy és Torch CPU RNG és a Torch szálbeállítása megmaradt.
+
+A trainből származó két eltérő target-súlyt a train és validation is használta. A súlyozatlan konfiguráció train CE-je 2,146120 és 1,664161, validation CE-je 1,890179 és 1,304215 volt. A súlyozott konfiguráció train objective-je 2,143182 és 1,676281, validation objective-je 1,868181 és 1,254783 volt. A Required teljes epochidők 61,7–74,9 ms közöttiek, a mintavételezett maximális RSS 453 595 136–465 866 752 bájt között volt. Ezek szintetikus mérések.
+
+A valós TensorBoard visszaolvasás igazolta a 8–13 provisional global stepeket, a 0 és 1 elfogadott epochot és a két split dekódolható mátrixképeit. A rekordhash, a bájtazonos export-újraépítés és a több attempt elkülönítése sikeres volt. Optional batch writerhiba után a tudományos eredmény és az export megmaradt, Required hibánál az eredeti kivétel továbbterjedt. Injektált `KeyboardInterrupt` után az előző epoch exportja változatlan volt, a megszakított epoch provisional pontja megmaradt. Az elfogadott rekord TensorBoard-publikálási hibát követően is exportálható maradt. Mind a 20 szintetikus bemeneti fájl mérete és SHA-256 értéke egyezett, a writer lock felszabadult.
+
+### 59808–09 regresszió, bizonyítékok és lezárás
+
+Az 59808 teljes regressziója a `PRIVATE_HISTORY_REVISION` commiton futott Python 3.13.7 és pytest 9.2.0 alatt. 1458 teszt gyűlt össze, 1455 sikeres, 3 skip, 0 failed, 0 error, 0 xfailed és 0 xpassed eredménnyel. A pytest-futásidő 780,02 s, a teljes eltelt idő 781,96 s, az exit code 0. Mind a 413 tréningmotor- és monitorozási teszt sikeres, beleértve a hét 59807 próbát. Az 59707-hez képest 199-cel több teszt futott sikeresen. A három skip oka változatlanul a Windows szimbolikuslink-létrehozási jogosultsága (`WinError 1314`). A 639 figyelmeztetésből 1 az ismert PyTorch `torch.jit.script`, 638 a PyG `typing._eval_type` kategóriába tartozott. A 264 új előfordulást az 59807 modul adta ugyanabban a PyG kategóriában.
+
+Az 597 lezárása óta a kumulatív implementációs diff 10 fájl, +3031 / −12 sor. A commitlánc, a függőséglista és a célzott bizonyítékok ellenőrzése sikeres. A következő táblázat a fontos helyi bizonyítékokat rögzíti.
+
+| Helyi fájl | Bájt | SHA-256 |
+|---|---:|---|
+| `.venv/PRIVATE_EVIDENCE/wheel-inventory.json` | 2728 | `afe1023ee61cd9c78f476ff35b44c256846d48f768c39084eef8709625c9d71c` |
+| `.venv/PRIVATE_EVIDENCE/project-compatibility.json` | 1218 | `69dd1bd3d60811f91fb196d0d90e445d8ab301338684517fb2596e9af4b3d399` |
+| `.venv/PRIVATE_EVIDENCE/pytest-summary.json` | 697 | `efba19bf878f8f2c07ff31a03cd7c6e03331f92c3424a1826ef335d9739b2ae6` |
+| `.venv/PRIVATE_EVIDENCE/pytest-summary.json` | 734 | `aad08bcb60237794ecb9991d132c35bfaf9037b444ffa12c7f177dc08c4dad47` |
+| `.venv/PRIVATE_EVIDENCE/pytest-summary.json` | 822 | `c9a4dc3c79df3c25d8df2b22409f11ea1d3136d521ff90df7d2c9e9988fadee6` |
+| `.venv/PRIVATE_EVIDENCE/integration-results.json` | 23487 | `ce71f78a2248da14f5790e764ea6fcb7de6a4b9730191b14946a8873e7e45b06` |
+| `.venv/PRIVATE_EVIDENCE/pytest.log` | 12930 | `2303aa2ec1e203a52d9d7d2c9fc82477853c163c20f89dfa8bcbc859527f3214` |
+| `.venv/PRIVATE_EVIDENCE/change-review.json` | 6201 | `71bf94d118c0b28018146045e2bad4550ea531b9983b34472d3fe4b4889afba5` |
+| `.venv/PRIVATE_EVIDENCE/summary.json` | 5541 | `9174119715a5681fce4d5db06a1e22d1c1e3d3eaf2da297670218f1492e64857` |
+
+A teljes regressziós bizonyítékjegyzék a `.venv/PRIVATE_EVIDENCE/evidence-inventory.json` fájlban található.
+
+A következő munkacsomag az 599. Nyitott a tényleges checkpoint-commit tranzakció és checkpoint-resume reprodukálhatóság, a teljes trainer fizikai Windows Ctrl+C próbája és hard kill utáni helyreállítása, a TensorBoard böngészős megjelenítése, a produkciós monitorozási overhead, tanítási sebesség és modellminőség, valamint a tiszta gépes teljes környezet-újratelepítés.
 
 ## Git-rendezés és célzott validációk
 

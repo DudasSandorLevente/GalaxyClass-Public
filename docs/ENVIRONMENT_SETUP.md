@@ -2,10 +2,10 @@
 
 ## Rögzített környezet
 
-Az auditált helyi környezet Windows AMD64 platformon fut, 64 bites CPython 3.13.7 és standard `.venv` használatával. A pip verziója 25.2, a PyTorch buildje `2.15.0+cpu`, a PyTorch Geometric verziója 2.8.1, a scikit-learn verziója 1.9.1.
+Az auditált helyi környezet Windows AMD64 platformon fut, 64 bites CPython 3.13.7 és standard `.venv` használatával. A pip verziója 25.2, a PyTorch buildje `2.15.0+cpu`, a PyTorch Geometric verziója 2.8.1, a scikit-learn verziója 1.9.1. A monitorozás közvetlen függősége a TensorBoard 2.22.0 és a psutil 7.2.2.
 
 - A [requirements.txt](../requirements.txt) a közvetlen forrás-, notebook-, kernel- és tesztfüggőségeket rögzíti.
-- A [teljes verziópillanatkép](../requirements-win-amd64-py313-cpu.freeze.txt) az auditált `.venv` 73 csomagját rögzíti a `pip freeze --all` eredményéből. A wheel-források, a csomagfájlok hashértékei és a feloldási garanciák nem részei a pillanatképnek.
+- A [teljes verziópillanatkép](../requirements-win-amd64-py313-cpu.freeze.txt) a `pip freeze --all` alapján 80 csomagot rögzít. Az 59802 hét csomagot adott hozzá a korábbi 73 verziójának megőrzésével. A teljes freeze verziólista, az 59802 wheel-hashreferenciái külön bizonyítékban szerepelnek.
 
 ## Helyreállítás új munkapéldányban
 
@@ -31,6 +31,30 @@ A VS Code **Python: Select Interpreter** parancsában válaszd a projekt `.venv\
 ```
 
 Az importpróba várt verzióértékei sorrendben `2.15.0+cpu`, `None`, `2.8.1` és `1.9.1`. A `load_metadata_preprocessing()` ellenőrzi a mentett `metadata_preprocessing.joblib` scikit-learn-verzióját, ezért a meglévő artefaktum használatához az 1.9.1-es verzió megőrzése szükséges. A helyi HDF5 és a két split-artefaktum kezelését a [projektkontextus](PROJECT_CONTEXT.md#helyi-adatok-és-mentések) írja le.
+
+## TensorBoard kompatibilitás és helyi megjelenítés
+
+Az 59802 ellenőrzött csomagjai `tensorboard==2.22.0`, `absl-py==2.5.1`, `grpcio==1.86.0`, `Markdown==3.11.4`, `protobuf==7.36.2`, `tensorboard-data-server==0.7.2` és `Werkzeug==3.1.9`. A `psutil==7.2.2` már telepítve volt, és közvetlen függőségként bekerült. A követett requirements és freeze fájlok rögzítik a verziókat.
+
+A felhasználó a hivatalos `https://pypi.org/simple` indexen dry-run feloldást végzett a korábbi freeze constraintjeivel, majd a pontosan kiválasztott hét wheel fájlt letöltötte. A fájlnevek, méretek és SHA-256 értékek egyeztek a független referenciával és a PyPI feloldási tervével. Az izolált probe és a projekt `.venv` ugyanazt a helyi készletet használta, `--no-index --no-deps --no-cache-dir --require-hashes` opciókkal. A parancs az ellenőrzött wheel-készlet és a 73 csomagos kiinduló környezet megléte esetén használható.
+
+```powershell
+$evidence = '.venv/PRIVATE_EVIDENCE'
+.\.venv\Scripts\python.exe -B -m pip --isolated --disable-pip-version-check --no-cache-dir install --no-index --no-deps --require-hashes --find-links "$evidence/wheels" -r "$evidence/offline-pins.txt"
+.\.venv\Scripts\python.exe -B -m pip --disable-pip-version-check check
+.\.venv\Scripts\tensorboard.exe --version
+```
+
+Mindkét környezetben a `pip check` sikeres volt. A `SummaryWriter` és az `EventAccumulator` importja, a scalarok és képek írása, lezárása és visszaolvasása, valamint a headless Agg confusion matrix renderelése igazolt. A CLI 2.22.0-t jelentett TensorFlow nélküli, csökkentett funkciókészlettel. A tiszta gépes teljes újratelepítés külön ellenőrzésre vár.
+
+Egy meglévő attempt helyi megtekintéséhez a logikai run gyökeréből származó tényleges eseménykönyvtárat add meg. Az alábbi parancs loopback címen, a 6006-os porton szolgál ki. A monitor integrációja eventfájl-visszaolvasással igazolt, a böngészős megjelenítés külön ellenőrzésre vár.
+
+```powershell
+$runDir = 'C:\path\to\existing-run'
+$attemptId = 'attempt-id'
+$eventDir = Join-Path $runDir "attempts/$attemptId/tensorboard"
+.\.venv\Scripts\tensorboard.exe --logdir $eventDir --host 127.0.0.1 --port 6006
+```
 
 ## Pytest-futtatások
 
