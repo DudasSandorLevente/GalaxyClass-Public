@@ -13,7 +13,7 @@ from Source.TrainingDecisions import DecisionState, decision_from_primitives, up
 from Source.TrainingEngine import SplitResult
 from Source.TrainingLoaders import CacheActivity
 from Source.TrainingMetrics import AcceptedEpochEvent, decode_epoch_metrics, encode_epoch_metrics
-from Source.TrainingRunStore import TrainingRunStore, _check_path, _publish, read_run
+from Source.TrainingRunStore import TrainingRunStore, _check_path, _publish, _read_resume_evidence, read_run
 
 
 # Fixed v1 records contain only short IDs and references. The metrics allowance
@@ -327,6 +327,9 @@ def _inventory(root, accepted):
                 continue
             try:
                 kind = entry_type(path)
+                if kind == "file" and folder == "state" and path.name.startswith("resume-") and path.suffix == ".json":
+                    _read_resume_evidence(path, root.name)
+                    continue
             except ValueError:
                 kind = None
             if kind == "file" and path.name.startswith(".") and path.suffix == ".tmp":

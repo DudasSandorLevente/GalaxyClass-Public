@@ -14,7 +14,7 @@ from typing import Iterator
 from scripts.graph_cache_integrity import _check_reader_handle, entry_type, read_snapshot
 from scripts.validate_graph_cache import plain_path
 from Source.TrainingConfig import (
-    ResolvedRunConfig, RunManifest, _decode, _encode, _identifier, _path,
+    ResolvedRunConfig, RunManifest, _decode, _digest, _encode, _identifier, _path,
     decode_resolved_run_config, decode_run_manifest,
     encode_resolved_run_config, encode_run_manifest,
 )
@@ -65,6 +65,46 @@ class RunDiagnosis:
     classification: str
     status: RunStatus | None
     detail: str | None = None
+
+
+@dataclass(frozen=True)
+class ResumeEvidence:
+    schema_version: int
+    run_id: str
+    attempt_id: str
+    previous_status: RunStatus
+    head_generation: int
+    head_commit_sha256: str
+
+
+def _resume_evidence_name(attempt_id):
+    _identifier(attempt_id, "attempt_id")
+    return f"resume-{attempt_id}.json"
+
+
+def _check_resume_evidence(evidence):
+    _identifier(evidence.run_id, "run_id")
+    _identifier(evidence.attempt_id, "attempt_id")
+    _check_status(evidence.previous_status)
+    _digest(evidence.head_commit_sha256, "resume HEAD commit")
+    prior = evidence.previous_status
+    if (evidence.schema_version != 1 or evidence.head_generation < 0
+            or prior.run_id != evidence.run_id or prior.state not in {"RUNNING", "INTERRUPTED", "FAILED"}
+            or prior.attempt_id.casefold() == evidence.attempt_id.casefold()):
+        raise ValueError("Invalid resume evidence")
+
+
+def _read_resume_evidence(path, run_id):
+    _check_path(path, "file")
+    size = path.stat().st_size
+    if not 0 < size <= 16 * 1024:
+        raise ValueError("Invalid resume evidence size")
+    raw, _ = read_snapshot(path, expected_size=size, bounded=True)
+    evidence = _decode(raw, ResumeEvidence, _check_resume_evidence)
+    if (evidence.run_id != run_id or path.name != _resume_evidence_name(evidence.attempt_id)
+            or _encode(evidence, ResumeEvidence, _check_resume_evidence) != raw):
+        raise ValueError("Resume evidence identity or canonical bytes disagree")
+    return evidence
 
 
 def _check_path(path, kind):
@@ -303,6 +343,36 @@ class TrainingRunStore:
         if (current.state != "RUNNING" or current.attempt_id != attempt_id
                 or self._owned_attempt != attempt_id or current.pid != os.getpid()):
             raise ValueError("Expected the active writer's RUNNING attempt")
+
+    def _activate_resume(self, evidence, *, allow_failed, before_install):
+        self._lease.check()
+        layout = self.definition.layout
+        prior = _read_status(layout)
+        tip = self._commit_tip
+        if (self._owned_attempt is not None or prior != evidence.previous_status
+                or prior.state not in {"INTERRUPTED", "FAILED", "RUNNING"}
+                or (prior.state == "FAILED" and allow_failed is not True)
+                or tip is None or tip.decision.stop_reason is not None
+                or (tip.head.generation, tip.head.commit.sha256) != (evidence.head_generation,
+                                                                    evidence.head_commit_sha256)):
+            raise ValueError("Resume activation requires the verified nonterminal chain and prior status")
+        path = layout.status.parent / _resume_evidence_name(evidence.attempt_id)
+        if _read_resume_evidence(path, prior.run_id) != evidence:
+            raise ValueError("Resume evidence changed before activation")
+        _check_path(layout.root / "attempts" / evidence.attempt_id, None)
+        status = replace(prior, state="RUNNING", attempt_id=evidence.attempt_id, pid=os.getpid(),
+                         updated_at=max(prior.updated_at, _now()), error=None)
+        try:
+            _publish(self._lease, layout.status, _status_bytes(status), initial=False,
+                     before_install=before_install)
+        except BaseException as error:
+            try:
+                if _read_status(layout) == status:
+                    self._owned_attempt = evidence.attempt_id
+            except BaseException as diagnosis:
+                error.add_note(f"Could not determine whether resume status was installed: {diagnosis!r}")
+            raise
+        self._owned_attempt = evidence.attempt_id
 
     def start(self, attempt_id: str) -> RunStatus:
         self._lease.check()
