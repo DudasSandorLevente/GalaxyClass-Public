@@ -236,7 +236,8 @@ class _WriterLease:
             raise ValueError(f"Run writer lock changed: {path}")
 
 
-def _publish(lease, path, payload, *, initial):
+def _publish(lease, path, payload, *, initial, verify=None, before_install=None,
+             after_install=None, on_temp_open=None):
     lease.check()
     _check_path(path, None if initial else "file")
     temporary = None
@@ -245,6 +246,8 @@ def _publish(lease, path, payload, *, initial):
                                              suffix=".tmp", delete=False)
         temporary = Path(stream.name)
         try:
+            if on_temp_open is not None:
+                on_temp_open(stream)
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
@@ -252,14 +255,20 @@ def _publish(lease, path, payload, *, initial):
             _cleanup(stream.close, sys.exception())
         if _read_bytes(temporary) != payload:
             raise ValueError(f"Run publication verification failed: {temporary}")
+        if verify is not None:
+            verify(temporary)
         lease.check()
         _check_path(path, None if initial else "file")
+        if before_install is not None:
+            before_install()
         if initial:
             # Windows rename fails if the destination appeared after validation.
             temporary.rename(path)
         else:
             os.replace(temporary, path)
         temporary = None
+        if after_install is not None:
+            after_install()
         if _read_bytes(path) != payload:
             raise ValueError(f"Published run file differs: {path}")
     finally:
@@ -270,14 +279,30 @@ def _publish(lease, path, payload, *, initial):
 class TrainingRunStore:
     """A writer session issued by create_run or lock_run."""
 
-    def __init__(self, definition, lease):
+    def __init__(self, definition, lease, repo_root):
         self._definition = definition
         self._lease = lease
         self._owned_attempt = None
+        self._repo_root = repo_root
+        self._commit_tip = None
 
     @property
     def definition(self) -> RunDefinition:
         return self._definition
+
+    def _checked_definition(self):
+        self._lease.check()
+        current = _read_definition(self.definition.layout, self._repo_root)
+        if current != self.definition:
+            raise ValueError("Run definition changed during writer context")
+        return current
+
+    def _require_running_attempt(self, attempt_id):
+        self._lease.check()
+        current = _read_status(self.definition.layout)
+        if (current.state != "RUNNING" or current.attempt_id != attempt_id
+                or self._owned_attempt != attempt_id or current.pid != os.getpid()):
+            raise ValueError("Expected the active writer's RUNNING attempt")
 
     def start(self, attempt_id: str) -> RunStatus:
         self._lease.check()
@@ -333,7 +358,7 @@ def create_run(config: ResolvedRunConfig, manifest: RunManifest, *,
         now = _now()
         created = RunStatus(1, config.run_id, "CREATED", None, None, now, now, None)
         _publish(lease, layout.status, _status_bytes(created), initial=True)
-        yield TrainingRunStore(definition, lease)
+        yield TrainingRunStore(definition, lease, repo_root)
 
 
 @contextmanager
@@ -345,7 +370,7 @@ def lock_run(runs_root: Path, run_id: str, *, repo_root: Path) -> Iterator[Train
     with _writer(layout) as lease:
         definition = _read_definition(layout, repo_root)
         _read_status(layout)
-        yield TrainingRunStore(definition, lease)
+        yield TrainingRunStore(definition, lease, repo_root)
 
 
 def diagnose_run(runs_root: Path, run_id: str, *, repo_root: Path) -> RunDiagnosis:
