@@ -60,6 +60,7 @@ class ResumedRun:
         self._loaders = loaders
         self._restored = restored
         self._rng_restored = False
+        self._completion_requested = False
         self.audit = audit
         self.attempt_id = attempt_id
         self.monitoring = monitoring
@@ -100,6 +101,16 @@ class ResumedRun:
     @property
     def decision(self):
         return self._restored.decision
+
+    def request_completion(self) -> None:
+        """Publish COMPLETED on successful context exit after releasing the data lease."""
+        self._require_active()
+        self._writer._require_running_attempt(self.attempt_id)
+        tip = self._writer._commit_tip
+        if (tip is None or tip.decision.stop_reason is None
+                or _read_head(self._writer.definition.layout.root) != tip.head):
+            raise ResumeBlocked("Completion requires the accepted terminal HEAD")
+        self._completion_requested = True
 
 
 def restore_resume_rng(run: ResumedRun) -> None:
@@ -223,6 +234,7 @@ def open_resumed_run(runs_root: Path, run_id: str, *, repo_root: Path, proposal:
     primary = None
     try:
         with lock_run(runs_root, run_id, repo_root=repo_root) as writer:
+            completion_requested = False
             try:
                 definition = writer._checked_definition()
                 prior = _read_status(definition.layout)
@@ -288,16 +300,21 @@ def open_resumed_run(runs_root: Path, run_id: str, *, repo_root: Path, proposal:
                         run = ResumedRun(writer, data, model, optimizer, loaders, restored, audit,
                                          attempt_id, monitor, evidence_path)
                         yield run
-                        if _read_status(definition.layout).state == "RUNNING":
-                            writer.finish("INTERRUPTED")
+                        completion_requested = run._completion_requested
                     except BaseException as error:
                         primary = error
                         _finish_after_error(writer, error)
                         raise
+                if _read_status(definition.layout).state == "RUNNING":
+                    writer.finish("COMPLETED" if completion_requested else "INTERRUPTED")
             except BaseException as error:
                 if primary is not None and error is not primary:
                     primary.add_note(f"Training data cleanup failed: {error!r}")
                     raise primary from None
+                if primary is None:
+                    if completion_requested:
+                        error.add_note("The terminal epoch is accepted; administrative completion failed.")
+                    _finish_after_error(writer, error)
                 primary = error
                 raise
     except RunLockBusy as error:
