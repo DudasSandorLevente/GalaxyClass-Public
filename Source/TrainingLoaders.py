@@ -17,6 +17,22 @@ from Source.TrainingData import TrainingDataContext, make_training_dataset
 _MAX_SEED = 2**64 - 1
 
 
+def _validated_generator_state(state):
+    if (type(state) is not torch.Tensor or state.device.type != "cpu"
+            or state.dtype != torch.uint8 or state.layout != torch.strided
+            or state.ndim != 1 or not state.is_contiguous()):
+        raise ValueError("Expected a contiguous CPU uint8 generator state")
+    snapshot = state.clone()
+    probe = torch.Generator(device="cpu")
+    try:
+        probe.set_state(snapshot)
+    except RuntimeError as error:
+        raise ValueError("Invalid CPU generator state") from error
+    if not torch.equal(probe.get_state(), snapshot):
+        raise ValueError("Noncanonical CPU generator state")
+    return snapshot
+
+
 def _integer(name, value, minimum, maximum):
     if type(value) is not int:
         raise TypeError(f"{name} must be an int")
@@ -196,8 +212,10 @@ class TrainingLoaders:
             raise TypeError("Expected a TrainingDataContext")
         context._require_active()
         self._context = context
+        self._config = config
         self._seed = config.sampler_seed
         self._active_splits = set()
+        self._checkpoint_epochs = {"train": 0, "validation": 0}
         self._datasets = {}
         self._indices = {}
         self._generators = {}
@@ -227,6 +245,25 @@ class TrainingLoaders:
         """Return a copy of the split's CPU DataLoader RNG state."""
         return self._generators[split].get_state()
 
+    def restore_generator_states(self, *, train: torch.Tensor, validation: torch.Tensor) -> None:
+        """Validate both snapshots before changing either existing generator."""
+        self._require_idle()
+        snapshots = {"train": _validated_generator_state(train),
+                     "validation": _validated_generator_state(validation)}
+        for split, snapshot in snapshots.items():
+            self._generators[split].set_state(snapshot)
+            self._checkpoint_epochs[split] = None
+
+    def _require_idle(self):
+        self._context._require_active()
+        if self._active_splits:
+            raise RuntimeError("Checkpoint state requires no active loader pass")
+
+    def _require_checkpoint_boundary(self, next_epoch):
+        self._require_idle()
+        if any(count != next_epoch for count in self._checkpoint_epochs.values()):
+            raise ValueError("Loader has no matching complete epoch boundary")
+
     def train_epoch(self, epoch: int):
         _integer("epoch", epoch, 0, _MAX_SEED - self._seed)
         return self._pass("train", epoch)
@@ -240,6 +277,8 @@ class TrainingLoaders:
         if split in self._active_splits:
             raise RuntimeError(f"A {split} pass is already active")
         self._active_splits.add(split)
+        previous = self._checkpoint_epochs[split]
+        self._checkpoint_epochs[split] = None
         try:
             if epoch is not None:
                 self._train_sampler.set_epoch(epoch)
@@ -247,6 +286,8 @@ class TrainingLoaders:
                                 self._indices[split], self._loaders[split])
             try:
                 yield current
+                if current.coverage.complete and previous is not None and (epoch is None or epoch == previous):
+                    self._checkpoint_epochs[split] = previous + 1
             finally:
                 current._close()
         finally:

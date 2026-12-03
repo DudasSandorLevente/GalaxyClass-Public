@@ -16,6 +16,34 @@ from Source.TrainingLoaders import TrainingLoaderConfig, make_training_loaders
 from test_graph_cache_audit import complete
 from test_training_batch_loader import flip, forbid, spec_for
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
+from test_training_engine_observer import assert_rng, rng_snapshot
+
+
+def test_restore_generator_states_validates_both_before_mutation(complete):
+    paths, _, _ = complete
+    with open_training_data(spec_for(paths)) as context:
+        loaders = make_training_loaders(context)
+        original = {split: loaders.generator_state(split) for split in ("train", "validation")}
+        train = torch.Generator(device="cpu").manual_seed(7).get_state()
+        validation = torch.Generator(device="cpu").manual_seed(13).get_state()
+        rng = rng_snapshot()
+        with pytest.raises(ValueError):
+            loaders.restore_generator_states(train=train, validation=validation[:-1])
+        assert all(torch.equal(loaders.generator_state(split), state) for split, state in original.items())
+        with loaders.validation_epoch():
+            with pytest.raises(RuntimeError, match="active loader pass"):
+                loaders.restore_generator_states(train=train, validation=validation)
+        loaders.restore_generator_states(train=train, validation=validation)
+        assert torch.equal(loaders.generator_state("train"), train)
+        assert torch.equal(loaders.generator_state("validation"), validation)
+        assert not torch.equal(train, validation)
+        train.zero_()
+        validation.zero_()
+        assert torch.count_nonzero(loaders.generator_state("train")) > 0
+        assert torch.count_nonzero(loaders.generator_state("validation")) > 0
+        assert_rng(rng)
+    with pytest.raises(RuntimeError):
+        loaders.restore_generator_states(**original)
 
 
 @pytest.mark.parametrize("kwargs,error", [
