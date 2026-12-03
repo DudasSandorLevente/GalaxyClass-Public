@@ -1,20 +1,27 @@
-"""TensorBoard projection of explicitly accepted training epochs.
+"""Attempt-scoped training telemetry and projection of accepted epochs.
 
 Tags use the epoch index and the epoch/train, epoch/validation, and
 epoch/runtime namespaces. An async writer failure can leave partial events.
 The caller supplies accepted records from its authoritative commit mechanism.
 """
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+import math
 import os
 from pathlib import Path
 import sys
+from time import perf_counter
 from typing import ContextManager, Literal, TextIO
 
 from scripts.graph_cache_integrity import entry_type
-from Source.TrainingMetrics import AcceptedEpochEvent, _event_bytes, _identifier
+from Source.TrainingEngine import BatchTelemetry, SplitResult
+from Source.TrainingMetrics import (
+    AcceptedEpochEvent, EpochRuntime, MemorySample, SplitRuntime, _event_bytes, _identifier,
+)
+from Source.TrainingLoaders import Coverage
 
 
 class TensorBoardMode(StrEnum):
@@ -30,20 +37,57 @@ class MonitorConfig:
     mode: TensorBoardMode = TensorBoardMode.OPTIONAL
     max_queue: int = 10
     flush_secs: int = 30
+    batch_every: int = 25
+    progress_seconds: float = 5.0
+    memory_seconds: float = 5.0
+    console_progress: bool = True
 
     def __post_init__(self):
         if type(self.mode) is not TensorBoardMode:
             raise ValueError("Expected a TensorBoardMode")
-        for name in ("max_queue", "flush_secs"):
+        for name in ("max_queue", "flush_secs", "batch_every"):
             value = getattr(self, name)
             if type(value) is not int or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+        for name in ("progress_seconds", "memory_seconds"):
+            value = getattr(self, name)
+            if not _finite(value) or value <= 0:
+                raise ValueError(f"{name} must be positive and finite")
+        if type(self.console_progress) is not bool:
+            raise ValueError("console_progress must be a bool")
 
 
 @dataclass(frozen=True)
 class MonitorState:
     status: Literal["active", "disabled", "degraded", "closed"]
     writer_error: str | None = None
+
+
+def _finite(value):
+    try:
+        return type(value) in (float, int) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _memory_bytes():
+    import psutil
+
+    return psutil.Process().memory_info().rss, psutil.virtual_memory().available
+
+
+def _speed(samples, elapsed):
+    rate = samples / elapsed if samples and elapsed > 0 else None
+    return rate if _finite(rate) and rate > 0 else None
+
+
+def _runtime(elapsed, samples, memory):
+    return SplitRuntime(elapsed, _speed(samples, elapsed), tuple(memory),
+                        max((sample.rss_bytes for sample in memory), default=None))
+
+
+def _display(value):
+    return "-" if value is None else f"{value:.2f}"
 
 
 def _check_run_directory(path):
@@ -161,6 +205,142 @@ def _publish_record(writer, record):
     scalar("epoch/runtime/sampled_max_rss_bytes", record.runtime.total.sampled_max_rss_bytes)
 
 
+class SplitMonitor:
+    """Observe one split and confirm its final engine result before context exit."""
+
+    def __init__(self, owner, epoch, split, expected_samples, expected_batches, started):
+        self._owner = owner
+        self._epoch = epoch
+        self._split = split
+        self._expected_samples = expected_samples
+        self._expected_batches = expected_batches
+        self._started = started
+        self._last = None
+        self._memory = []
+        self._memory_at = self._progress_at = None
+        self._finished = False
+        self._closed = False
+        self._runtime = None
+
+    @property
+    def runtime(self) -> SplitRuntime:
+        if self._runtime is None:
+            raise RuntimeError("Split runtime requires successful split completion")
+        return self._runtime
+
+    def _sample(self, now):
+        if now == self._memory_at:
+            return
+        self._memory_at = now
+        sample = self._owner._sample_memory(now - self._started)
+        if sample is not None:
+            self._memory.append(sample)
+
+    def _check_active(self):
+        if self._closed or self._finished or self._owner.state.status == "closed":
+            raise RuntimeError("Split monitor is closed or finished")
+
+    def _check_event(self, event):
+        if type(event) is not BatchTelemetry or event.split != self._split:
+            raise ValueError("Unexpected batch telemetry split")
+        if (type(event.batch_samples) is not int or type(event.coverage) is not Coverage
+                or any(type(count) is not int for count in event.coverage[:-1])):
+            raise ValueError("Invalid batch telemetry sample count or coverage")
+        previous = self._last
+        batch = previous.batch_index + 1 if previous else 1
+        samples = (previous.coverage.accepted_samples if previous else 0) + event.batch_samples
+        coverage = event.coverage
+        if (type(event.batch_index) is not int
+                or type(event.expected_batches) is not int or event.expected_batches != self._expected_batches
+                or event.batch_index != batch or event.batch_samples <= 0 or batch > self._expected_batches
+                or not samples <= self._expected_samples
+                or (batch == self._expected_batches) != (samples == self._expected_samples)
+                or coverage.expected_samples != self._expected_samples or coverage.accepted_batches != batch
+                or not samples == coverage.accepted_samples == coverage.delivered_samples == coverage.unique_samples
+                or coverage.missing_samples != self._expected_samples - samples or coverage.complete is not False):
+            raise ValueError("Inconsistent batch telemetry counters")
+        values = (event.objective, event.cross_entropy)
+        if event.weighted_objective is not None:
+            values += (event.weighted_objective,)
+        expected_loss = values[-1]
+        if (not all(_finite(value) and value >= 0 for value in values)
+                or not math.isclose(event.objective, expected_loss, rel_tol=1e-12)):
+            raise ValueError("Invalid batch telemetry loss")
+        if self._split == "train":
+            if (type(event.epoch) is not int or event.epoch != self._epoch
+                    or type(event.global_step) is not int or event.global_step < batch
+                    or (previous and event.global_step != previous.global_step + 1)
+                    or not _finite(event.grad_norm_pre_clip) or event.grad_norm_pre_clip < 0
+                    or type(event.learning_rates) is not tuple or not event.learning_rates
+                    or not all(_finite(lr) and lr > 0 for lr in event.learning_rates)
+                    or (previous and len(event.learning_rates) != len(previous.learning_rates))):
+                raise ValueError("Invalid train step telemetry")
+        elif (event.epoch is not None or event.global_step is not None or event.grad_norm_pre_clip is not None
+              or event.learning_rates != ()):
+            raise ValueError("Validation telemetry must omit optimizer data")
+
+    def observe(self, event: BatchTelemetry) -> None:
+        """Receive one provisional notification after engine batch acceptance."""
+        self._check_active()
+        self._check_event(event)
+        now = self._owner._now()
+        self._last = event
+        config = self._owner._config
+        first = event.batch_index == 1
+        last = event.batch_index == self._expected_batches
+        elapsed = now - self._started
+        count = event.coverage.accepted_samples
+        rate = _speed(count, elapsed)
+        eta = None if rate is None else (self._expected_samples - count) / rate
+        if last or now - self._memory_at >= config.memory_seconds:
+            self._sample(now)
+        memory = self._memory[-1] if self._memory and not self._owner._memory_unavailable else None
+        if config.console_progress and (
+            first or last or now - self._progress_at >= config.progress_seconds
+        ):
+            step_values = "" if event.global_step is None else (
+                f" grad={event.grad_norm_pre_clip:.6g} lr="
+                + ",".join(f"{value:.6g}" for value in event.learning_rates)
+            )
+            rss = "-" if memory is None else str(memory.rss_bytes)
+            ram = "-" if memory is None else str(memory.available_ram_bytes)
+            self._owner._progress(
+                f"epoch={self._epoch} split={self._split} batches={event.batch_index}/{self._expected_batches} "
+                f"samples={count}/{self._expected_samples} ({100 * count / self._expected_samples:.1f}%) "
+                f"elapsed={elapsed:.2f}s rate={_display(rate)} samples/s loss={event.objective:.6g}"
+                f"{step_values} rss_bytes={rss} available_ram_bytes={ram} eta={_display(eta)}s"
+            )
+            self._progress_at = now
+        if event.global_step is not None and (first or last or event.batch_index % config.batch_every == 0):
+            self._owner._publish_step(event, rate, eta, memory)
+
+    def finish(self, result: SplitResult) -> None:
+        """Confirm the engine's completed result. Runtime is available after exit."""
+        self._check_active()
+        if (type(result) is not SplitResult or result.split != self._split or not result.coverage.complete
+                or self._last is None or self._last.batch_index != self._expected_batches
+                or result.coverage != self._last.coverage._replace(complete=True)):
+            raise ValueError("Split result does not match complete observed coverage")
+        self._finished = True
+
+
+class EpochMeasurement:
+    """Caller-owned measurement window around both engine split calls."""
+
+    def __init__(self, epoch, started):
+        self._epoch = epoch
+        self._started = started
+        self._splits = []
+        self._runtime = None
+        self._failed = False
+
+    @property
+    def runtime(self) -> EpochRuntime:
+        if self._runtime is None:
+            raise RuntimeError("Epoch runtime requires two successfully completed splits")
+        return self._runtime
+
+
 class RunMonitor:
     """Attempt-scoped monitor. Create it using open_run_monitor."""
 
@@ -172,11 +352,125 @@ class RunMonitor:
         self._writer = None
         self._last_event = None
         self._state = MonitorState("disabled")
+        self._measurement = None
+        self._split_monitor = None
+        self._clock_at = None
+        self._memory_unavailable = False
 
     @property
     def state(self) -> MonitorState:
         """Immutable status and the first writer error, if any."""
         return self._state
+
+    def _now(self):
+        value = perf_counter()
+        if not _finite(value) or (self._clock_at is not None and value < self._clock_at):
+            raise ValueError("Invalid monotonic telemetry clock")
+        self._clock_at = value
+        return value
+
+    def _progress(self, text):
+        print(text, flush=True)
+        print(text, file=self._log, flush=True)
+
+    def _sample_memory(self, elapsed):
+        if self._memory_unavailable:
+            return None
+        try:
+            rss, available = _memory_bytes()
+            if any(type(value) is not int or value < 0 for value in (rss, available)):
+                raise ValueError("Invalid memory counters")
+        except Exception as error:
+            self._memory_unavailable = True
+            text = f"Memory telemetry unavailable for {self._attempt_id}: {error!r}"
+            print(text, file=sys.stderr, flush=True)
+            print(text, file=self._log, flush=True)
+            return None
+        return MemorySample(elapsed, rss, available)
+
+    @contextmanager
+    def measure_epoch(self, epoch: int) -> Iterator[EpochMeasurement]:
+        """Measure the outer epoch window, including time between the splits."""
+        if self.state.status == "closed" or self._measurement is not None:
+            raise RuntimeError("Monitor is closed or already measuring an epoch")
+        if type(epoch) is not int or epoch < 0:
+            raise ValueError("Expected a nonnegative epoch index")
+        measurement = EpochMeasurement(epoch, self._now())
+        self._measurement = measurement
+        try:
+            memory = []
+            if (sample := self._sample_memory(0.0)) is not None:
+                memory.append(sample)
+            yield measurement
+            if self.state.status == "closed" or measurement._failed or len(measurement._splits) != 2:
+                raise RuntimeError("Epoch measurement requires completed train and validation splits")
+            train, validation = measurement._splits
+            for split in (train, validation):
+                offset = split._started - measurement._started
+                memory.extend(MemorySample(offset + sample.elapsed_seconds, sample.rss_bytes,
+                                           sample.available_ram_bytes) for sample in split.runtime.memory_samples)
+            if (sample := self._sample_memory(self._now() - measurement._started)) is not None:
+                memory.append(sample)
+            total = _runtime(self._now() - measurement._started,
+                             train._expected_samples + validation._expected_samples, memory)
+            measurement._runtime = EpochRuntime(train.runtime, validation.runtime, total)
+        finally:
+            self._measurement = None
+
+    @contextmanager
+    def begin_split(
+        self, split: Literal["train", "validation"], *, expected_samples: int, expected_batches: int,
+    ) -> Iterator[SplitMonitor]:
+        """Measure one split from before data iteration through final sampling."""
+        measurement = self._measurement
+        if (self.state.status == "closed" or measurement is None or measurement._failed
+                or self._split_monitor is not None):
+            raise RuntimeError("A live epoch and no other active split are required")
+        index = len(measurement._splits)
+        if index >= 2 or split != ("train", "validation")[index]:
+            raise ValueError("Expected train followed by validation")
+        if (type(expected_samples) is not int or type(expected_batches) is not int
+                or not 0 < expected_batches <= expected_samples):
+            raise ValueError("Invalid expected samples or batches")
+        started = self._now()
+        active = SplitMonitor(self, measurement._epoch, split, expected_samples, expected_batches, started)
+        self._split_monitor = active
+        try:
+            active._sample(started)
+            yield active
+            if not active._finished or self.state.status == "closed":
+                raise RuntimeError("Split measurement requires a completed engine result")
+            active._sample(self._now())
+            active._runtime = _runtime(self._now() - started, expected_samples, active._memory)
+            measurement._splits.append(active)
+        except BaseException:
+            measurement._failed = True
+            raise
+        finally:
+            active._closed = True
+            self._split_monitor = None
+
+    def _publish_step(self, event, rate, eta, memory):
+        if self._writer is None:
+            return
+        scalars = (
+            ("step/train/loss", event.objective),
+            ("step/train/cross_entropy", event.cross_entropy),
+            ("step/train/weighted_objective", event.weighted_objective),
+            ("step/train/gradient_norm", event.grad_norm_pre_clip),
+            ("step/runtime/samples_per_second", rate),
+            ("step/runtime/eta_seconds", eta),
+            ("step/runtime/rss_sampled_bytes", None if memory is None else memory.rss_bytes),
+            ("step/runtime/available_ram_bytes", None if memory is None else memory.available_ram_bytes),
+        )
+        try:
+            for tag, value in scalars:
+                if value is not None:
+                    self._writer.add_scalar(tag, value, global_step=event.global_step)
+            for index, value in enumerate(event.learning_rates):
+                self._writer.add_scalar(f"step/optimizer/lr/group_{index}", value, global_step=event.global_step)
+        except BaseException as error:
+            self._writer_failure("batch publication", error)
 
     def _start(self, event_dir):
         if self._config.mode is TensorBoardMode.DISABLED:

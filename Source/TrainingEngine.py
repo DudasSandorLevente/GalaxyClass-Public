@@ -1,10 +1,11 @@
 """Numerical components for CPU GalaxyGNN classification."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 import math
 from numbers import Real
+from typing import Literal
 
 import torch
 from torch import Tensor, nn
@@ -400,6 +401,27 @@ class EpochResult:
     grad_norm_max: float
 
 
+@dataclass(frozen=True)
+class BatchTelemetry:
+    """Provisional snapshot of one processed, accepted batch."""
+
+    split: Literal["train", "validation"]
+    epoch: int | None
+    global_step: int | None
+    batch_index: int
+    batch_samples: int
+    expected_batches: int
+    coverage: Coverage
+    objective: float
+    cross_entropy: float
+    weighted_objective: float | None
+    grad_norm_pre_clip: float | None
+    learning_rates: tuple[float, ...]
+
+
+BatchObserver = Callable[[BatchTelemetry], None]
+
+
 def _batch_tensor(graphs, field, dtype, shape):
     value = getattr(graphs, field, None)
     if (not isinstance(value, Tensor) or value.device.type != "cpu"
@@ -438,7 +460,7 @@ def _check_delivered_batch(delivered: DeliveredBatch):
         raise ValueError("An edge connects different graphs")
 
 
-def _train_batch(graphs, *, model, optimizer, loss_spec, max_grad_norm):
+def _train_batch(graphs, *, model, optimizer, loss_spec, max_grad_norm, observed):
     optimizer.zero_grad(set_to_none=True)
     logits = model(graphs, graphs.metadata)
     loss = compute_batch_loss(logits, graphs.y, loss_spec)
@@ -446,31 +468,43 @@ def _train_batch(graphs, *, model, optimizer, loss_spec, max_grad_norm):
     detached_logits = logits.detach().clone()
     loss.objective.backward()
     norm = prepare_gradients(model, optimizer, max_grad_norm=max_grad_norm)
+    learning_rates = tuple(float(group["lr"]) for group in optimizer.param_groups) if observed else ()
     optimizer.step()
     validate_optimizer_step(model, optimizer)
-    return loss.stats, detached_logits.argmax(dim=1), norm
+    return loss, detached_logits.argmax(dim=1), norm, learning_rates
 
 
 def _evaluate_batch(graphs, *, model, loss_spec):
     logits = model(graphs, graphs.metadata)
     loss = compute_batch_loss(logits, graphs.y, loss_spec)
-    return loss.stats, logits.detach().argmax(dim=1), None
+    return loss, logits.detach().argmax(dim=1), None, ()
 
 
-def _consume_pass(current: EpochPass, split, loss_spec, process_batch):
+def _consume_pass(current: EpochPass, split, loss_spec, process_batch, *,
+                  observer=None, epoch=None, global_step=None, expected_batches=None):
     losses = LossAggregator(loss_spec)
     metrics = ClassificationAggregator()
     norms = []
     batches = 0
     for delivered in current:
         _check_delivered_batch(delivered)
-        stats, predictions, norm = process_batch(delivered.graphs)
+        loss, predictions, norm, learning_rates = process_batch(delivered.graphs)
         current.accept(delivered)
-        losses.update(stats)
+        losses.update(loss.stats)
         metrics.update_predictions(predictions, delivered.graphs.y)
         batches += 1
         if norm is not None:
             norms.append(norm)
+        if observer is not None:
+            batch_samples = len(delivered.samples)
+            objective = loss.objective.detach().item()
+            observer(BatchTelemetry(
+                split, epoch, None if global_step is None else global_step + batches,
+                batches, batch_samples, expected_batches, current.coverage, objective,
+                math.fsum(loss.stats.cross_entropies) / batch_samples,
+                None if loss.stats.target_weights is None else objective, norm, learning_rates,
+            ))
+        del loss
     coverage = current.finish()
     if not batches:
         raise ValueError(f"Cannot complete an empty {split} epoch")
@@ -486,12 +520,12 @@ def _consume_pass(current: EpochPass, split, loss_spec, process_batch):
     return SplitResult(split, coverage, current.cache_activity, loss, classification), norms
 
 
-def _run_pass(pass_context, split, loss_spec, process_batch):
+def _run_pass(pass_context, split, loss_spec, process_batch, **telemetry):
     failure = None
     try:
         with pass_context as current:
             try:
-                result = _consume_pass(current, split, loss_spec, process_batch)
+                result = _consume_pass(current, split, loss_spec, process_batch, **telemetry)
             except BaseException as error:
                 failure = error
                 raise
@@ -512,6 +546,15 @@ def _check_split_inputs(loss_spec, device):
         raise TypeError("Expected a LossSpec")
 
 
+def _observer_options(loader, split, observer):
+    if observer is None:
+        return {}
+    if not callable(observer):
+        raise TypeError("Expected a callable batch observer")
+    # The configured DataLoader length accounts for the partial final batch.
+    return {"observer": observer, "expected_batches": len(loader._loaders[split])}
+
+
 def train_epoch(
     model: nn.Module,
     loader: TrainingLoaders,
@@ -522,6 +565,7 @@ def train_epoch(
     global_step: int,
     *,
     max_grad_norm: float | None = None,
+    observer: BatchObserver | None = None,
 ) -> EpochResult:
     """Train one authenticated epoch. Failures can leave in-memory updates in place."""
     for name, value in (("epoch", epoch), ("global_step", global_step)):
@@ -530,14 +574,16 @@ def train_epoch(
         if value < 0:
             raise ValueError(f"{name} must be nonnegative")
     _check_split_inputs(loss_spec, device)
+    telemetry = _observer_options(loader, "train", observer)
     _check_max_grad_norm(max_grad_norm)
     validate_optimizer_parameters(model, optimizer)
     _check_model_parameters(model, "Before train epoch")
     _check_optimizer_groups(optimizer, "Before train epoch")
     model.train()
     process_batch = partial(_train_batch, model=model, optimizer=optimizer, loss_spec=loss_spec,
-                            max_grad_norm=max_grad_norm)
-    train, norms = _run_pass(loader.train_epoch(epoch), "train", loss_spec, process_batch)
+                            max_grad_norm=max_grad_norm, observed=observer is not None)
+    train, norms = _run_pass(loader.train_epoch(epoch), "train", loss_spec, process_batch,
+                             epoch=epoch, global_step=global_step, **telemetry)
     steps = len(norms)
     return EpochResult(epoch, global_step, global_step + steps, steps, train,
                        norms[-1], math.fsum(norms) / steps, max(norms))
@@ -578,13 +624,16 @@ def evaluate_split(
     loader: TrainingLoaders,
     loss_spec: LossSpec,
     device: torch.device,
+    *,
+    observer: BatchObserver | None = None,
 ) -> SplitResult:
     """Evaluate the authenticated validation split and leave the model in eval mode."""
     _check_split_inputs(loss_spec, device)
+    telemetry = _observer_options(loader, "validation", observer)
     _check_model_parameters(model, "Before validation")
     model.eval()
     snapshot = _snapshot_model_state(model)
     process_batch = partial(_evaluate_batch, model=model, loss_spec=loss_spec)
-    result, _ = _run_pass(loader.validation_epoch(), "validation", loss_spec, process_batch)
+    result, _ = _run_pass(loader.validation_epoch(), "validation", loss_spec, process_batch, **telemetry)
     _check_model_state_unchanged(model, snapshot)
     return result
