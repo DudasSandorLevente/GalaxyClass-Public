@@ -135,37 +135,43 @@ class AuthenticatedBatchLoader:
         context._require_active()
         if not isinstance(split, str) or split not in ("train", "validation"):
             raise ValueError("Expected the train or validation split")
-        if type(batch_id) is not int:
-            raise TypeError("batch_id must be an int")
-        if not 0 <= batch_id < context.summary["splits"][split]["batches"]:
-            raise IndexError(f"Batch ID out of range for {split}: {batch_id}")
+        return _load_authenticated_batch(context, split, batch_id)
 
-        config = context.split_config(split)
-        root = context.summary["cache_dir"]
-        key = batch_path(Path(split), batch_id).as_posix()
-        record = context.batch_records[key]["record"]
-        start = batch_id * config["batch_size"]
-        stop = start + record["graph_count"]
-        split_data = context._splits[split]
 
-        with failure_context("batch_snapshot", split=split, batch_index=batch_id, batch_path=key):
-            path = validator.plain_path(root, record["path"], "file")
-            snapshot, _ = integrity.read_snapshot(
-                path, record["sha256"], expected_size=record["size"], bounded=True,
-                expected_identity=context._batch_identities[key],
+def _load_authenticated_batch(context, split, batch_id):
+    if type(batch_id) is not int:
+        raise TypeError("batch_id must be an int")
+    if not 0 <= batch_id < context.summary["splits"][split]["batches"]:
+        raise IndexError(f"Batch ID out of range for {split}: {batch_id}")
+
+    config = context._configs[split]
+    root = context.summary["cache_dir"]
+    key = batch_path(Path(split), batch_id).as_posix()
+    record = context._records[key]["record"]
+    start = batch_id * config["batch_size"]
+    stop = start + record["graph_count"]
+    split_data = context._splits[split]
+
+    with failure_context("batch_snapshot", split=split, batch_index=batch_id, batch_path=key):
+        if tuple(record["indices"]) != tuple(split_data.indices[start:stop].tolist()):
+            raise ValueError(f"Invalid canonical index slice: {key}")
+        path = validator.plain_path(root, record["path"], "file")
+        snapshot, _ = integrity.read_snapshot(
+            path, record["sha256"], expected_size=record["size"], bounded=True,
+            expected_identity=context._batch_identities[key],
+        )
+
+    def validate_graph(offset, graph, label, row):
+        with failure_context("graph", batch_position=offset, split_position=start + offset,
+                             hdf5_index=record["indices"][offset]):
+            audit._graph_values(graph, label, row, config["graph_params"]["neuron_count"])
+
+    with failure_context("batch_content", split=split, batch_index=batch_id, batch_path=key):
+        with BytesIO(snapshot) as stream:
+            return integrity.validate_batch(
+                path.parent, config, batch_id, split_data.labels[start:stop],
+                split_data.metadata[start:stop], stream=stream, validate_graph=validate_graph,
             )
-
-        def validate_graph(offset, graph, label, row):
-            with failure_context("graph", batch_position=offset, split_position=start + offset,
-                                 hdf5_index=record["indices"][offset]):
-                audit._graph_values(graph, label, row, config["graph_params"]["neuron_count"])
-
-        with failure_context("batch_content", split=split, batch_index=batch_id, batch_path=key):
-            with BytesIO(snapshot) as stream:
-                return integrity.validate_batch(
-                    path.parent, config, batch_id, split_data.labels[start:stop],
-                    split_data.metadata[start:stop], stream=stream, validate_graph=validate_graph,
-                )
 
 
 def make_training_dataset(context: TrainingDataContext, split: str, *,
@@ -184,10 +190,7 @@ def make_training_dataset(context: TrainingDataContext, split: str, *,
 
 
 @contextmanager
-def open_training_data(spec: TrainingDataSpec):
-    """Authenticate training inputs and keep their cooperative lock until exit."""
-    if not isinstance(spec, TrainingDataSpec):
-        raise TypeError("Expected a TrainingDataSpec")
+def _checked_cache(spec, *, full_batch_hash):
     paths = validator.resolve_paths(SimpleNamespace(
         root=spec.root, references=spec.references, cache_dir=spec.cache_dir, quality_dir=spec.quality_dir,
         historical_cache_dir=None, physical_inventory=None, report_file=None,
@@ -196,16 +199,25 @@ def open_training_data(spec: TrainingDataSpec):
         if np.any(inputs["labels"] > 9):
             raise ValueError("Expected HDF5 class labels in the range 0–9")
         lock = inputs["lock_streams"][paths.cache_dir / "_runs/writer.lock"]
-        files = audit.inventory(paths.cache_dir, lock, hash_batches=spec.full_batch_hash)
+        files = audit.inventory(paths.cache_dir, lock, hash_batches=full_batch_hash)
         identities = [signature[:2] for signature, _ in files.values()]
         if any(not inode for _, inode in identities) or len(set(identities)) != len(identities):
             raise ValueError("Cache inventory contains an invalid or aliased file identity")
         records, _, _, _, _ = audit._validate_provenance(paths.cache_dir, inputs, files)
         audit._check_batch_inventory(
             files, {key: entry["record"] for key, entry in records.items()},
-            check_hash=spec.full_batch_hash,
+            check_hash=full_batch_hash,
         )
         inputs["handler"].check_source_unchanged()
+        yield paths, inputs, records, files
+
+
+@contextmanager
+def open_training_data(spec: TrainingDataSpec):
+    """Authenticate training inputs and keep their cooperative lock until exit."""
+    if not isinstance(spec, TrainingDataSpec):
+        raise TypeError("Expected a TrainingDataSpec")
+    with _checked_cache(spec, full_batch_hash=spec.full_batch_hash) as (paths, inputs, records, files):
         context = TrainingDataContext(
             paths, inputs["references"], inputs["reference_digest"], inputs, records, files,
             full_batch_hash=spec.full_batch_hash,

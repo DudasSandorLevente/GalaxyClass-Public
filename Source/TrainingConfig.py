@@ -388,6 +388,12 @@ def _verified_data(spec, locations, context):
     mismatches = [field for field, expected in bound.items() if summary.get(field) != expected]
     if mismatches:
         raise ValueError("Authenticated data context mismatch: " + ", ".join(mismatches))
+    return _reference_data_identity(locations, ref, digest)
+
+
+def _reference_data_identity(locations, ref, digest):
+    canonical, quality, cache = ref["canonical"], ref["quality_artifacts"], ref["cache"]
+    mode = "full_batch_hash" if locations.full_batch_hash else "inventory_only"
     return DataIdentity(locations, ref["reference_id"], digest, mode, canonical["hdf5_sha256"],
                         canonical["hdf5_size_bytes"], canonical["graphs"], canonical["split_sha256"],
                         canonical["preprocessing_sha256"], quality["split_sha256"],

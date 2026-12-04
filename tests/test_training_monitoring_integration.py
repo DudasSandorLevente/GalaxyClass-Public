@@ -41,14 +41,17 @@ from test_validate_graph_cache import reference
 
 
 @pytest.fixture
-def monitoring_inputs(tmp_path, reference):
+def monitoring_inputs(tmp_path, reference, request):
     """Expand the authenticated fixture to get unequal train-derived target weights."""
     root = tmp_path / "input"
     source = root / "Galaxy/Galaxy10_DECals.h5"
     source.parent.mkdir(parents=True)
     labels = np.array([0, 0, 0, 1, 1, 0, 0, 1, 1, 2, 3], dtype=np.int64)
-    raw = np.arange(44, dtype=np.float32).reshape(11, 4)
-    images = np.random.default_rng(42).integers(60, 256, (11, 48, 48, 3), dtype=np.uint8)
+    if getattr(request, "param", False):
+        labels = np.append(labels, [4, 5, 6])
+    population_size = len(labels)
+    raw = np.arange(population_size * 4, dtype=np.float32).reshape(population_size, 4)
+    images = np.random.default_rng(42).integers(60, 256, (population_size, 48, 48, 3), dtype=np.uint8)
     images[[5, 8]] = 32
     with h5py.File(source, "w") as file:
         file["images"], file["ans"] = images, labels
@@ -57,7 +60,7 @@ def monitoring_inputs(tmp_path, reference):
 
     canonical = root / "Cache/splits"
     canonical.mkdir(parents=True)
-    groups = {"train": np.arange(6), "val": np.arange(6, 9), "test": np.arange(9, 11)}
+    groups = {"train": np.arange(6), "val": np.arange(6, 9), "test": np.arange(9, population_size)}
     preprocessing = fit_metadata_preprocessing(raw[groups["train"]])
     original = {}
     for split, indices in groups.items():
@@ -114,20 +117,22 @@ def monitoring_inputs(tmp_path, reference):
     reference["historical"].update(manifest_sha256=digests.historical_manifest,
                                    ledger_sha256=digests.historical_ledger, migrated_ranges=[])
     reference["quality"]["excluded_indices"] = [5, 8]
-    reference["canonical"].update(graphs=11, hdf5_size_bytes=source.stat().st_size, hdf5_sha256=source_sha,
+    reference["canonical"].update(graphs=population_size, hdf5_size_bytes=source.stat().st_size, hdf5_sha256=source_sha,
                                   split_sha256=artifacts["dataset_splits.npz"],
                                   preprocessing_sha256=artifacts["metadata_preprocessing.joblib"])
     reference["quality_artifacts"].update(manifest_sha256=quality_digest,
                                           split_sha256=integrity.sha256(quality / "dataset_splits.npz"),
                                           preprocessing_sha256=integrity.sha256(quality / "metadata_preprocessing.joblib"))
-    cache_ref.update(graphs=9, batches=5, batch_size=2)
-    cache_ref["origins"]["generated"].update(graphs=9, batches=5)
+    graph_count = population_size - 2
+    batch_count = sum(split["batches"] for split in cache_ref["splits"].values())
+    cache_ref.update(graphs=graph_count, batches=batch_count, batch_size=2)
+    cache_ref["origins"]["generated"].update(graphs=graph_count, batches=batch_count)
     cache_ref["origins"]["migrated"].update(graphs=0, batches=0)
     target = root / "Cache/graphs_v2_quality_v1"
     runs = target / "_runs"
     runs.mkdir(parents=True)
     (runs / "writer.lock").touch()
-    population = dict(canonical_size=11, active_size=9, excluded_indices=[5, 8],
+    population = dict(canonical_size=population_size, active_size=graph_count, excluded_indices=[5, 8],
                       split_sizes={split: cfg["galaxy_count"] for split, cfg in configs.items()})
     integrity.atomic_json(runs / "manifest.json",
                           migration.quality_manifest(configs, population, quality_manifest, history, digests, writer))
@@ -164,8 +169,8 @@ def monitoring_inputs(tmp_path, reference):
     with integrity.writer_lock(runs / "writer.lock"):
         pass
     print("MONITORING_RESULT " + json.dumps(dict(kind="fixture", files_preserved=len(before), lock_reacquired=True,
-                                               canonical_rows=11, graphs=9, storage_batches=5,
-                                               labels={"train": [0, 0, 0, 1, 1], "validation": [0, 1], "test": [2, 3]})))
+                                               canonical_rows=population_size, graphs=graph_count, storage_batches=batch_count,
+                                               labels={"train": [0, 0, 0, 1, 1], "validation": [0, 1], "test": labels[groups["test"]].tolist()})))
 
 
 def loaders_for(context):
