@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. A következő munkacsomag az 599, a checkpoint, resume és tréning CLI.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A következő munkacsomag a 600.
 
 ## Komponensek és dokumentált eredmények
 
@@ -744,7 +744,7 @@ A mintasorrend digestje little-endian uint64 `(splitpozíció, globális index)`
 | `inventory-before.json` és `inventory-after.json` | egyenként 151097 | `99f48960262ecd8f6cf25ec477f0433fb1ca54572f650620a09f7f29db618f29` |
 | `evidence.json` | 1260 | `37c31445e800686320f2c12e576bdfe91a1d5b38e5bcac2af42e7edd0806e930` |
 
-A tréningmotor az 597-ben, a TensorBoard-monitorozás az 598-ban lezárult. A tréning CLI az 599 tervezett feladata.
+A tréningmotor az 597-ben, a TensorBoard-monitorozás az 598-ban lezárult. A tréning CLI szerződését az 599 lezárása rögzíti.
 
 ## 597. lépés – Ellenőrzött tréningmotor
 
@@ -924,7 +924,73 @@ Az 597 lezárása óta a kumulatív implementációs diff 10 fájl, +3031 / −1
 
 A teljes regressziós bizonyítékjegyzék a `.venv/PRIVATE_EVIDENCE/evidence-inventory.json` fájlban található.
 
-A következő munkacsomag az 599. Nyitott a tényleges checkpoint-commit tranzakció és checkpoint-resume reprodukálhatóság, a teljes trainer fizikai Windows Ctrl+C próbája és hard kill utáni helyreállítása, a TensorBoard böngészős megjelenítése, a produkciós monitorozási overhead, tanítási sebesség és modellminőség, valamint a tiszta gépes teljes környezet-újratelepítés.
+Az 598 lezárásakor az 599 volt a következő munkacsomag. Ekkor nyitott volt a tényleges checkpoint-commit tranzakció és checkpoint-resume reprodukálhatóság, a teljes trainer fizikai Windows Ctrl+C próbája és hard kill utáni helyreállítása, a TensorBoard böngészős megjelenítése, a produkciós monitorozási overhead, tanítási sebesség és modellminőség, valamint a tiszta gépes teljes környezet-újratelepítés.
+
+## 599. lépés – Checkpoint, resume és tréning CLI
+
+Az 59902–59909 komponensek és az 59910 teljes regressziója alapján az 599 munkacsomag lezárult a vizsgált szintetikus hatókörben. A CPU GalaxyGNN trainer az elfogadott checkpointból folytat, a held-out test evaluator a 600 munkacsomag külön feladata.
+
+### Megvalósított szerződések és elfogadási audit
+
+| Lépés | Megvalósítás és ellenőrzés |
+| --- | --- |
+| 59902 | A szigorú, kanonikus `RunConfig` és `ResolvedRunConfig` a hitelesített adatidentitáshoz és a numerikus környezethez kötődik. Az immutable manifest SHA-256-tal köti a konfigurációt, a tiszta Git-forrást és a releváns fájlokat. A balanced loss súlyai kizárólag train címkékből képződnek. A resume a tudományos konfiguráció és a provenance egyezését követeli meg. A megengedett attempt override a TensorBoard módra, queue- és flush-beállításokra, batchnaplózásra, progress-, memóriamintavételi intervallumra és konzolos progressre korlátozódik. |
+| 59903 | A run store ellenőrzi a run-relative útvonalakat, a Windows-aliasokat és a megnyitott lockfájlt. A nem blokkoló writer lock védi az atomi státuszpublikációt. Az életciklus `CREATED`, `RUNNING`, `COMPLETED`, `INTERRUPTED`, `FAILED`. A `STALE_RUNNING` diagnózist a megszerezhető OS-lock és a `RUNNING` státusz együtt adja. A diagnosztikai olvasás írásmentes. |
+| 59904 | A best kiválasztása a confusion matrixból számított egzakt macro F1 szerint történik. Egyezéskor az alacsonyabb kerekítetlen, súlyozatlan validation cross-entropy, majd a korábbi epoch dönt. Az early stopping anchor és patience független a best tie-breaktől. Javulás akkor van, ha `current − anchor > min_delta`, amely egzakt decimálisként értelmezett. Egyidejű stopnál az early stopping élvez elsőbbséget. A terminális állapot tiltja az új epochot. |
+| 59905 | A bootstrap a legelső train iterátor előtt rögzíti a modellt, az üres Adam állapotot, a döntést, a sampler pozícióját, a Python-, NumPy- és Torch CPU RNG-t, valamint mindkét loader-generátort. Az epochhatári checkpoint tartalmazza a modell- és Adam-tenzorokat, a lépésszámlálókat és a pozíciót. A 16 MiB-korlátos snapshotot külső méret és SHA-256 hitelesíti a CPU `weights_only=True` betöltés előtt. A v1 scheduler állapota `null`. A restore friss példányokra történik, a globális RNG a monitor előkészítése után, a következő train iterátor előtt áll vissza. |
+| 59906 | A checkpoint, metrikarekord és commit rekord felülírás nélkül kerül a helyére. Az atomi `state/HEAD.json` publikálása az autoritatív elfogadási pont. A teljes láncaudit ellenőrzi a hash-eket, a generation és epoch folytonosságát, a last és best referenciát, és visszajátssza a `DecisionState` döntéseit. Az orphan és a félbeszakadt publikáció megmarad. A helyreállítás automatikus fallback és orphan előléptetés nélkül működik. |
+| 59907 | A resume explicit. A sorrend run writer lock → quality cache olvasási zár. A restore az autoritatív last checkpointból indul. Az `INTERRUPTED` és auditált `STALE_RUNNING` run folytatható, a `FAILED` külön opt-int kér. Foglalt lock, sérült lánc, provenance-eltérés vagy terminális HEAD blokkol. Új attempt és immutable resume-bizonyíték készül, a korábbi attempt megmarad. |
+| 59908 | A CPU trainer közös train/validation ciklusa a döntést, checkpointot, HEAD-et, exportot és monitorozást egyetlen run-életciklusba köti. A start két hitelesített adatnyitást végez a feloldás és a writer lock alatti újraellenőrzés miatt. A trainer és a resume a train és validation splitre korlátozza a gráfdeszerializációt és a forwardot. |
+| 59909 | A folyamatközi restart, a hat hard-kill és a három fizikai Ctrl+C próba igazolta az autoritatív epochhatárok megőrzését. A sikeres resume-ok a folytonos, négyepochos referenciával egzaktul egyeztek. |
+
+### CLI, tárolás és monitorozás
+
+```powershell
+$sha = '<a megbízható referencia pontos SHA-256 értéke>'
+& .\.venv\Scripts\python.exe .\scripts\train_galaxy_gnn.py start --config .\run.json --reference-sha256 $sha
+& .\.venv\Scripts\python.exe .\scripts\train_galaxy_gnn.py resume --config .\run.json --reference-sha256 $sha
+& .\.venv\Scripts\python.exe .\scripts\train_galaxy_gnn.py status --runs-root C:\path\to\runs --run-id example-run
+```
+
+A `resume --allow-failed` a hibás run explicit engedélye. A monitor override kapcsolók `--tensorboard-mode`, `--max-queue`, `--flush-secs`, `--batch-every`, `--progress-seconds`, `--memory-seconds`, `--console-progress` és `--no-console-progress`. Az exit kód `0` siker, `1` futási vagy ellenőrzési hiba, `2` argumentumhiba, `130` pedig `KeyboardInterrupt` esetén.
+
+A konfigurált run-gyökér alatt a `<run_id>/` tartalmazza az immutable `config.json` és `manifest.json` fájlt. A `state/` alatt van a tartós `writer.lock`, az operatív `status.json`, az autoritatív `HEAD.json` és a resume-bizonyíték. A `checkpoints/`, `records/` és `commits/` az immutable láncobjektumok helye. A `metrics/epochs.jsonl` és `metrics/epochs.csv` az elfogadott láncból újraépíthető export. Az `attempts/<attempt_id>/` külön konzolnaplót és engedélyezett módban TensorBoard-fájlokat kap.
+
+A TensorBoard származtatott nézet. A batchtelemetria provisional, az epochmetrikák a HEAD elfogadása után jelennek meg. A visszaolvasás ellenőrizte a confusion matrix képeket, a learning rate-et és a gradient normot. Az Optional monitorhiba látható degradációval jár, a Required hiba leállítja a futást. A már elfogadott HEAD megmarad akkor is, ha az export vagy a monitor lezárása később hibázik. A terminális HEAD után sikeres adminisztratív lezárás kell a `COMPLETED` státuszhoz.
+
+### Megszakítások és regresszió
+
+Az 59909A négyepochos, megszakítás nélküli és folyamatközi restarttal futó tréningje tényleges mintasorrendben, lossokban, osztályozási metrikákban, modell-, Adam-, döntés- és RNG-állapotban egzaktul egyezett. A hat Windows hard-kill esetből öt érvényes resume-mal zárult, a terminális határon történt leállítás resume-ja helyesen blokkolt. A lockok újra megszerezhetők voltak, a korábban elfogadott immutable objektumok és attempt-fájlok megmaradtak. A JSONL és CSV bájtazonosan újraépült, a TensorBoard attempt-izoláció és a test split fogyasztásának hiánya igazolt.
+
+| Fizikai Ctrl+C | Python PID | Megfigyelő PID | Exit | Folytatás | Resume PID / exit |
+| --- | ---: | ---: | ---: | --- | --- |
+| C1 | 7020 | 20316 | 130 | Bootstrap, epoch 0–3 | 20396 / 0 |
+| C2 | 9260 | 8292 | 130 | Bootstrap, epoch 0–3 | 7904 / 0 |
+| C3 | 10456 | 20364 | 130 | Elfogadott 0. epoch után, epoch 1–3 | 15368 / 0 |
+
+A három fizikai próba után is újra megszerezhetők voltak a zárak, az immutable objektumok megmaradtak, és a resume bájtazonos JSONL és CSV exportot épített. A TensorBoard attempt-izolációja és a test split fogyasztásának hiánya itt is igazolt. Mindhárom run vége `COMPLETED`, generation 4, global step 12, best epoch 3, `epoch_limit`, egzakt tudományos egyezéssel. A kezdeti C1 a pytest fixture ACL-je miatt elakadt, ezért örökölt ACL-es szintetikus másolat és a normál Windows-fiókkal készített checkout kellett. A következő fizikai próbák megszakították a PowerShell exit-kódot rögzítő pipeline-ját is. Az itt elfogadott három ismétlés exit kódját a konzoltól független Windows process-handle megfigyelő rögzítette. A korábbi exit code nélküli próbák csak a megszakítás és a megőrzött állapot bizonyítékai.
+
+Az eredeti 59910B célzott futás történeti FAIL. A teszt az aktuális HEAD-et klónozta, majd egy korábbi commitot várt, így a trainer indítása előtt megállt. Az 59910B1 egyszer rögzíti a forrás HEAD-jét, és explicit detached checkoutra használja. A javítás két különböző HEAD-del igazolt, célzott alkalmazásszintű futása az `e7c2df0` checkouton 1 PASS, exit 0, 554,29 s volt.
+
+Az 59910B2 teljes, szűrés nélküli regressziója a `PRIVATE_HISTORY_REVISION` commiton futott. 1835 gyűjtött, 1831 sikeres, 0 failed, 0 error, 4 skip és 0 deselected eredményt adott. A pytest ideje 1809,14 s, a teljes eltelt idő 1812,16 s, exit 0. Figyelmeztetések száma 5919, kategóriánként 1 FutureWarning, 5918 DeprecationWarning. A környezeti skip esetek a Windows symlink-létrehozási jogosultság hiányából adódtak (WinError 1314). A kihagyások az alábbi teszteket érintették. `tests.test_training_batch_loader.test_windows_changes_after_preflight[symlink]`, `tests.test_training_data_preflight.test_symlink_reparse_point`, `tests.test_training_run_store.test_symlink_run_is_rejected`, `tests.test_validate_graph_cache.test_symlink`. A pontos indokokat a `pytest-summary.json` rögzíti.
+
+A commitolt `tests/test_training_cli_process_integration.py` ténylegesen PASS eredménnyel futott 411,196 s alatt, a folyamatközi restart és a hat hard-kill eset végrehajtásával. A teszt a futás előtt és után ugyanazzal a `80ee831fb3196c0ede47534c4ca78a4f4ee1272f800eea445a548a3b51724765` SHA-256-tal és `b7dd420d1730f708c56306a586a38f1a2513bfee` Git blobbal rendelkezett.
+
+A bizonyítékok helyiek, a repository `.venv` könyvtára alatt.
+
+- A–B folyamatközi bizonyítékok a `PRIVATE_EVIDENCE` könyvtárban.
+- ACL-korrekció és fizikai kilépés a `PRIVATE_EVIDENCE` és `PRIVATE_EVIDENCE` könyvtárban.
+- Három fizikai run független folytatása és auditja a `PRIVATE_EVIDENCE` könyvtárban.
+- Checkout-reprodukció és javítás a `PRIVATE_EVIDENCE` és `PRIVATE_EVIDENCE` könyvtárban.
+- Teljes regresszió és lezáró audit a `PRIVATE_EVIDENCE` könyvtárban.
+
+### Bizonyítási határok és következő munkacsomag
+
+Az egzakt folyamatközi eredmény az egyszálas, determinisztikus CPU-beállításra, szintetikus adatokra és súlyozatlan loss policy-ra igazolt. A súlyozott loss komponens- és integrációs tesztjei önálló bizonyítékok. A súlyozott folyamatközi egzakt egyezés nyitott. A hard-kill eredmény folyamatleállításra vonatkozik. Az áramkimaradás utáni tartósság külön bizonyítást igényel. A fizikai Ctrl+C esetén a best-effort monitorlezárás és az olvasható event fájlok igazoltak. A teljes flush/close külön műveletszintű bizonyítéka hiányzik. Az eredeti 59909A–B futás előtt nem készült archivált teljes tesztfájlhash, a B2 a commitolt teszt tényleges futásával önálló bizonyítékot ad.
+
+A produkciós teljesítmény, memóriaigény és konvergencia nyitott, a hiperparaméterek még tervezési státuszúak. A tiszta környezeti újratelepítés és a lokális tréningbizonyítékok külső mentése külön igazolást igényel. A 594 és 595 megőrzési és tervezési korlátai továbbra is érvényesek.
+
+A 600 következő munkacsomag integrációt, smoke tesztet és külön held-out test evaluator implementációt tartalmaz. Produkciós tréninghez külön jóváhagyás szükséges. A produkciós test split tudományos kiértékelése a 604 feladata. A 601 első teljes produkciós epoch és CPU-benchmark, a 602 rövid kontrollált tanítás, a 603 teljes baseline tanítás, a 604 független végleges test értékelés.
 
 ## Git-rendezés és célzott validációk
 
