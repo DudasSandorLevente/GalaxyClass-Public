@@ -77,6 +77,8 @@ class EvaluationContext:
     run: EvaluationRunIdentity
     compatibility: EvaluationCompatibility
     model_state_sha256: str
+    repo_root: Path
+    runs_root: Path
     _verify_run: Callable[[], None] = field(repr=False, compare=False)
 
     _usable: bool = field(default=False, init=False, repr=False, compare=False)
@@ -217,7 +219,8 @@ def open_evaluation(runs_root: Path, run_id: str, *, repo_root: Path, reference_
         with open_evaluation_data(spec, expected_identity=identity) as data:
             _check_import_origins(Path(repo_root).resolve(strict=True))
             verify_run()
-            context = EvaluationContext(model, data, run, compatibility, model_state_sha256, verify_run)
+            context = EvaluationContext(model, data, run, compatibility, model_state_sha256,
+                                        Path(repo_root).resolve(strict=True), root.parent, verify_run)
             object.__setattr__(context, "_usable", True)
             yield context
             verify_run()

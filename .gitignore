@@ -27,3 +27,4 @@ Save/*.csv
 # Generated GalaxyClass artifacts
 /Cache/
 /Runs/
+/Evaluations/
