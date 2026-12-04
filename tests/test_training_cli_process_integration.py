@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -25,7 +26,6 @@ from test_training_config import make_config, monitoring_inputs, reference
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows console and writer lock")
 
 _REPO = Path(__file__).resolve().parents[1]
-_SOURCE = "4d079374badbf083b4ae38fbbb4988ee40d92df0"
 
 
 # The file is generated outside the clean checkout. run_path executes the real
@@ -242,6 +242,23 @@ def _git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True, timeout=60).strip()
 
 
+def _check_checkout(repo, source_head):
+    assert _git(repo, "rev-parse", "HEAD") == source_head
+    assert _git(repo, "status", "--porcelain", "--untracked-files=all") == ""
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+
+
+def _clone_pinned(source, checkout):
+    source_head = _git(source, "rev-parse", "--verify", "HEAD")
+    assert re.fullmatch(r"[0-9a-f]{40}", source_head)
+    assert _git(source, "cat-file", "-t", source_head) == "commit"
+    subprocess.run(["git", "clone", "--no-local", "--no-checkout", "--quiet", str(source), str(checkout)],
+                   capture_output=True, check=True, timeout=120)
+    _git(checkout, "checkout", "--detach", source_head)
+    _check_checkout(checkout, source_head)
+    return source_head
+
+
 class _ProcessSuite:
     def __init__(self, evidence, data, tmp_path):
         self.evidence = evidence
@@ -249,10 +266,9 @@ class _ProcessSuite:
         self.data_before = _inventory(data.root)
         _json(evidence / "synthetic-inventory-before.json", self.data_before)
         self.repo = evidence / "checkout"
-        subprocess.run(["git", "clone", "--no-local", "--quiet", str(_REPO), str(self.repo)],
-                       capture_output=True, check=True, timeout=120)
-        assert _git(self.repo, "rev-parse", "HEAD") == _SOURCE
-        assert _git(self.repo, "status", "--porcelain") == ""
+        self.source_head = _clone_pinned(_REPO, self.repo)
+        _json(evidence / "source-checkout.json",
+              {"source_head": self.source_head, "checkout_head": _git(self.repo, "rev-parse", "HEAD")})
         self.harness = evidence / "training_cli_harness.py"
         self.harness.write_text(_HARNESS, encoding="utf-8")
         base = make_config(tmp_path, data)
@@ -348,19 +364,21 @@ class _ProcessSuite:
         stdout = self.process(case, "audit", "audit")
         proof, = _events(stdout, "AUDIT")
         proof["pid"] = _events(stdout, "PROCESS")[0]["pid"]
+        root = Path(self.base.output.runs_root) / case.name
+        manifest = config.decode_run_manifest((root / "manifest.json").read_bytes())
+        assert manifest.source.git_head == self.source_head and manifest.source.clean
         return proof
 
     def check_data(self):
         assert _inventory(self.data.root) == self.data_before
-        assert _git(self.repo, "status", "--porcelain") == ""
-        assert _git(self.repo, "rev-parse", "HEAD") == _SOURCE
+        _check_checkout(self.repo, self.source_head)
 
 
-def _read_science(root, proof):
+def _read_science(root, proof, source_head):
     audit = proof["audit"]
     cfg = config.decode_resolved_run_config((root / "config.json").read_bytes())
     manifest = config.decode_run_manifest((root / "manifest.json").read_bytes())
-    assert manifest.source.git_head == _SOURCE and manifest.source.clean
+    assert manifest.source.git_head == source_head and manifest.source.clean
     model = GalaxyGNN()
     optimizer = engine.make_adam(model, cfg.training.adam)
     states, records, events = [], [], []
@@ -499,8 +517,8 @@ def test_windows_trainer_cli_process_integration(monitoring_inputs, tmp_path):
     trace = suite.process(control, "trace", "start")
     control_proof = suite.audit(control)
     assert control_proof["status"]["state"] == direct_proof["status"]["state"] == "COMPLETED"
-    science = _read_science(runs / control.name, control_proof)
-    direct_science = _read_science(runs / direct.name, direct_proof)
+    science = _read_science(runs / control.name, control_proof, suite.source_head)
+    direct_science = _read_science(runs / direct.name, direct_proof, suite.source_head)
     assert replace(direct_science[0], run_id=control.name) == science[0]
     assert_exact(direct_science[1:3], science[1:3])
     expected_samples = _traces(trace, range(4))
@@ -508,7 +526,7 @@ def test_windows_trainer_cli_process_integration(monitoring_inputs, tmp_path):
                _check_views(control, runs / control.name, science[3]).values())
     _check_views(direct, runs / direct.name, direct_science[3])
     _json(evidence / "source-environment.json", {
-        "commit": _SOURCE, "manifest": json.loads((runs / direct.name / "manifest.json").read_bytes()),
+        "commit": suite.source_head, "manifest": json.loads((runs / direct.name / "manifest.json").read_bytes()),
         "control_config": json.loads((control / "config.json").read_bytes()),
         "observed_samples": expected_samples,
     })
@@ -554,7 +572,7 @@ def test_windows_trainer_cli_process_integration(monitoring_inputs, tmp_path):
             assert finished["audit"]["head"]["generation"] == 4
             assert finished["audit"]["commits"][generation] == observed["audit"]["commits"][generation]
             _preserved(observed["files"], finished["files"], fixed_head=False)
-            resumed = _read_science(runs / case.name, finished)
+            resumed = _read_science(runs / case.name, finished, suite.source_head)
             assert replace(resumed[0], run_id=control.name) == science[0]
             assert_exact(resumed[1:3], science[1:3])
             actual_samples = _traces(earlier_trace, range(generation)) + _traces(later_trace, range(generation, 4))
