@@ -11,12 +11,15 @@ from typing import NamedTuple, TYPE_CHECKING
 import torch
 from torch_geometric.loader import DataLoader
 
+from scripts import graph_cache_audit as audit
+from scripts.graph_cache_integrity import read_snapshot
+from scripts.validate_graph_cache import plain_path
 from Source.CachedGalaxyDataset import CachedGalaxyDataset
 from Source.TrainingConfig import DataConfig, DataIdentity, _check_identity, _reference_data_identity
 from Source.TrainingData import (
     TrainingDataSpec, TrainingSplit, _checked_cache, _freeze, _load_authenticated_batch,
 )
-from Source.TrainingLoaders import DeliveredBatch, EpochPass, _IndexedSamples, _integer
+from Source.TrainingLoaders import CacheActivity, DeliveredBatch, EpochPass, _IndexedSamples, _integer
 
 if TYPE_CHECKING:
     from torch_geometric.data import Data
@@ -38,10 +41,11 @@ class EvaluationDataSpec:
 class EvaluationDataContext:
     """Borrowed test data and immutable provenance from a locked preflight."""
 
-    def __init__(self, identity, inputs, records, files, cache_dir):
+    def __init__(self, identity, inputs, records, files, cache_dir, verify_inputs):
         self._active = True
         self._pass_active = False
         self._identity = identity
+        self._verify_inputs = verify_inputs
         self._summary = _freeze({
             "cache_dir": cache_dir,
             "splits": {"test": {"batches": identity.test.batches}},
@@ -74,9 +78,45 @@ class EvaluationDataContext:
         data = self._splits["test"]
         return TrainingSplit(data.indices.copy(), data.labels.copy(), data.metadata.copy())
 
+    def verify_inputs(self) -> None:
+        """Recheck source stat, cache inventory and authenticated admin bytes under the lock."""
+        self._require_active()
+        self._verify_inputs()
+
     def _close(self):
         self._active = False
+        self._verify_inputs = None
         self._splits.clear()
+
+
+def _input_verifier(paths, inputs, identity, files):
+    canonical = paths.root / "Cache/splits"
+    quality = paths.quality_dir
+    admin = (
+        (paths.references, identity.reference_sha256),
+        (canonical / "dataset_splits.npz", identity.canonical_split_sha256),
+        (canonical / "metadata_preprocessing.joblib", identity.canonical_preprocessing_sha256),
+        (quality / "dataset_splits.npz", identity.quality_split_sha256),
+        (quality / "metadata_preprocessing.joblib", identity.quality_preprocessing_sha256),
+        (quality / "dataset_manifest.json", identity.quality_manifest_sha256),
+    )
+    snapshots = []
+    for path, digest in admin:
+        stat = plain_path(path.parent, path, "file").lstat()
+        snapshots.append((path, digest, stat.st_size, (stat.st_dev, stat.st_ino)))
+    lock = inputs["lock_streams"][paths.cache_dir / "_runs/writer.lock"]
+    handler = inputs["handler"]
+
+    def verify():
+        handler.check_source_unchanged()
+        if audit.inventory(paths.cache_dir, lock, hash_batches=False) != files:
+            raise ValueError("Evaluation cache inventory changed")
+        for path, digest, size, file_id in snapshots:
+            read_snapshot(plain_path(path.parent, path, "file"), digest, expected_size=size,
+                          bounded=True, expected_identity=file_id)
+        handler.check_source_unchanged()
+
+    return verify
 
 
 @contextmanager
@@ -101,7 +141,8 @@ def open_evaluation_data(spec: EvaluationDataSpec, *,
                           if getattr(identity, field.name) != getattr(comparable, field.name)]
             if mismatches:
                 raise ValueError("Evaluation data identity mismatch: " + ", ".join(mismatches))
-        context = EvaluationDataContext(identity, inputs, records, files, paths.cache_dir)
+        context = EvaluationDataContext(identity, inputs, records, files, paths.cache_dir,
+                                        _input_verifier(paths, inputs, identity, files))
         try:
             yield context
         finally:
@@ -176,6 +217,10 @@ class TestPass:
         self._pass.accept(batch)
         for sample in batch.samples:
             self._order.update(struct.pack("<qq", sample.position, sample.global_index))
+
+    @property
+    def cache_activity(self) -> CacheActivity:
+        return self._pass.cache_activity
 
     def finish(self) -> TestCoverage:
         coverage = self._pass.finish()

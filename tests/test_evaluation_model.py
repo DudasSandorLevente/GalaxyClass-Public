@@ -54,8 +54,11 @@ def training_checkout(tmp_path_factory):
     root = tmp_path_factory.mktemp("training-source")
     git(root, "init")
     git(root, "config", "core.autocrlf", "false")
-    files = set(compatibility.RELEVANT_SOURCES) | {
+    python_files = {name for name in git(REPO, "ls-files", "--", "Source", "scripts").splitlines()
+                    if name.endswith(".py")}
+    files = python_files | set(compatibility.RELEVANT_SOURCES) | {
         "Source/EvaluationData.py", "Source/EvaluationCompatibility.py", "Source/EvaluationModel.py",
+        "Source/EvaluationEngine.py",
     }
     for name in sorted(files):
         path = root / name
@@ -81,7 +84,7 @@ def fixture_split(name, samples, batches, ce):
 
 
 @pytest.fixture
-def scenario(monitoring_inputs, training_checkout, tmp_path, monkeypatch):
+def scenario(monitoring_inputs, training_checkout, tmp_path, monkeypatch, request):
     # Unit cases inject observed profiles. The separate checkout test supplies
     # the real global settings in a fresh process, so the suite leaves them alone.
     runtime = replace(config.collect_runtime_provenance(), numeric=compatibility.EVALUATOR_NUMERIC_PROFILE)
@@ -90,7 +93,7 @@ def scenario(monitoring_inputs, training_checkout, tmp_path, monkeypatch):
     spec, paths = monitoring_inputs
     _, source = training_checkout
     with open_training_data(spec) as data:
-        proposal = make_config(tmp_path, spec)
+        proposal = make_config(tmp_path, spec, policy=getattr(request, "param", "unweighted"))
         proposal = replace(proposal, training=replace(proposal.training, epoch_limit=2))
         cfg = config.resolve_run_config(proposal, data, reference_sha256=spec.reference_sha256)
         manifest = config.RunManifest(1, cfg.run_id, config.resolved_config_sha256(cfg),
@@ -118,7 +121,7 @@ def scenario(monitoring_inputs, training_checkout, tmp_path, monkeypatch):
                            runs=Path(cfg.output.runs_root), root=Path(cfg.output.runs_root) / cfg.run_id)
 
 
-def publish(scenario, *, epochs=2, status="COMPLETED", bootstrap=True, repo=REPO):
+def publish(scenario, *, epochs=2, status="COMPLETED", bootstrap=True, repo=REPO, model_state=None):
     s = scenario
     states = []
     with store.create_run(s.cfg, s.manifest, repo_root=repo) as writer:
@@ -131,20 +134,29 @@ def publish(scenario, *, epochs=2, status="COMPLETED", bootstrap=True, repo=REPO
         start = 0
         for epoch in range(epochs):
             # Literal fixture records and synthetic Adam slots, with no training or forward.
-            train = fixture_split("train", 5, 3, 1)
-            val = fixture_split("validation", 2, 1, epoch + 1)
+            train_samples, val_samples = s.cfg.data_identity.train.graphs, s.cfg.data_identity.validation.graphs
+            sizes = s.cfg.training.loaders
+            train = fixture_split("train", train_samples, (train_samples + sizes.train_batch_size - 1)
+                                  // sizes.train_batch_size, 1)
+            val = fixture_split("validation", val_samples, (val_samples + sizes.validation_batch_size - 1)
+                                // sizes.validation_batch_size, epoch + 1)
+            if s.cfg.loss_origin.loss_spec.class_weights is not None:
+                train = replace(train, loss=replace(train.loss, weighted_objective=train.loss.cross_entropy))
+                val = replace(val, loss=replace(val.loss, weighted_objective=val.loss.cross_entropy))
             decision = update_decision(decision, val, s.cfg.training.early_stopping,
                                        epoch=epoch, epoch_limit=s.cfg.training.epoch_limit).state
-            step = start + 3
+            step = start + train.accepted_batches
             timing = metrics.SplitRuntime(0, None, (), None)
             record = metrics.build_epoch_metrics(
-                engine.EpochResult(epoch, start, step, 3, train, 0, 0, 0), val,
+                engine.EpochResult(epoch, start, step, train.accepted_batches, train, 0, 0, 0), val,
                 run_id=s.cfg.run_id, attempt_id=ATTEMPT, runtime=metrics.EpochRuntime(timing, timing, timing))
             payload = deepcopy(s.initial)
             payload.update(checkpoint_id=uuid4().hex, completed_epoch=epoch, next_epoch=epoch + 1,
                            global_step=step, decision=checkpoint.decision_to_primitives(decision))
             payload["model_state"] = {name: torch.full_like(tensor, (epoch + 1) / 8)
                                       for name, tensor in payload["model_state"].items()}
+            if model_state is not None:
+                payload["model_state"] = model_state(s.initial["model_state"], epoch)
             states.append(payload["model_state"])
             payload["optimizer_state"]["state"] = {
                 index: {"step": torch.tensor(float(step)), "exp_avg": torch.zeros_like(parameter),

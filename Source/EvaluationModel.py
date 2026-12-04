@@ -3,6 +3,8 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+import hashlib
+import json
 from pathlib import Path
 
 import torch
@@ -13,13 +15,13 @@ from Source.EvaluationCompatibility import (
 )
 from Source.EvaluationData import EvaluationDataContext, EvaluationDataSpec, open_evaluation_data
 from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingCheckpoint import _exact
+from Source.TrainingCheckpoint import _exact, _model_contract
 from Source.TrainingCommit import (
     CommittedHead, FileReference, _check_head, _file_id, _load_checkpoint, _read_head,
     _reference, _settings, validate_commit_chain,
 )
 from Source.TrainingConfig import DataIdentity, _digest, _encode, encode_resolved_run_config, encode_run_manifest
-from Source.TrainingEngine import make_adam
+from Source.TrainingEngine import _named_model_state, make_adam
 from Source.TrainingResume import _check_artifacts
 from Source.TrainingRunStore import _check_path, _read_status, _status_bytes, lock_run
 
@@ -74,12 +76,52 @@ class EvaluationContext:
     data: EvaluationDataContext
     run: EvaluationRunIdentity
     compatibility: EvaluationCompatibility
+    model_state_sha256: str
     _verify_run: Callable[[], None] = field(repr=False, compare=False)
+
+    _usable: bool = field(default=False, init=False, repr=False, compare=False)
+
+    def _require_usable(self):
+        self.data._require_active()
+        if not self._usable:
+            raise RuntimeError("Evaluation context must be reopened after a failed evaluation")
+
+    def _invalidate(self):
+        object.__setattr__(self, "_usable", False)
+
+    def verify_model(self) -> None:
+        self._require_usable()
+        if _model_digest(self.model) != self.model_state_sha256:
+            raise ValueError("Evaluator model differs from the verified best checkpoint")
 
     def verify_run(self) -> None:
         """Recheck the recorded run snapshots while the evaluation lease is active."""
-        self.data._require_active()
+        self._require_usable()
         self._verify_run()
+
+
+def _model_digest(model):
+    # The checkpoint contract checks exact GalaxyGNN topology and CPU float32 tensors.
+    _model_contract(model)
+    if any(module.training or "forward" in vars(module) or module._forward_hooks
+           or module._forward_pre_hooks for module in model.modules()):
+        raise ValueError("Expected an unmodified GalaxyGNN in eval mode")
+    if any(parameter.grad is not None for parameter in model.parameters()):
+        raise ValueError("Evaluator model gradients must be None")
+    if any(conv._cached_edge_index is not None or conv._cached_adj_t is not None
+           for conv in (model.conv1, model.conv2)):
+        raise ValueError("Evaluator model contains cached graph state")
+
+    digest = hashlib.sha256(b"GalaxyGNN CPU float32 model state v1\n")
+    for (kind, name), tensor in sorted(_named_model_state(model).items()):
+        # Metadata is framed by a newline and tensor bytes have a fixed length
+        # derived from shape and dtype. Model v1 uses only float32 tensors.
+        if tensor.dtype != torch.float32 or tensor.device.type != "cpu" or not torch.isfinite(tensor).all():
+            raise ValueError(f"Invalid evaluator model tensor: {name}")
+        header = json.dumps((kind, name, tuple(tensor.shape), "float32"), separators=(",", ":"))
+        digest.update(header.encode("ascii") + b"\n")
+        digest.update(tensor.detach().numpy().astype("<f4", copy=False).tobytes())
+    return digest.hexdigest()
 
 
 def _snapshot(root, ref):
@@ -157,6 +199,7 @@ def open_evaluation(runs_root: Path, run_id: str, *, repo_root: Path, reference_
             if (not _exact(dict(model.state_dict()), state)
                     or any(parameter.grad is not None for parameter in model.parameters())):
                 raise ValueError("Evaluator model does not match the verified best checkpoint")
+        model_state_sha256 = _model_digest(model)
         del payload, state, optimizer
         run = EvaluationRunIdentity(run_id, manifest_ref.sha256, definition.manifest.resolved_config_sha256,
                                     head, head_ref.sha256, terminal.commit_id, head.best_epoch,
@@ -174,5 +217,7 @@ def open_evaluation(runs_root: Path, run_id: str, *, repo_root: Path, reference_
         with open_evaluation_data(spec, expected_identity=identity) as data:
             _check_import_origins(Path(repo_root).resolve(strict=True))
             verify_run()
-            yield EvaluationContext(model, data, run, compatibility, verify_run)
+            context = EvaluationContext(model, data, run, compatibility, model_state_sha256, verify_run)
+            object.__setattr__(context, "_usable", True)
+            yield context
             verify_run()

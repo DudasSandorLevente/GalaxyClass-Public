@@ -47,8 +47,15 @@ def monitoring_inputs(tmp_path, reference, request):
     source = root / "Galaxy/Galaxy10_DECals.h5"
     source.parent.mkdir(parents=True)
     labels = np.array([0, 0, 0, 1, 1, 0, 0, 1, 1, 2, 3], dtype=np.int64)
-    if getattr(request, "param", False):
+    variant = getattr(request, "param", False)
+    if variant:
         labels = np.append(labels, [4, 5, 6])
+    test_stop = len(labels)
+    train_indices = np.arange(6)
+    if variant == "weighted_evaluation":
+        labels[9] = 0
+        labels = np.append(labels, np.arange(2, 10))
+        train_indices = np.concatenate((train_indices, np.arange(test_stop, len(labels))))
     population_size = len(labels)
     raw = np.arange(population_size * 4, dtype=np.float32).reshape(population_size, 4)
     images = np.random.default_rng(42).integers(60, 256, (population_size, 48, 48, 3), dtype=np.uint8)
@@ -60,7 +67,7 @@ def monitoring_inputs(tmp_path, reference, request):
 
     canonical = root / "Cache/splits"
     canonical.mkdir(parents=True)
-    groups = {"train": np.arange(6), "val": np.arange(6, 9), "test": np.arange(9, population_size)}
+    groups = {"train": train_indices, "val": np.arange(6, 9), "test": np.arange(9, test_stop)}
     preprocessing = fit_metadata_preprocessing(raw[groups["train"]])
     original = {}
     for split, indices in groups.items():
@@ -170,7 +177,10 @@ def monitoring_inputs(tmp_path, reference, request):
         pass
     print("MONITORING_RESULT " + json.dumps(dict(kind="fixture", files_preserved=len(before), lock_reacquired=True,
                                                canonical_rows=population_size, graphs=graph_count, storage_batches=batch_count,
-                                               labels={"train": [0, 0, 0, 1, 1], "validation": [0, 1], "test": labels[groups["test"]].tolist()})))
+                                               labels={
+                                                   name: labels[active[prefix + "_indices"]].tolist()
+                                                   for name, prefix in build.SPLITS.items()
+                                               })))
 
 
 def loaders_for(context):
