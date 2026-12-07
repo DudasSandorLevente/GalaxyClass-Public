@@ -27,17 +27,6 @@ from Source.MetadataPreprocessing import (
 from Source.QualityArtifacts import save_quality_artifacts
 
 
-@pytest.fixture(scope="session")
-def migration_git_template(tmp_path_factory):
-    repository = Path(__file__).resolve().parents[1]
-    template = tmp_path_factory.mktemp("migration-git-template")
-    revisions = (migration.HISTORICAL_REVISION, migration.APPROVED_BUILDER_REVISION)
-    migration._git(template, "init", "-q")
-    migration._git(template, "-c", "protocol.allow=never", "-c", "protocol.file.allow=always",
-                   "fetch", "--no-tags", str(repository), *revisions)
-    return template / ".git"
-
-
 @pytest.fixture
 def migration_project(tmp_path, migration_git_template):
     repository = Path(__file__).resolve().parents[1]
