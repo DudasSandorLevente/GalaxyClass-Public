@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A következő munkacsomag a 600.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A következő, még el nem kezdett munkacsomag a 601.
 
 ## Komponensek és dokumentált eredmények
 
@@ -990,7 +990,69 @@ Az egzakt folyamatközi eredmény az egyszálas, determinisztikus CPU-beállít�
 
 A produkciós teljesítmény, memóriaigény és konvergencia nyitott, a hiperparaméterek még tervezési státuszúak. A tiszta környezeti újratelepítés és a lokális tréningbizonyítékok külső mentése külön igazolást igényel. A 594 és 595 megőrzési és tervezési korlátai továbbra is érvényesek.
 
-A 600 következő munkacsomag integrációt, smoke tesztet és külön held-out test evaluator implementációt tartalmaz. Produkciós tréninghez külön jóváhagyás szükséges. A produkciós test split tudományos kiértékelése a 604 feladata. A 601 első teljes produkciós epoch és CPU-benchmark, a 602 rövid kontrollált tanítás, a 603 teljes baseline tanítás, a 604 független végleges test értékelés.
+Az 599 lezárásakor a 600 integrációja, smoke tesztje és önálló held-out test evaluator implementációja volt a következő munkacsomag. Produkciós tréninghez külön jóváhagyás szükséges. A produkciós test split tudományos kiértékelése a 604 feladata. A 601 első teljes produkciós epoch és CPU-benchmark, a 602 rövid kontrollált tanítás, a 603 teljes baseline tanítás, a 604 független végleges test értékelés.
+
+## 600. lépés – Független held-out evaluator
+
+A 60001 architekturális auditja, a 60002–60006 implementációja és a 60007 integrációja a 60008 teljes regressziójával és elfogadási auditjával lezárult. A trainer és az evaluator külön CLI-n fut.
+
+- **60002 – Hitelesített held-out hozzáférés.** Az `open_evaluation_data()` elkülönített `EvaluationDataContext` kontextust nyit. Független adatreferencia-hash és a run mentett adatidentitása köti a bemenetet a tréninghez. Az `open_test_pass()` szekvenciálisan adja át a test mintákat. A batch az SHA-256-tal hitelesített bájtpillanatképből deszerializálódik. A gráfinvariánsok, címkék, metaadatok, lazy LRU, teljes lefedettség és egzakt sorrenddigest ellenőrzöttek.
+- **60003 – Run és best modell.** Az `open_evaluation()` csak terminális, legalább egy elfogadott epochot tartalmazó `COMPLETED` runból dolgozik. Read-only run lease alatt auditálja az autoritatív láncot, visszajátssza a best döntést, és a külső manifest-, HEAD- és best checkpoint-digestet ellenőrzi. Az árva objektumokat kizárja. Méretkorlátos, `weights_only=True` betöltéssel a best CPU float32 modell kerül eval módba.
+- **60004 – Evaluation engine.** Az `evaluate_test()` kizárólag held-out test payloadot fogyaszt. A súlyozatlan cross-entropy a teljes mintaszám alapján aggregálódik. Az eredmény accuracy, tízosztályos macro F1, balanced accuracy, osztályonkénti precision, recall, F1 és support, confusion matrix, validitásjelzők, lefedettség és sorrenddigest. A modell és RNG állapota megmarad. A trainer csak train és validation payloadot használ, és a best és early stopping döntése validation alapú.
+- **60005–06 – Riport, kompatibilitás és CLI.** Az `encode_evaluation_report()` és `decode_evaluation_report()` zárt, szemantikailag ellenőrzött, kanonikus v1 JSON-t kezel 1 MiB korláttal. A `build_evaluation_report()` a hitelesített kontextusból és eredményből készíti elő a jelentést. A `publish_evaluation_report()` kizárja a felülírást, és flush, fsync és visszaolvasás után Windows atomi átnevezéssel publikál. A run és cache zár a publikáció utáni visszaolvasásig megmarad. A `run_evaluation()` egyetlen futásba köti az ellenőrzést és a publikációt. A `python -m scripts.evaluate_galaxy_gnn evaluate` önálló belépési pont. Kötelező a `--run-id`, valamint a `--reference-sha256`, `--manifest-sha256`, `--head-sha256` és `--best-checkpoint-sha256` megadása. Siker esetén exit 0 és egyetlen PASS JSON a stdouton. Futási hiba esetén exit 1, argumentumhibánál 2, megszakításkor 130.
+- **Kompatibilitás.** A `galaxy-gnn-cpu-evaluation` v1 profil a 35 releváns fájlt és a policy-t, a tiszta betöltött checkoutot, valamint a külön training és evaluation provenance-t ellenőrzi. A profillal egyező evaluator-only és dokumentációs változások elfogadhatók. Releváns modell- vagy adatfüggőségi eltérés esetén az evaluator leáll. A trainer szigorú resume-kompatibilitása változatlan. Az evaluator CPU float32, egyszálas determinisztikus numerikus profilt használ.
+
+### 60007 folyamatközi bizonyíték
+
+A szintetikus trainer két elfogadott epoch után `COMPLETED` állapotba került. A best epoch 0, a last epoch 1, a modellállapotok eltértek. A független evaluator folyamatok egzakt tudományos egyezést adtak a referenciafutással, eltérő evaluation ID és a korábbi jelentések megőrzése mellett.
+
+A folyamatközi zárverseny- és megszakítási mátrix 10/10 PASS. A három zárverseny, a négy Windows hard-kill és a három fizikai Ctrl+C próba igazolta a publikációs állapotot, a bemenet és a korábbi jelentések megőrzését, valamint a zárak újrafoglalhatóságát. A hard-kill esetek process handle-ből mért kilépési kódja 15. A fizikai próbák független megfigyelője mindhárom esetben 130-at rögzített.
+
+| Próba | Evaluator PID | Megfigyelő PID | Publikáció |
+|---|---:|---:|---|
+| E1 | 21760 | 18452 | Inference alatt, végleges és ideiglenes report nélkül. |
+| E2 | 14092 | 16996 | Átnevezés előtt, az ideiglenes fájl eltakarítva. |
+| E3 | 3020 | 13452 | Átnevezés után, megmaradt teljes kanonikus report. |
+
+Az E3 jelentés 32811 bájt, SHA-256 értéke `f8753c64bfe840d59ad91b47cb370edc6009c858b324562d87295cdd8f33aa37`. Egyezik a barrier payloadjával és a sikeres referenciafutás tudományos eredményével. A publikáció befejeződött, az alkalmazás életciklusa 130-as megszakítással zárult.
+
+### 60008 regresszió, javítás és lezárás
+
+Az első pytest-indítás a projektgyökér importútvonalának hiánya miatt 50 gyűjtési hibával állt meg. A külön, végigfutott eredeti 60008 regresszió 2014 tesztet gyűjtött. Eredménye 1989 passed, 19 failed, 6 skip, 0 error, 0 deselected, exit 1. A pytest-idő 3067,08 s, a teljes eltelt idő 3069,51 s volt. Tizennyolc próba a védett repository `.venv` könyvtára alatti basetemp miatt állt meg. A friss CLI-pipeline szintetikus training checkoutja már tartalmazta a négy evaluator-fájlt, ezért a fixture üres stagingből próbált commitolni.
+
+A 60008B1–B3 javítás csak tesztfájlokat érintett a `PRIVATE_HISTORY_REVISION` commitban. A fixture valódi staged változás esetén commitol. Mind a 19 korábbi hiba célzott próbája sikeres volt. A célzott regresszió 181 gyűjtött, 179 sikeres, 2 skip, 0 failed, 0 error, 0 deselected, exit 0 eredménnyel zárult, 400,38 s pytest-idő alatt. A korrigált útvonalakon a normál publikáció sikeres, a védett `.venv` elutasításának oka `Evaluation output overlaps protected path`, a bemeneti és kimeneti junctioné `Unexpected linked path`, a hardlinké `Unexpected filesystem entry`.
+
+A teljes ismétlés a repository gyökeréből, `python -m pytest` belépési ponton futott. A `--basetemp` egyedi, ellenőrzött repositoryn kívüli útvonal, a megőrzendő bizonyíték külön könyvtárban marad. A basetemp teljes feloldott útvonalát és a szülőkönyvtárakat a futtató reparse pontokra ellenőrizte, a külön Python-folyamat írási és olvasási kontrollja sikeres volt.
+
+A 60008B4 teljes futása 97%-nál megszakadt. A Windows memória-kimerülési eseménye és a memóriaallokációs hibák igazoltak. A korábbi PowerShell-memóriafoglalás oka és a pytest megszűnésének közvetlen mechanizmusa ismeretlen. A 60008B5–B7 alapján a migrációs fixture saját Git-metaadatokat és valódi történeti objektumokat kapott. A javítás commitja `PRIVATE_HISTORY_REVISION`. A két B8 futás teljesen lefutott, de 283 setup-hibával és exit 1-gyel zárult, mert a `migration_git_template` függőség nem volt látható a fixture-t importáló modulokban. A B9A-ban a Git-sablon közös session-scope regisztrációt kapott a `tests/conftest.py` fájlban. A 283 érintett node célzott ellenőrzése 280 PASS és három dokumentált symlink SKIP eredményt adott.
+
+A független regressziós futtató közvetlenül fájlba irányítja a stdoutot és a stderrt. A felügyelő a gyermek tényleges exit code-ját az utóaudit előtt rögzíti. A külön memóriamonitor fizikai RAM-ot, rendszer-commitot, working setet és private bytes értékeket mintavételez. A B9-ben az eseménynaplózó fájlmegnyitása ütközött az aktív teszt-monkeypatch-csel. A B9A observer a session elején megnyitott eseményfájlba ír, és saját I/O-ja független a tesztben felülírt függvényektől.
+
+A felhasználó a 60008B10 teljes, szűretlen regresszióját a saját normál PowerShelljéből indította a `PRIVATE_HISTORY_REVISION` commiton. A 60008A és B4A környezeti bizonyítékai CPython 3.13.7 Windows AMD64 környezetet, egyező 80 csomagos baseline-t és sikeres `pip check` futást rögzítenek. A futás 2018 gyűjtött, 2012 sikeres, 0 failed, 0 error, 6 skip és 0 deselected eredményt adott, 0 kilépési kóddal. A pytest-idő 2689,05 s, a teljes eltelt idő 2691,94 s. Az ismert figyelmeztetések száma 11 641, ebből 11 640 PyG `DeprecationWarning` és 1 Torch `FutureWarning`. A két tényleges Windows-folyamatközi CLI-teszt sikeres. Az evaluator ideje 237,61 s, a traineré 489,01 s. Mind a 118 követett fájl futás előtti és utáni SHA-256 értéke egyezett, az utóaudit PASS. A gyűjtés, JUnit XML és eseménynapló mind a 2018 node ID-ja és sorrendje egyezett. INTERNALERROR nem történt. Mind az 59 korábbi evaluator-, migrációs és további B4-es hibás teszt PASS, a 283 korábbi setup-hiba megszűnt.
+
+A B10-ben 483 memóriaminta készült. A legkisebb elérhető fizikai RAM 5,40 GiB, a legnagyobb rendszer-commit 15,66 GiB, a limit 42,45%-a. A tényleges pytest Python mintavételezett working set és private bytes maximuma 478,2 és 962,6 MiB. A folyamatfa egyidejű összegének mintavételezett maximuma 1,11 és 2,21 GiB. A PowerShell maximumai 85,3 és 79,2 MiB, külön PID-ekről. WARNING és CRITICAL esemény nem volt. A monitor exit 0-val zárt.
+
+A Windows symlink-létrehozási jogosultsága miatt kihagyott próbák az alábbiak.
+
+- `tests/test_evaluation_data.py::test_test_path_and_snapshot_faults[symlink]` – Windows symlink creation requires privilege (WinError 1314)
+- `tests/test_evaluation_publication.py::test_unsafe_output[symlink]` – Windows symlink creation requires privilege (WinError 1314)
+- `tests/test_training_batch_loader.py::test_windows_changes_after_preflight[symlink]` – Windows symlink creation requires privilege (WinError 1314)
+- `tests/test_training_data_preflight.py::test_symlink_reparse_point` – Windows symlink creation requires privilege (WinError 1314)
+- `tests/test_training_run_store.py::test_symlink_run_is_rejected` – WinError 1314: symbolic-link privilege unavailable
+- `tests/test_validate_graph_cache.py::test_symlink` – A Windows megtagadta a szimbolikus link létrehozását (WinError 1314).
+
+Mind a hat fixture a szimbolikus link létrehozásakor kapott WinError 1314 hibát. Az alkalmazás symlink-elutasítása ezekben az esetekben nem igazolt.
+
+- Adathozzáférés `d7f1b71`, run és best checkpoint `dc0126c`, engine `907b31f`, riport és CLI `123c31a`, folyamatközi integráció `a6615dc`.
+- A 60007 eredeti integrációja a `.venv/PRIVATE_EVIDENCE` könyvtárban, a fizikai bizonyítékok ellenőrzése a `.venv/PRIVATE_EVIDENCE` könyvtárban található.
+- Az eredeti 60008 futás és az importhibás indítás bizonyítéka a `.venv/PRIVATE_EVIDENCE` könyvtárban található. A javítás és az útvonalvédelmi kontrollok bizonyítéka a `.venv/PRIVATE_EVIDENCE` könyvtárban található.
+- A megszakadt B4 futás a `.venv/PRIVATE_EVIDENCE` könyvtárban, a fixture-hatókör és observer javításának elfogadása a `.venv/PRIVATE_EVIDENCE` könyvtárban található.
+- A B8 két befejezett, sikertelen futása a `.venv/PRIVATE_EVIDENCE` és a `.venv/PRIVATE_EVIDENCE` könyvtárban maradt meg.
+- A B10 `pytest.xml`, `events.jsonl`, `memory.jsonl`, `pytest-exit.json` és `audit.json` fájljai a `.venv/PRIVATE_EVIDENCE` könyvtárban, a 60008C végső elfogadási mátrixa a `.venv/PRIVATE_EVIDENCE` könyvtárban található.
+
+A tudományos eredmények szintetikus fixture-ökön igazoltak. A 60007 eredeti pytest-folyamatai nem rögzítettek közvetlen történeti bemeneti hashértéket. A mentett kódpillanatkép, a teljes diff és a normalizált Git-blobok azonossága igazolt. Az áramkimaradás utáni tartósság és a különböző threadprofilok közötti egzakt inference-egyezés nyitott. A 600-as próbák szintetikus held-out payloadot használtak. A produkciós test split payloadja érintetlen maradt, tudományos értékelése még nem történt. A produkciós tréningteljesítmény, modellpontosság és általánosítás mérése hátravan. A teljes gépszintű katasztrófa-helyreállítást ez a mérföldkő nem vizsgálta. Az itt hivatkozott evidence könyvtárak helyi példányok, külső mentésük külön igazolást igényel.
+
+A következő, még el nem kezdett munkacsomag a 601, a teljes egyepochos produkciós CPU-benchmark. Az indítás külön jóváhagyást, hitelesített train és validation referenciákat és külön benchmarkkonfigurációt igényel. A produkciós test split tudományos értékelése a 604 feladata.
 
 ## Git-rendezés és célzott validációk
 
