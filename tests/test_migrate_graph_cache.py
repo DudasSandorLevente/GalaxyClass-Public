@@ -27,15 +27,25 @@ from Source.MetadataPreprocessing import (
 from Source.QualityArtifacts import save_quality_artifacts
 
 
+@pytest.fixture(scope="session")
+def migration_git_template(tmp_path_factory):
+    repository = Path(__file__).resolve().parents[1]
+    template = tmp_path_factory.mktemp("migration-git-template")
+    revisions = (migration.HISTORICAL_REVISION, migration.APPROVED_BUILDER_REVISION)
+    migration._git(template, "init", "-q")
+    migration._git(template, "-c", "protocol.allow=never", "-c", "protocol.file.allow=always",
+                   "fetch", "--no-tags", str(repository), *revisions)
+    return template / ".git"
+
+
 @pytest.fixture
-def migration_project(tmp_path):
+def migration_project(tmp_path, migration_git_template):
     repository = Path(__file__).resolve().parents[1]
     for name in (*migration.UNCHANGED_ALGORITHM_FILES, "Source/GalaxyGraphBuilder.py"):
         target = tmp_path / name
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(repository / name, target)
-    # Give the fixture read-only access to the exact historical Git objects.
-    (tmp_path / ".git").write_text(f"gitdir: {repository / '.git'}\n", encoding="utf-8")
+    shutil.copytree(migration_git_template, tmp_path / ".git")
     galaxy = tmp_path / "Galaxy"
     galaxy.mkdir()
     source = galaxy / "Galaxy10_DECals.h5"
@@ -100,6 +110,21 @@ def migration_project(tmp_path):
 
 def _target(settings):
     return command.Target(settings.root / "Cache/graphs_v2_quality_v1", 0, 0)
+
+
+def test_migration_fixture_owns_historical_git_objects(migration_project, migration_git_template):
+    settings, _, _ = migration_project
+    repository = Path(__file__).resolve().parents[1]
+    git_dir = settings.root / ".git"
+    assert git_dir.is_dir() and not git_dir.is_symlink()
+    assert not (git_dir / "objects/info/alternates").exists()
+    assert not (git_dir / "objects/info/http-alternates").exists()
+    assert migration._git(settings.root, "rev-parse", "--show-toplevel").strip().decode() == settings.root.as_posix()
+    for revision in (migration.HISTORICAL_REVISION, migration.APPROVED_BUILDER_REVISION):
+        args = ("ls-tree", "-rz", revision)
+        assert migration._git(settings.root, *args) == migration._git(repository, *args)
+    migration._git(settings.root, "update-ref", "refs/heads/isolation-probe", migration.HISTORICAL_REVISION)
+    assert not migration._git(migration_git_template.parent, "for-each-ref", "refs/heads/isolation-probe")
 
 
 def test_preflight_and_batch_round_trip(migration_project):
@@ -516,15 +541,12 @@ def test_isolated_git_cli_migration_build_and_resume(migration_project):
     root = settings.root
     repository = Path(__file__).resolve().parents[1]
     target = _target(settings)
-    (root / ".git").unlink()
 
     def git(*args, cwd=root):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
                               text=True, timeout=60).stdout.strip()
 
-    git("init", "-q")
-    git("fetch", "--no-tags", str(repository), migration.APPROVED_BUILDER_REVISION)
-    git("reset", "--mixed", "FETCH_HEAD")
+    git("reset", "--mixed", migration.APPROVED_BUILDER_REVISION)
     for name in ("Source", "scripts"):
         for source in (repository / name).glob("*.py"):
             destination = root / name / source.name
