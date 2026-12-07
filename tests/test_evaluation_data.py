@@ -295,8 +295,10 @@ def test_test_path_and_snapshot_faults(complete, monkeypatch, fault):
             message = "changed during read"
         monkeypatch.setattr(torch, "load", lambda *a, **k: pytest.fail("unexpected deserialization"))
         try:
-            with pytest.raises(ValueError, match=message):
+            with pytest.raises(ValueError, match=message) as caught:
                 AuthenticatedTestBatchLoader(context).load(0)
+            if fault in {"hardlink", "junction", "symlink"}:
+                print(f"INPUT_REJECTION {fault} {type(caught.value).__name__}: {caught.value}")
         finally:
             if fault == "junction":
                 path.parent.rmdir()

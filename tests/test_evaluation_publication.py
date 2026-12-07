@@ -225,7 +225,7 @@ def test_publication_commit_point(evaluated, tmp_path, monkeypatch, fault):
                                             target_exists=target.exists(), exception=type(caught.value).__name__)))
 
 
-@pytest.mark.parametrize("problem", ["protected", "runs", "data", "traversal", "file_root", "junction",
+@pytest.mark.parametrize("problem", ["protected", "venv", "runs", "data", "traversal", "file_root", "junction",
                                       "hardlink", "symlink"])
 def test_unsafe_output(evaluated, tmp_path, problem):
     ctx, _, report = evaluated
@@ -233,6 +233,8 @@ def test_unsafe_output(evaluated, tmp_path, problem):
     junction = False
     if problem == "protected":
         root = REPO / "Source/results"
+    elif problem == "venv":
+        root = REPO / ".venv/results"
     elif problem == "runs":
         root = ctx.runs_root / "results"
     elif problem == "data":
@@ -264,8 +266,20 @@ def test_unsafe_output(evaluated, tmp_path, problem):
                         pytest.skip("Windows symlink creation requires privilege (WinError 1314)")
                     raise
     try:
-        with pytest.raises((ValueError, FileExistsError)):
+        diagnostics = {
+            "venv": ("Evaluation output overlaps protected path", REPO / ".venv"),
+            "junction": ("Unexpected linked path", root),
+        }
+        if problem in {"hardlink", "symlink"}:
+            diagnostics[problem] = ("Unexpected filesystem entry" if problem == "hardlink"
+                                    else "Unexpected linked path", target)
+        with pytest.raises((ValueError, FileExistsError)) as caught:
             report_store.publish_evaluation_report(ctx, report, output_root=root)
+        if diagnostic := diagnostics.get(problem):
+            message, path = diagnostic
+            assert isinstance(caught.value, ValueError)
+            assert str(caught.value) == f"{message}: {path}"
+            print(f"OUTPUT_REJECTION {problem} {type(caught.value).__name__}: {caught.value}")
         if problem in {"hardlink", "symlink"}:
             assert source.read_bytes() == b"untouched"
         if problem == "junction":
@@ -409,18 +423,45 @@ def test_standalone_help_in_fresh_process(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("monitoring_inputs,scenario", [("weighted_evaluation", "balanced")], indirect=True)
-def test_fresh_cli_full_pipeline(scenario, training_checkout, tmp_path):
-    s = scenario
+APPLICATION_FILES = ("Source/EvaluationReport.py", "Source/EvaluationReportStore.py",
+                     "Source/EvaluationRunner.py", "scripts/evaluate_galaxy_gnn.py")
+
+
+def install_evaluator_application(clone):
+    for path in APPLICATION_FILES:
+        shutil.copyfile(REPO / path, clone / path)
+    git(clone, "add", "--", *APPLICATION_FILES)
+    if git(clone, "diff", "--cached", "--name-only", "--", *APPLICATION_FILES):
+        git_commit(clone, "Add synthetic evaluator application")
+
+
+@pytest.mark.parametrize("already_present", [True, False], ids=["already-present", "missing"])
+def test_install_evaluator_application(training_checkout, tmp_path, already_present):
     original, _ = training_checkout
     clone = tmp_path / "application-checkout"
     git(tmp_path, "clone", "--quiet", "--no-hardlinks", "--config", "core.autocrlf=false", str(original), str(clone))
-    added = ("Source/EvaluationReport.py", "Source/EvaluationReportStore.py", "Source/EvaluationRunner.py",
-             "scripts/evaluate_galaxy_gnn.py")
-    for path in added:
-        shutil.copyfile(REPO / path, clone / path)
-    git(clone, "add", "--", *added)
-    git_commit(clone, "Add synthetic evaluator application")
+    missing = APPLICATION_FILES[-1]
+    if not already_present:
+        git(clone, "rm", "--", missing)
+        git_commit(clone, "Omit evaluator CLI from synthetic baseline")
+    before = git(clone, "rev-parse", "HEAD")
+    install_evaluator_application(clone)
+    assert not git(clone, "status", "--porcelain")
+    assert all((clone / path).read_bytes() == (REPO / path).read_bytes() for path in APPLICATION_FILES)
+    if already_present:
+        assert git(clone, "rev-parse", "HEAD") == before
+    else:
+        assert git(clone, "rev-parse", "HEAD^") == before
+        assert git(clone, "diff", "--name-status", before, "HEAD") == f"A\t{missing}"
+
+
+@pytest.mark.parametrize("monitoring_inputs,scenario", [("weighted_evaluation", "balanced")], indirect=True)
+def test_fresh_cli_full_pipeline(scenario, training_checkout, tmp_path):
+    s = scenario
+    original, training = training_checkout
+    clone = tmp_path / "application-checkout"
+    git(tmp_path, "clone", "--quiet", "--no-hardlinks", "--config", "core.autocrlf=false", str(original), str(clone))
+    install_evaluator_application(clone)
     publish(s, repo=clone, model_state=distinct_state)
     before, data = inventory(s.root), inventory(s.spec.root)
     output = tmp_path / "published"
@@ -546,6 +587,8 @@ with redirect_stdout(sys.stderr), open_evaluation(
     assert doc["loss"] == direct["loss"] | {"mean": report.loss.mean}
     assert doc["model"]["state_sha256"] == direct["state_sha256"]
     assert doc["provenance"]["compatibility"]["evaluator_numeric"] == direct["numeric"]
+    assert report.provenance.compatibility.training_source == training
+    assert report.provenance.compatibility.evaluator_source.git_head == git(clone, "rev-parse", "HEAD")
     assert doc["run"]["external_reference"]["best_checkpoint_sha256"] == report.model.best_checkpoint.sha256
     assert before == inventory(s.root) and data == inventory(s.spec.root)
     assert previous.read_bytes() == b"previous evaluation"
