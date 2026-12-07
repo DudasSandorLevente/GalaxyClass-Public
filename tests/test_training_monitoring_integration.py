@@ -50,6 +50,10 @@ def monitoring_inputs(tmp_path, reference, request):
     variant = getattr(request, "param", False)
     if variant:
         labels = np.append(labels, [4, 5, 6])
+    if variant == "evaluation_process":
+        # The retained validation labels lie outside the train support. This
+        # deliberately separates model selection from the last training epoch.
+        labels[[6, 7]] = 9
     test_stop = len(labels)
     train_indices = np.arange(6)
     if variant == "weighted_evaluation":
