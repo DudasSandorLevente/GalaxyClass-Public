@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A következő, még el nem kezdett munkacsomag a 601.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A következő, még el nem kezdett munkacsomag a 602.
 
 ## Komponensek és dokumentált eredmények
 
@@ -1052,7 +1052,76 @@ Mind a hat fixture a szimbolikus link létrehozásakor kapott WinError 1314 hib�
 
 A tudományos eredmények szintetikus fixture-ökön igazoltak. A 60007 eredeti pytest-folyamatai nem rögzítettek közvetlen történeti bemeneti hashértéket. A mentett kódpillanatkép, a teljes diff és a normalizált Git-blobok azonossága igazolt. Az áramkimaradás utáni tartósság és a különböző threadprofilok közötti egzakt inference-egyezés nyitott. A 600-as próbák szintetikus held-out payloadot használtak. A produkciós test split payloadja érintetlen maradt, tudományos értékelése még nem történt. A produkciós tréningteljesítmény, modellpontosság és általánosítás mérése hátravan. A teljes gépszintű katasztrófa-helyreállítást ez a mérföldkő nem vizsgálta. Az itt hivatkozott evidence könyvtárak helyi példányok, külső mentésük külön igazolást igényel.
 
-A következő, még el nem kezdett munkacsomag a 601, a teljes egyepochos produkciós CPU-benchmark. Az indítás külön jóváhagyást, hitelesített train és validation referenciákat és külön benchmarkkonfigurációt igényel. A produkciós test split tudományos értékelése a 604 feladata.
+A 600 lezárása után következett a külön jóváhagyással futtatott 601 produkciós CPU-benchmark. A produkciós test split tudományos értékelése a 604 feladata.
+
+## 601. lépés – Produkciós CPU-benchmark
+
+A 601 lezárult az első teljes produkciós `quality_v1` train és validation epoch elfogadásával. A 60105 publikációs audit, a 60106 elemzés és a 60107 dokumentációs lezárás új tanítás nélkül készült.
+
+### Jelöltválasztás és indulás
+
+A 60101 a hitelesített trainer, az elkülönített kimenet és a mérési kapuk előkészítését adta. A 60102 nyolc prefixjelöltjének becsült feldolgozási ideje másodpercben: batch 16 mellett 1/2/4/8 intra-op szálon 21,283 / 19,880 / 20,335 / 21,157, két szálon batch 4/8/32/64 mellett 33,013 / 25,007 / 23,124 / 17,546. A 60103 ABBA sorrendje 64/16/16/64, becslése 18,717 / 38,708 / 31,868 / 22,266 s. A két batch 64 ismétlés mindkét batch 16 ismétlésnél gyorsabb volt.
+
+A disabled/required párban a sorrend, a minták azonossága, a kezdeti és végső modellhash, a tudományos eredmények, az optimizer lépések és a cache-számlálók egyeztek mindkét spliten. A vizsgált jelöltek közötti teljesítményajánlás 2 intra-op és 1 inter-op szál, 64/64 train/validation batch, splitenként LRU=1, workers=0, determinisztikus CPU float32 és TensorBoard required. A tudományos hiperparaméterek kiválasztása a következő kontrollált próbák feladata.
+
+A 60104 mérőmodul-importhiba a CLI belépése előtt exit 98-at adott. A natív 60104 indítás az első preflight után exit 1-et adott a hiányzó `Runs` szülő miatt. A 60104A létrehozta ezt az egy szülőt, ellenőrizte a teljes szülőláncot, az írhatóságot, a Git ignore szabályt és külön folyamatban az importot. A natív trainer egyetlen új `start` indítással hozta létre a run-t. Mindkét sikertelen próba megmaradt, mind a 29 korábbi fájl hashértéke egyezett.
+
+### Elfogadott epoch és teljesítmény
+
+A natív CLI exit 0-val, `COMPLETED` állapotban állt le `epoch_limit` okkal. Egyetlen elfogadott epoch készült, indexe 0. Az optimizer step és a global step 194. A teljes train sampler és a validation sorrend egyezett, hiány és duplikáció 0. A payload-naplóban 497 train és 107 validation batchmegnyitás, valamint nulla test batchmegnyitás szerepel. Held-out deszerializáció, forward és tudományos felhasználás nem történt.
+
+| Mutató | Train | Validation |
+|---|---:|---:|
+| Minta / batch | 12 413 / 194 | 2 659 / 42 |
+| Idő | 21,161 s | 4,140 s |
+| Minta/s | 586,59 | 642,28 |
+| Cache hit / miss | 11 916 / 497 | 2 552 / 107 |
+| Sikertelen betöltés | 0 | 0 |
+| Cross-entropy | 2,208394 | 2,149975 |
+| Accuracy | 17,095% | 20,722% |
+| Macro F1 | 0,087668 | 0,095628 |
+| Balanced accuracy | 12,494% | 14,508% |
+
+Az epoch 25,307 s, a teljes CLI falióra-ideje 67,349 s. A required prefix 18,540 s extrapolációjához képest az epoch 36,5%-kal hosszabb volt. A két preflight 16,398 és 8,719 s, a modell-inicializáció 0,060 s, a bootstrap checkpoint és HEAD 0,134 s, az epoch checkpoint és HEAD 0,142 s, a közös JSONL/CSV export 0,010 s. A 297 erőforrásminta maximuma working setben 462,79 MiB, private bytesban 915,76 MiB, rendszer-commitban 14,06 GiB (38,10%). A minimális elérhető RAM 6,50 GiB, WARNING/CRITICAL 0/0. A clipping előtti gradient norm last/mean/max 0,415426 / 0,362719 / 0,750644. Az Adam learning rate 0,001, a clipping küszöbe 1,0.
+
+### Osztályonkénti értelmezés
+
+| Osztály | Train support | Train predikció | Validation support | Validation predikció |
+|---:|---:|---:|---:|---:|
+| 0 | 757 | 0 | 162 | 0 |
+| 1 | 1297 | 0 | 278 | 0 |
+| 2 | 1851 | 4354 | 397 | 941 |
+| 3 | 1419 | 68 | 304 | 82 |
+| 4 | 234 | 11 | 50 | 0 |
+| 5 | 1430 | 613 | 306 | 177 |
+| 6 | 1279 | 751 | 274 | 45 |
+| 7 | 1839 | 4995 | 394 | 1411 |
+| 8 | 996 | 1621 | 213 | 0 |
+| 9 | 1311 | 0 | 281 | 3 |
+
+A train recall a 0, 1, 4 és 9, a validation recall a 0, 1, 4, 8 és 9 osztályban nulla. A 2 és 7 osztály együtt a train predikciók 75,32%-át, a validation predikciók 88,45%-át adják. A leggyakoribb train tévesztések 3→7 (776), 9→2 (627) és 5→7 (570). A validation leggyakoribb tévesztései 3→7 (202), 5→7 (157), 2→7 (140), 8→7 (138) és 9→2 (137). Az accuracy-t a gyakori helyes találatok emelik, míg a tíz osztályt egyformán figyelembe vevő macro F1-et a nulla recallok és a túl gyakran prediktált osztályok téves pozitívjai csökkentik.
+
+A validationben a címkétől független egyenletes predikció várható accuracyje és balanced accuracyje 10%, a várható confusion matrixból számolt macro F1 0,095570. A leggyakoribb validation osztályt (2, 397/2659) állandóan választó referencia accuracyje 14,930%, balanced accuracyje 10%, macro F1-e 0,025982. A mért validation accuracy mindkettőt meghaladja, a macro F1 az egyenletes referencia közelében van. Egy epoch alapján a konvergencia, az általánosítás, a végleges modellminőség és az érdemi morfológiai jellemzőtanulás nyitott kérdés.
+
+### Publikáció és bizonyítékok
+
+Run: `Runs/benchmark-601/60104-epoch1-a0c293d90147`, attempt: `attempt-58ac52b9e3ce4508a662bbf6b68abf63`. A HEAD bootstrap és epoch 0 lánca hiteles, a best és last checkpoint azonos. A biztonságos visszaolvasás igazolta a modell-, Adam- és RNG-állapotot. A JSONL és CSV bájtra egyezik az elfogadott láncból származtatott exporttal. A required TensorBoard 8 step és 53 epoch scalar taget, valamint két epoch 0 confusion matrix képet publikált. A run és cache-zár újra megszerezhető volt. A lezárás a run és bizonyítékfájlok hashértékeit ismét ellenőrizte.
+
+| Állomány a run gyökeréhez képest | SHA-256 |
+|---|---|
+| `manifest.json` | `ccf276733541c3c9432af460aeb0af8189c7dd839cc3ad485761bf0033a3660c` |
+| `state/HEAD.json` | `0c3a4644cecd1193adc3d43f341444c71387164b9c00bf3bfa7e94e9c4c1a9a8` |
+| `checkpoints/fce24d675d304a3a95a2ea51e197c003.pt` | `9559af66e46efbfeeeacbd0b65c2780cb8cec5a68dec2c877ef3af96944064ac` |
+| `records/fce24d675d304a3a95a2ea51e197c003.json` | `d9f3f9d6f1c97d5a3654f51b4628344460133b0c8a61b7ca01d8c4e6d56e49f1` |
+| `attempts/attempt-58ac52b9e3ce4508a662bbf6b68abf63/tensorboard/events.out.tfevents.1796673772.PRIVATE_HOST.22636.0` | `bde31eb4ff9af631780795ca11072f555d886ce68ee03f36f4df695caf54b168` |
+
+A helyi bizonyítékok a `.venv` alatt találhatók. Előkészítés: `PRIVATE_EVIDENCE`. Előszűrés: `PRIVATE_EVIDENCE/comparison.csv`. ABBA és monitorpár: `PRIVATE_EVIDENCE`. A két sikertelen indítás: `PRIVATE_EVIDENCE` és `PRIVATE_EVIDENCE`. A sikeres `PRIVATE_EVIDENCE` könyvtárban a `verification.json` SHA-256 értéke `f723af2281a8cf609dd21b67d2e724e771eebedab9a1bda9d3fa6391435a7516`. Ugyanott van a `per-class.csv`, a `confusion-matrices.json` és a teljes scalar taglista. A lezárási ellenőrzés a `.venv/PRIVATE_EVIDENCE/audit.json` fájlban található.
+
+### Mérési korlátok és 602 javaslat
+
+Az egyszeri disabled/required párból stabil nettó overhead nem becsülhető. A rövid próba a természetes 30 másodperces periodikus flush működését nem igazolta. A teljes epoch TensorBoard-publikáció, az ábra előállítása, a flush és a close külön ideje nem mért. A CLI faliórája tartalmazza a bizonyítéknaplózást. A memóriaértékek mintavételezett maximumok. Az OS fájlcache, a háttérterhelés és a hőmérséklet részben kontrollált volt. A 727 bemeneti tétel megőrzését az adminisztratív fájloknál SHA-256, a HDF5 és a gráfbatch állományoknál fájlazonosság, méret és módosítási idő igazolja. A benchmark hatóköre egy epoch, a produkciós baseline külön feladat. A helyi run és bizonyítékok külső mentése nincs igazolva.
+
+A 602-höz három friss, azonos seedű, azonos train/validation splitű, rövid többepochos futás javasolt: batch 64 unweighted referencia, batch 16 unweighted és batch 64 train-only balanced. Azonos epochkeret mellett a batchméret eltérő optimizer lépésszámát és falióra-idejét is jelenteni kell. A 0,001 learning rate és az 1,0 clipping kezdetben maradjon közös. A loss, a gradiensnorma és a clipping gyakorisága alapján indokolt esetben egyetlen paramétert változtató követő próba jöhet szóba. A konvergencia megítéléséhez kövessük az accuracy, macro F1, balanced accuracy és osztályonkénti recall trendjeit a TensorBoardon, az elfogadott epochrekordokból ellenőrizve. Mérjük a többepochos faliórát és az epochonkénti checkpointköltséget. A 602 kísérletterve külön jóváhagyásra vár. A 60104A lezárt run és konfiguráció megmarad, resume nélkül. A 602, 603 és 604 még nem indult.
 
 ## Git-rendezés és célzott validációk
 
