@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A következő, még el nem kezdett munkacsomag a 602.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A [602 kontrollált produkciós tanítási kísérletei](#602-lépés--kontrollált-produkciós-tanítási-kísérletek) lezárultak. A következő, még el nem kezdett munkacsomag a 603.
 
 ## Komponensek és dokumentált eredmények
 
@@ -1122,6 +1122,79 @@ A helyi bizonyítékok a `.venv` alatt találhatók. Előkészítés: `PRIVATE_E
 Az egyszeri disabled/required párból stabil nettó overhead nem becsülhető. A rövid próba a természetes 30 másodperces periodikus flush működését nem igazolta. A teljes epoch TensorBoard-publikáció, az ábra előállítása, a flush és a close külön ideje nem mért. A CLI faliórája tartalmazza a bizonyítéknaplózást. A memóriaértékek mintavételezett maximumok. Az OS fájlcache, a háttérterhelés és a hőmérséklet részben kontrollált volt. A 727 bemeneti tétel megőrzését az adminisztratív fájloknál SHA-256, a HDF5 és a gráfbatch állományoknál fájlazonosság, méret és módosítási idő igazolja. A benchmark hatóköre egy epoch, a produkciós baseline külön feladat. A helyi run és bizonyítékok külső mentése nincs igazolva.
 
 A 602-höz három friss, azonos seedű, azonos train/validation splitű, rövid többepochos futás javasolt: batch 64 unweighted referencia, batch 16 unweighted és batch 64 train-only balanced. Azonos epochkeret mellett a batchméret eltérő optimizer lépésszámát és falióra-idejét is jelenteni kell. A 0,001 learning rate és az 1,0 clipping kezdetben maradjon közös. A loss, a gradiensnorma és a clipping gyakorisága alapján indokolt esetben egyetlen paramétert változtató követő próba jöhet szóba. A konvergencia megítéléséhez kövessük az accuracy, macro F1, balanced accuracy és osztályonkénti recall trendjeit a TensorBoardon, az elfogadott epochrekordokból ellenőrizve. Mérjük a többepochos faliórát és az epochonkénti checkpointköltséget. A 602 kísérletterve külön jóváhagyásra vár. A 60104A lezárt run és konfiguráció megmarad, resume nélkül. A 602, 603 és 604 még nem indult.
+
+## 602. lépés – Kontrollált produkciós tanítási kísérletek
+
+A 60201 protokoll és konfiguráció-ellenőrzés, a 60202–60204 A/B/C futások, a 60205 összesített elemzés és a 60206 D futás, illetve 2×2 elemzés PASS. A 60207 dokumentációs lezárásával a 602 teljesült. A következő mérföldkő a 603 előkészítése és külön jóváhagyással a hosszabb baseline tanítás. A 604 a végleges held-out test evaluation helye.
+
+### Végrehajtás és reprodukálhatóság
+
+A négy friss run közös beállítása a változatlan GalaxyGNN, 20 epoch, seed 42, Adam `lr=0.001`, `weight_decay=0`, clipping 1,0, determinisztikus CPU float32, 2/1 intra-op/inter-op szál, required TensorBoard, splitenként LRU=1 és kikapcsolt early stopping. A C és D balanced súlyai a hitelesített train supportból származtak, az unweighted CE mindkét spliten megmaradt.
+
+Mind a négy run exit 0-val, `COMPLETED` állapotban, `epoch_limit` okkal zárt. Az összesítés 80 elfogadott epoch, 84 elfogadott commit a négy bootstrap commitot is beleértve, 38 800 optimizer-lépés, 993 040 train és 212 720 validation mintafeldolgozás, együtt 1 205 760. Hiányzó és duplikált mintából, sikertelen cache-betöltésből, test payload-megnyitásból, deszerializációból és forwardból egyaránt nulla történt.
+
+A bootstrap modelltenzorok egzaktan egyeztek a 60201 referenciával és a 60104A bootstrap állapottal. A 20 epoch tényleges train és validation mintasorrendje mindegyik runban egyezett a referencia-digestekkel, a B és D batchhatárai is azonosak voltak. A 60104A és A epoch 0 kontrollja egzakt egyezést adott a mintasorrendben, a tudományos rekordban, a modell-, Adam-, RNG- és loader-RNG-állapotban. Az elfogadott HEAD-láncok, checkpointok és származtatott JSONL/CSV exportok ellenőrzése sikerült.
+
+### Tudományos eredmények
+
+A táblázat kerekített értékeket közöl. Az accuracy és balanced accuracy oszlopok a macro F1 alapján kiválasztott best epochhoz tartoznak.
+
+| Run | Train/validation batch | Loss | Best / last epoch | Validation macro F1 best / last | Utolsó 5 epoch F1 átlaga | Best validation accuracy / balanced accuracy |
+|---|---:|---|---:|---:|---:|---:|
+| A | 64/64 | unweighted | 18 / 19 | 0,24138 / 0,23199 | 0,23336 | 30,69% / 26,22% |
+| B | 16/64 | unweighted | 18 / 19 | 0,24993 / 0,23477 | 0,23572 | 31,10% / 26,80% |
+| C | 64/64 | balanced | 19 / 19 | 0,26831 / 0,26831 | 0,25998 | 28,73% / 28,29% |
+| D | 16/64 | balanced | 17 / 19 | 0,27296 / 0,26365 | 0,26574 | 29,60% / 29,03% |
+
+A változatlan elsődleges metrika szerinti rangsor **D > C > B > A**. A balanced loss mindkét batchméretnél javította a best macro F1-et. A súlyozás megfigyelt best hatása batch 64-nél +0,026937, batch 16-nál +0,023031, a batchméret csökkentéséé unweighted módban +0,008555, balanced módban +0,004650. D 20-ból 15 közös epochnál megelőzte C-t. D jobb best F1-et, accuracyt és balanced accuracyt adott, C last F1-e magasabb. Mindkét balanced run best és last checkpointjában minden validation osztálynak pozitív volt a recallja.
+
+Az `I = D − C − B + A` leíró kölcsönhatás best checkpointoknál −0,003906, last epochban −0,007437, az utolsó öt epoch átlagán +0,003394, az utolsó tízén +0,010618. A best checkpointok additív D referenciája `C + B − A = 0,276869`. Az előjel a vizsgált időszaktól függ. A best checkpointok eltérő epochokból származnak. Azonos 20 epoch mellett B és D négyszer annyi optimizer-lépést végzett, mint A és C. A kölcsönhatás egyetlen seed leíró megfigyelése, statisztikai szignifikancia nem állapítható meg.
+
+| Best validation osztály | Support | C TP / FP | C precision / recall | D TP / FP | D precision / recall |
+|---|---:|---:|---:|---:|---:|
+| 0 | 162 | 25 / 106 | 19,08% / 15,43% | 40 / 188 | 17,54% / 24,69% |
+| 4 | 50 | 12 / 73 | 14,12% / 24,00% | 7 / 44 | 13,73% / 14,00% |
+
+D több 0-s mintát ismert fel, több téves pozitívval és alacsonyabb precisionnel. C a 4-es osztályban magasabb recallt és kissé magasabb precisiont ért el. A balanced runok best checkpointjaiban megszűnt a két osztály teljes felismerési hiánya, a sok téves pozitív miatt a megbízható elkülönítés továbbra is nyitott. Az 50 validation mintás 4-es osztályban egyetlen helyes találat 2 százalékpont recallt jelent.
+
+### Teljesítmény, optimalizáció és publikáció
+
+| Run | CLI falióra, s | Optimizer-lépések | Clipping előtti maximális gradient norm |
+|---|---:|---:|---:|
+| A | 425,033 | 3880 | 6,357 |
+| B | 471,802 | 15 520 | 21,032 |
+| C | 425,365 | 3880 | 9,250 |
+| D | 489,971 | 15 520 | 29,473 |
+
+A négy CLI összideje 1812,172 s. A runok összesen 20 258 563 bájtot, a TensorBoard-eseményfájlok ebből 8 787 487 bájtot foglalnak. A kisebb train batch nagyobb gradienscsúcsokkal járt mindkét loss policy mellett. A ritkított step napló alapján teljes clipping-gyakoriság nem állapítható meg. A learning rate és clipping későbbi kontrollált vizsgálata indokolt lehet. A 602 eredményeihez további futás nem szükséges.
+
+A required TensorBoard mind a négy runban sikeresen publikált. Az epoch 0–19 scalarok tárolási pontosságon belül egyeztek az elfogadott rekordokkal, mindegyik runban visszaolvasható volt a 40 confusion matrix kép. C és D weighted objective tagjeit külön ellenőrizték. A periodikus flush működésére nincs közvetlen bizonyíték. A mintavételezett erőforrásértékek, a preflight és publikáció részidői a gépi összesítésben szerepelnek. Az A és C hasonló futásideje alapján a súlyozás nettó költsége nem különíthető el.
+
+### Helyi runok és hashreferenciák
+
+A runok gyökere `Runs/trials-602`. A konfigurációk és bizonyítékok a repository `.venv` könyvtárában vannak.
+
+| Run ID | Konfiguráció | Bizonyítékkönyvtár |
+|---|---|---|
+| `602-a-1c6351499079` | `PRIVATE_EVIDENCE/A.json` | `PRIVATE_EVIDENCE` |
+| `602-b-1c6351499079` | `PRIVATE_EVIDENCE/B.json` | `PRIVATE_EVIDENCE` |
+| `602-c-1c6351499079` | `PRIVATE_EVIDENCE/C.json` | `PRIVATE_EVIDENCE` |
+| `602-d-1c6351499079` | `PRIVATE_EVIDENCE/D.json` | `PRIVATE_EVIDENCE` |
+
+| Run | Konfiguráció SHA-256 | Manifest SHA-256 | HEAD SHA-256 | Best checkpoint SHA-256 |
+|---|---|---|---|---|
+| A | `1afa76955e78b3da8ecae0046272e0c5c54dd4eda276a19524e8d89f34d7be9d` | `cc0116a9e440feec182883c0511672dc6c4884c28936eb1319d14300a647793f` | `cf74ab431c11f9fc0995f7b26e78d7b017211fd081dae5993fcb157467cb77f6` | `ae3908f991a65e66fc21b2625a823346d293055092047530f0cfa2a323dd957a` |
+| B | `241b0e2d2edfa4293d3ea9e759b0321e24dd7123c441e8a02e7e77dfa4926cb0` | `a527a618df7084b897c5bd01e20b0d31458c64e1943971f10573fe38bc542255` | `4dbd007988775a4ea77b545252dc6b2414cc33ef60559c6cd5d658c0f8e5f094` | `30c9adf94ece7f58b88dc722c896301dce706ee6fcabd26a84a6f1d190366e11` |
+| C | `12c381e36112572e237550ae33e5f36a59185841eff5c28354a1f4b3b213a1c1` | `ccaf3d91330a2809b1806efbfda905ac8ede55f5b5d1ee23fbf2b721d701009a` | `34d5625ca152b7babfccc2274fee92f887d47490934d0730ccba97eb7a0f6120` | `f73e881079a4218ef1e510d6bd7df4d04f583d84146fe5c205716e9867bf46f0` |
+| D | `dc596cafee6c383f07bed2871d505066144ee9be538f8a766140aedb7eda982c` | `6e58acb99003e3c9612ac2dca5835a8b668a9d643f7ba3cb795db39c8341da54` | `cd8a77ddbb4080a9740ed55b74bb66e676bb4d32af0f3d4ece66f0b337594770` | `340a9722be12693bd12f2f8e927cb9d43d1f28fadf7a81098e9d5083e69584fa` |
+
+A D TensorBoard-eseményfájl SHA-256 értéke `aeff3a3829ad4d75bed680d2d469cb7f69e5b46c2ed23bbd9b22ebc8f2893c16`. Az A–C elemzése a `.venv/PRIVATE_EVIDENCE` alatt megmaradt. A teljes mátrix elsődleges összesítői a `.venv/PRIVATE_EVIDENCE` alatt a `summary.json`, `epochs-80.csv`, `interaction.json`, `pairwise.json`, `verification.json` és `preservation.json`. A 60206 megőrzési ellenőrzése a cache és run zárakat újra megszerezte. A produkciós adminisztratív bejegyzéseket SHA-256 és statadatok, a HDF5-öt és gráfbatchfájlokat fájlazonosság, méret és módosítási idő alapján ellenőrizte.
+
+### 603 irány és tudományos korlátok
+
+A hosszabb produkciós baseline előzetes jelöltje D. C erős összehasonlítási referencia a jobb last F1, a 4-es osztály jobb felismerése, az alacsonyabb gradienscsúcs és a rövidebb futás miatt. A 603 javasolt beállítása friss, független GalaxyGNN run, train/validation batch 16/64, train-only balanced loss, Adam `lr=0.001`, `weight_decay=0`, clipping 1,0, seed 42, determinisztikus CPU float32, 2/1 intra-op/inter-op, required TensorBoard, LRU=1, scheduler nélkül. Az előzetes maximum **100 epoch**, az early stopping **patience 20**, **min_delta 0,001**. Az utóbbi három értéket a 603 előkészítésekor külön kell ellenőrizni és véglegesíteni. A lezárt D run módosított epochlimittel nem folytatható.
+
+A best checkpoint szabálya a maximális validation macro F1, majd a kisebb unweighted validation cross-entropy, végül a korábbi epoch. A következtetések egyetlen közös seedet, 20 epochot, validation-alapú hiperparaméter-választást és kis ritkaosztály-supportot tükröznek. Konvergenciára, többseedes robusztusságra és morfológiai jellemzőtanulásra nincs közvetlen bizonyíték. A held-out test érintetlen maradt. A helyi runok és bizonyítékok külső mentése nincs igazolva. A 603 és 604 még nem indult.
 
 ## Git-rendezés és célzott validációk
 
