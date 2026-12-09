@@ -99,6 +99,15 @@ Az első produkciós held-out eredmény ismert, az eredeti riport változatlanul
 
 A 603 igazolta a baseline végrehajtását és a D-pálya első 20 epochjának egzakt reprodukcióját a vizsgált CPU-környezetben. A 604 rögzítette a held-out teljesítményt. Nyitott a többseedes és eltérő környezetű reprodukálhatóság, valamint a monitorozás stabil nettó többletköltsége.
 
+## A projektstruktúra lezárása
+
+| Mérföldkő | Állapot | Hatókör |
+|---|---|---|
+| 605 | **Lezárva.** | Kisbetűs layout, teljes Windows-regresszió és izolált legacy baseline-audit. [Bizonyítékok](DEVELOPMENT_STATUS.md#605-lépés--a-projekt-könyvtárstruktúrájának-egységesítése) |
+| 606 | Tervezett. | A `Save/` törlése archiválás nélkül és az elavult aktív hivatkozások eltávolítása. |
+| 607 | Tervezett. | A publikus GitHub repository előkészítése. |
+| 608 | Tervezett. | Végső ellenőrzés és publikálás. |
+
 ## Későbbi összehasonlító kísérletek
 
 A PDF 34–35. oldala három összehasonlítást javasol: csak gráf (GNN + MLP), csak metaadatok (MLP), illetve gráf + metaadatok (late fusion). Az égbolti koordináták felmérési torzítást hordozhatnak. A BatchAwareSampler tanulásra gyakorolt hatása még nem igazolt; ezt is érdemes vizsgálni.

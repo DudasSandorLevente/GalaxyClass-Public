@@ -1450,3 +1450,17 @@ Az alábbi címek a PDF-ből származnak, nem önállóan újrafuttatott tesztek
 - 578. lépés – BatchAwareSampler tesztelése több epochon keresztül
 - 579. lépés – A teljes gráfgenerálás előkészítése
 - 580. lépés – Az elmentett adathalmaz-felosztás visszatöltése és ellenőrzése
+
+## 605. lépés – A projekt könyvtárstruktúrájának egységesítése
+
+A 60501 felmérte a fizikai könyvtárneveket, az aktív útvonalakat és a történeti kötéseket. A 60502 rögzítette a kisbetűs célstruktúrát és a visszaállítási szerződést. A 60503 közös projektútvonalakat és kisbetűs szintetikus ellenőrzést vezetett be a `7f45b51` commitban. A 60504 a `063dae5` commitban `Source/` → `source/` átnevezést, egzakt importokat és a történeti cache hashpárjainak ellenőrzését rögzítette.
+
+A 60505A ellenőrizte a fizikai inventárt, a 35 helyi mentési fájlt és a natív zárakat. A 60505B első kísérlete egy aktív notebook-kernel miatt az átnevezések előtt BLOCKED állapotban maradt. A megismételt ellenőrzés igazolta a kernel leállását. A `4d4aef5` commitban a három gyökér `galaxy/`, `cache/` és `runs/` névre került. Az 1649 fájl, 67 alkönyvtár és 2 905 075 009 bájt ugyanazon a köteten, fizikai azonossága megőrzésével maradt meg. A négy PNG változatlan blobbal került az új útvonalra. A produkciós HDF5, cache, runok és helyi bizonyítékok kívül maradtak a Git-indexen.
+
+A 60506 teljes, szűretlen Windows-regressziója a `PRIVATE_HISTORY_REVISION` állapotot ellenőrizte a meglévő CPython 3.13.7 környezetben. Eredménye 2038 gyűjtött tesztből 2032 PASS, 6 SKIP, 0 FAIL, 0 ERROR és 0 deselected, tényleges exit 0. A skip-ek oka a Windows symlink-létrehozási jogosultság hiánya (WinError 1314). A JUnit által mért idő 2600.89 s, a figyelmeztetések száma 11641. A 455 erőforrásminta szerint a minimális elérhető RAM 5.12 GiB, a maximális rendszer-commit 16.69 GiB (45.24%). WARNING 0, CRITICAL 0. A 120 követett fájl futás előtti és utáni hashértéke egyezett.
+
+Az izolált legacy restore forrásrevíziója az eredeti run manifestben rögzített `PRIVATE_HISTORY_REVISION`. A forrásfájlok helyi Git-blobokból, a baseline run eredeti bájtjai a hitelesített 603 ZIP-ből álltak helyre. Az izolált példány 455 fájlja 49412631 bájt. A natív run reader az eredeti abszolút run-útvonal kötése miatt `Run definition does not match the layout` hibával utasította el az izolált útvonalat. A natív záron belüli láncaudit a változatlan config, manifest és HEAD mellett sikerült. A run COMPLETED, 100 elfogadott epoch, 101 commit, best epoch 94 és last epoch 99. A best és last checkpoint biztonságos CPU-olvasása sikerült, a modell 6954 tanítható paramétere és a best validation macro F1 `0.39321821880833324` egyezett.
+
+A 305 történeti és 711 quality batch fizikai leltára, a 609 runfájl statadatai, a hat történeti algoritmus-hashpár, a produkciós referencia és a 604 held-out riport egyezett. A hat run-zár és két cache-zár újra megszerezhető volt. A regresszió és a restore nem olvasott produkciós test gráfpayloadot, és nem indított produkciós tanítást vagy új held-out inference-t. A Windows ellenőrzést egzakt névalakú statikus ellenőrzés egészítette ki. Tényleges Linux-futtatás és teljes másik gépes környezet-helyreállítás nem történt.
+
+A 60505B és a korábbi BLOCKED bizonyítékok megmaradtak. A 60506 naplói, a teljes regresszió, az izolált restore és a megőrzési ellenőrzés a `.venv/PRIVATE_EVIDENCE` könyvtárban találhatók. A 605 mérföldkő lezárult. A következő tervezett lépés a 606, a `Save/` törlése és az elavult aktív hivatkozások eltávolítása.
