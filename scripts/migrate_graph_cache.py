@@ -9,6 +9,7 @@ import sys
 import traceback
 from uuid import uuid4
 
+from scripts import project_paths
 from scripts import build_graph_cache as build
 from scripts import graph_cache_integrity as integrity
 from scripts import graph_cache_migration as migration
@@ -207,7 +208,7 @@ def _recheck_inputs(settings, quality, refs, dataset):
         settings.runs / "batches.json": refs.historical_ledger,
         quality / "dataset_manifest.json": refs.quality_manifest,
         **{quality / name: digest for name, digest in dataset["artifact_sha256"].items()},
-        **{settings.root / "Cache/splits" / name: digest
+        **{settings.root / project_paths.CACHE / "splits" / name: digest
            for name, digest in settings.artifact_hashes.items()},
     }
     for path, digest in snapshots.items():
@@ -263,11 +264,11 @@ def main(argv=None):
         if args.split_counts is not None else settings.counts,
         batch_size=args.batch_size if args.batch_size is not None else settings.batch_size,
     )
-    target = Target(settings.root / "Cache/graphs_v2_quality_v1", settings.min_ram, settings.min_disk)
+    target = Target(settings.root / project_paths.CACHE / "graphs_v2_quality_v1", settings.min_ram, settings.min_disk)
     refs = migration.References(args.historical_manifest_sha256, args.historical_ledger_sha256,
                                 args.quality_manifest_sha256)
     try:
-        _migrate(settings, target, settings.root / "Cache/splits/quality_v1", refs,
+        _migrate(settings, target, settings.root / project_paths.CACHE / "splits" / "quality_v1", refs,
                  args.action, args.resume, print)
     except KeyboardInterrupt:
         print("Interrupted; verified progress is recorded in the batch ledger.", file=sys.stderr)

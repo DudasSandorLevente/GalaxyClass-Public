@@ -14,6 +14,7 @@ from torch_geometric.loader import DataLoader
 from scripts import graph_cache_audit as audit
 from scripts.graph_cache_integrity import read_snapshot
 from scripts.validate_graph_cache import plain_path
+from scripts import project_paths
 from Source.CachedGalaxyDataset import CachedGalaxyDataset
 from Source.TrainingConfig import DataConfig, DataIdentity, _check_identity, _reference_data_identity
 from Source.TrainingData import (
@@ -30,8 +31,8 @@ class EvaluationDataSpec:
     root: Path
     references: Path
     reference_sha256: str
-    cache_dir: Path = Path("Cache/graphs_v2_quality_v1")
-    quality_dir: Path = Path("Cache/splits/quality_v1")
+    cache_dir: Path = project_paths.CACHE / "graphs_v2_quality_v1"
+    quality_dir: Path = project_paths.CACHE / "splits" / "quality_v1"
 
     def __post_init__(self):
         TrainingDataSpec(self.root, self.references, self.reference_sha256,
@@ -90,7 +91,7 @@ class EvaluationDataContext:
 
 
 def _input_verifier(paths, inputs, identity, files):
-    canonical = paths.root / "Cache/splits"
+    canonical = paths.root / project_paths.CACHE / "splits"
     quality = paths.quality_dir
     admin = (
         (paths.references, identity.reference_sha256),

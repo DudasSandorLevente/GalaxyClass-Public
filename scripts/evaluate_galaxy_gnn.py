@@ -36,12 +36,14 @@ def _positive_int(value):
 
 
 def _parser():
+    from scripts import project_paths
+
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     command = parser.add_subparsers(dest="action", required=True).add_parser("evaluate", allow_abbrev=False)
     command.add_argument("--run-id", type=_identifier, required=True)
     for name in ("reference", "manifest", "head", "best-checkpoint"):
         command.add_argument(f"--{name}-sha256", type=_digest, required=True)
-    command.add_argument("--runs-root", type=Path, default=Path("Runs"))
+    command.add_argument("--runs-root", type=Path, default=project_paths.RUNS)
     command.add_argument("--output-root", type=Path, default=Path("Evaluations"))
     command.add_argument("--batch-size", type=_positive_int, default=4)
     command.add_argument("--max-cached-batches", type=_positive_int, default=1)

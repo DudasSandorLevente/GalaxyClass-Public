@@ -25,6 +25,7 @@ import torch
 
 from scripts.graph_cache_integrity import entry_type, invalid_constant, read_snapshot, unique_keys
 from scripts.validate_graph_cache import load_references, plain_path
+from scripts import project_paths
 from Source.TrainingData import TrainingDataContext, TrainingDataSpec
 from Source.TrainingEngine import AdamConfig, LossSpec, _check_max_grad_norm
 from Source.TrainingLoaders import TrainingLoaderConfig, _MAX_SEED
@@ -314,7 +315,7 @@ def _check_run(config):
     output = _path(config.output.runs_root) / config.run_id
     if output == root or root.is_relative_to(output) or any(
         output.is_relative_to(path) or path.is_relative_to(output)
-        for path in (refs, cache, quality, root / "Galaxy", root / "Cache/splits")
+        for path in (refs, cache, quality, root / project_paths.GALAXY, root / project_paths.CACHE / "splits")
     ):
         raise ValueError("Run output overlaps protected input paths")
     training = config.training

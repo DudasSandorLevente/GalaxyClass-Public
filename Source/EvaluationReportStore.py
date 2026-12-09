@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from scripts import project_paths
 from scripts.graph_cache_integrity import entry_type, read_snapshot
 from scripts.validate_graph_cache import plain_path
 from Source.EvaluationModel import EvaluationContext
@@ -56,7 +57,7 @@ def _output_path(output_root, runs_root, repo_root, run_id, evaluation_id, *, da
     _identifier(run_id, "run ID")
     _identifier(evaluation_id, "evaluation ID")
     output = _output_root(output_root, repo_root)
-    protected = [runs_root, repo_root / "Runs", repo_root / ".venv", repo_root / ".agents",
+    protected = [runs_root, repo_root / project_paths.RUNS, repo_root / ".venv", repo_root / ".agents",
                  repo_root / ".codex", repo_root / ".aws", repo_root / "Save"]
     if data is not None:
         protected.extend(_path(name) for name in (data.root, data.references, data.cache_dir, data.quality_dir))

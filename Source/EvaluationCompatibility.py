@@ -55,6 +55,7 @@ RELEVANT_SOURCES = MappingProxyType({
     "scripts/graph_cache_audit.py": "cache inventory, ledger and graph invariants",
     "scripts/graph_cache_integrity.py": "bounded reads, lock and entry identity",
     "scripts/graph_cache_migration.py": "quality cache schema and origin validation",
+    "scripts/project_paths.py": "canonical data and run directory names",
     "scripts/validate_graph_cache.py": "independent references and artifact preflight",
 })
 

@@ -17,6 +17,7 @@ import time
 import traceback
 from uuid import uuid4
 
+from scripts import project_paths
 from Source.GraphDiagnostics import add_failure_context, failure_context, read_failure_context
 
 
@@ -47,7 +48,7 @@ class Settings:
 
     @property
     def cache(self):
-        return self.root / "Cache" / "graphs_v2"
+        return self.root / project_paths.CACHE / "graphs_v2"
 
     @property
     def runs(self):
@@ -73,7 +74,7 @@ def resources(settings):
 def check_directories(settings):
     from scripts.graph_cache_integrity import entry_type
 
-    for path in (settings.root, settings.root / "Cache", settings.cache, settings.runs):
+    for path in (settings.root, settings.root / project_paths.CACHE, settings.cache, settings.runs):
         if entry_type(path) not in (None, "directory"):
             raise ValueError(f"Expected directory: {path}")
 
@@ -236,11 +237,11 @@ def checked_inputs(settings):
 
     with failure_context("resource_check"):
         resources(settings)
-    base = settings.root / "Cache" / "splits"
+    base = settings.root / project_paths.CACHE / "splits"
     with failure_context("canonical_artifact_check"):
         artifacts = {name: verified_bytes(base / name, digest)
                      for name, digest in settings.artifact_hashes.items()}
-    with DataHandler(settings.root / "Galaxy") as handler:
+    with DataHandler(settings.root / project_paths.GALAXY) as handler:
         digest = handler.get_source_sha256()
         if digest != settings.source_hash:
             raise ValueError("HDF5 SHA-256 mismatch")

@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from scripts import project_paths
 from scripts.build_graph_cache import SPLITS, checked_inputs, resources, validate_manifest, verified_bytes
 from scripts.graph_cache_integrity import (
     entry_type, finite_float, invalid_constant, strict_equal, unique_keys, validate_batch,
@@ -81,13 +82,13 @@ def _trusted_json(path, digest):
 
 def _check_paths(settings, target, quality):
     for path in (settings.root, settings.cache, settings.runs, target, quality,
-                 settings.root / "Cache/splits", settings.root / "Galaxy"):
+                 settings.root / project_paths.CACHE / "splits", settings.root / project_paths.GALAXY):
         if not path.is_absolute() or path.resolve() != path:
             raise ValueError(f"Expected a canonical absolute directory: {path}")
         for ancestor in reversed((path, *path.parents)):
             if entry_type(ancestor) not in (None, "directory"):
                 raise ValueError(f"Unexpected directory: {ancestor}")
-    for protected in (settings.cache, settings.root / "Cache/splits", settings.root / "Galaxy", quality):
+    for protected in (settings.cache, settings.root / project_paths.CACHE / "splits", settings.root / project_paths.GALAXY, quality):
         if target.is_relative_to(protected) or protected.is_relative_to(target):
             raise ValueError(f"The target overlaps a protected directory: {protected}")
 
@@ -143,7 +144,7 @@ def checked_migration(settings, target_settings, quality, references):
         validate_records(records, configs, original)
         _historical_inventory(settings, configs, records)
         final, _, quality_manifest = load_quality_artifacts(
-            quality, handler, settings.root / "Cache/splits",
+            quality, handler, settings.root / project_paths.CACHE / "splits",
             canonical_sha256={"hdf5": settings.source_hash, **settings.artifact_hashes},
             manifest_sha256=references.quality_manifest,
         )

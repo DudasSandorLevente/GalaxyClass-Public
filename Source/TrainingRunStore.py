@@ -13,6 +13,7 @@ from typing import Iterator
 
 from scripts.graph_cache_integrity import _check_reader_handle, entry_type, read_snapshot
 from scripts.validate_graph_cache import plain_path
+from scripts import project_paths
 from Source.TrainingConfig import (
     ResolvedRunConfig, RunManifest, _decode, _digest, _encode, _identifier, _path,
     decode_resolved_run_config, decode_run_manifest,
@@ -115,13 +116,14 @@ def _output_root(runs_root, repo_root, config=None):
     root = _path(str(runs_root))
     repo = _check_path(_path(str(repo_root)), "directory")
     protected = [repo / name for name in
-                 ("Galaxy", "Cache", "references", "Source", "scripts", "tests", "docs", ".git")]
+                 (project_paths.GALAXY, project_paths.CACHE, "references",
+                  "Source", "scripts", "tests", "docs", ".git")]
     containers = [repo]
     if config is not None:
         data = config.data_identity.locations
         data_root = _path(data.root)
         containers.append(data_root)
-        protected.extend((data_root / "Galaxy", data_root / "Cache",
+        protected.extend((data_root / project_paths.GALAXY, data_root / project_paths.CACHE,
                           _path(data.cache_dir), _path(data.quality_dir), _path(data.references)))
     for container in containers:
         if container.is_relative_to(root) or container.resolve().is_relative_to(root):

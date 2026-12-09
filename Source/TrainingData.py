@@ -13,6 +13,7 @@ import numpy as np
 from scripts import graph_cache_audit as audit
 from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
+from scripts import project_paths
 from Source.CachedGalaxyDataset import CachedGalaxyDataset
 from Source.GraphCache import batch_path
 from Source.GraphDiagnostics import failure_context
@@ -26,8 +27,8 @@ class TrainingDataSpec:
     root: Path
     references: Path
     reference_sha256: str
-    cache_dir: Path = Path("Cache/graphs_v2_quality_v1")
-    quality_dir: Path = Path("Cache/splits/quality_v1")
+    cache_dir: Path = project_paths.CACHE / "graphs_v2_quality_v1"
+    quality_dir: Path = project_paths.CACHE / "splits" / "quality_v1"
     full_batch_hash: bool = False
 
     def __post_init__(self):

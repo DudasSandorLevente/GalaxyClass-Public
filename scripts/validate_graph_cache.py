@@ -15,7 +15,7 @@ import warnings
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import graph_cache_integrity as integrity
+from scripts import graph_cache_integrity as integrity, project_paths
 from scripts.build_graph_cache import SPLITS
 from Source.GraphDiagnostics import failure_context
 
@@ -162,8 +162,8 @@ def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--references", required=True, type=Path)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--cache-dir", type=Path, default=Path("Cache/graphs_v2_quality_v1"))
-    parser.add_argument("--quality-dir", type=Path, default=Path("Cache/splits/quality_v1"))
+    parser.add_argument("--cache-dir", type=Path, default=project_paths.CACHE / "graphs_v2_quality_v1")
+    parser.add_argument("--quality-dir", type=Path, default=project_paths.CACHE / "splits" / "quality_v1")
     parser.add_argument("--historical-cache-dir", type=Path)
     parser.add_argument("--physical-inventory", type=Path)
     parser.add_argument("--physical-inventory-sha256")
@@ -201,7 +201,7 @@ def resolve_paths(args):
     for offset, path in enumerate(caches):
         if any(path.is_relative_to(other) or other.is_relative_to(path) for other in caches[:offset]):
             raise ValueError(f"Overlapping artifact directories: {path}")
-    galaxy, canonical = root / "Galaxy", root / "Cache/splits"
+    galaxy, canonical = root / project_paths.GALAXY, root / project_paths.CACHE / "splits"
     for path in caches:
         if galaxy.is_relative_to(path) or path.is_relative_to(galaxy) or canonical.is_relative_to(path):
             raise ValueError(f"Artifact directory overlaps canonical inputs: {path}")
@@ -268,7 +268,7 @@ def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
             with failure_context("physical_continuity"):
                 physical = integrity.read_verified_json(paths.physical_inventory, paths.physical_inventory_sha256)
         canonical, quality = ref["canonical"], ref["quality_artifacts"]
-        canonical_dir = paths.root / "Cache/splits"
+        canonical_dir = paths.root / project_paths.CACHE / "splits"
         names = {"dataset_splits.npz": "split_sha256", "metadata_preprocessing.joblib": "preprocessing_sha256"}
         canonical_hashes = {"hdf5": canonical["hdf5_sha256"], **{name: canonical[key] for name, key in names.items()}}
         quality_manifest = integrity.read_verified_json(
@@ -281,7 +281,7 @@ def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
             plain_path(paths.quality_dir, name, "file")
             data, _ = integrity.read_snapshot(plain_path(canonical_dir, name, "file"), canonical_hashes[name])
             originals[name] = BytesIO(data)
-        source = plain_path(paths.root, "Galaxy/Galaxy10_DECals.h5", "file")
+        source = plain_path(paths.root, project_paths.GALAXY / "Galaxy10_DECals.h5", "file")
         if source.stat().st_size != canonical["hdf5_size_bytes"]:
             raise ValueError("HDF5 source size mismatch")
         with DataHandler(source.parent) as handler:
