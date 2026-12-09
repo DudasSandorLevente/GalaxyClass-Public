@@ -13,8 +13,8 @@ from scripts import project_paths
 from scripts import build_graph_cache as build
 from scripts import graph_cache_integrity as integrity
 from scripts import graph_cache_migration as migration
-from Source.DatasetSplits import _save_new_artifact
-from Source.GraphDiagnostics import failure_context, read_failure_context
+from source.DatasetSplits import _save_new_artifact
+from source.GraphDiagnostics import failure_context, read_failure_context
 
 
 @dataclass(frozen=True)
@@ -219,7 +219,7 @@ def _generate_batch(handler, indices, labels, rows, config):
     from io import BytesIO
     import numpy as np
     import torch
-    from Source.GalaxyGraphBuilder import build_galaxy_dataset
+    from source.GalaxyGraphBuilder import build_galaxy_dataset
 
     images, selected_labels, *_ = handler.selectByIndices(indices)
     if not np.array_equal(selected_labels, labels[indices]):

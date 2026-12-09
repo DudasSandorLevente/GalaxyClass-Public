@@ -12,7 +12,7 @@ from torch import Tensor, nn
 from torch.nn.functional import cross_entropy
 from torch.optim import Adam, Optimizer
 
-from Source.TrainingLoaders import CacheActivity, Coverage, DeliveredBatch, EpochPass, TrainingLoaders
+from source.TrainingLoaders import CacheActivity, Coverage, DeliveredBatch, EpochPass, TrainingLoaders
 
 
 _CLASSES = 10

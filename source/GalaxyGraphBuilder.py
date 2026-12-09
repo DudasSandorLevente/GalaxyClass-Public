@@ -8,12 +8,12 @@ from contextlib import suppress
 from inspect import signature
 
 from pathlib import Path
-from Source.NeuralGas import NeuralGasEpoch
-from Source.FeatureExtraction import create_neural_gas_params
-from Source.GraphProcessing import remove_isolated_nodes
-from Source.GraphDataset import create_pyg_graph
-from Source.GraphDiagnostics import add_failure_context, failure_context
-from Source.GraphCache import (
+from source.NeuralGas import NeuralGasEpoch
+from source.FeatureExtraction import create_neural_gas_params
+from source.GraphProcessing import remove_isolated_nodes
+from source.GraphDataset import create_pyg_graph
+from source.GraphDiagnostics import add_failure_context, failure_context
+from source.GraphCache import (
     FORMAT_VERSION, batch_path, load_batch, read_config,
     require_complete_batches, validate_sha256,
 )

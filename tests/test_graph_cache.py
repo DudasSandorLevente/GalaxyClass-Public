@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 import torch
 
-import Source.DataHandler as data_module
-import Source.GalaxyGraphBuilder as builder
-from Source.BatchAwareSampler import BatchAwareSampler
-from Source.CachedGalaxyDataset import CachedGalaxyDataset
-from Source.DataHandler import DataHandler
-from Source.GraphDataset import create_pyg_graph
+import source.DataHandler as data_module
+import source.GalaxyGraphBuilder as builder
+from source.BatchAwareSampler import BatchAwareSampler
+from source.CachedGalaxyDataset import CachedGalaxyDataset
+from source.DataHandler import DataHandler
+from source.GraphDataset import create_pyg_graph
 
 
 @pytest.fixture

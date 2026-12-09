@@ -10,9 +10,9 @@ from torch_geometric.data import Batch
 from torch_geometric.loader import DataLoader
 
 from scripts import graph_cache_integrity as integrity
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingData import open_training_data
-from Source.TrainingLoaders import TrainingLoaderConfig, make_training_loaders
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingData import open_training_data
+from source.TrainingLoaders import TrainingLoaderConfig, make_training_loaders
 from test_graph_cache_audit import complete
 from test_training_batch_loader import flip, forbid, spec_for
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
@@ -70,7 +70,7 @@ def test_invalid_epoch(complete, epoch, error):
 
 
 def test_lazy_construction_uses_only_train_and_validation(complete, monkeypatch):
-    import Source.TrainingLoaders as module
+    import source.TrainingLoaders as module
 
     paths, _, _ = complete
     calls = []

@@ -9,14 +9,14 @@ import tempfile
 from scripts import project_paths
 from scripts.graph_cache_integrity import entry_type, read_snapshot
 from scripts.validate_graph_cache import plain_path
-from Source.EvaluationModel import EvaluationContext
-from Source.EvaluationReport import (
+from source.EvaluationModel import EvaluationContext
+from source.EvaluationReport import (
     EvaluationReport, _context_identity, decode_evaluation_report, encode_evaluation_report,
 )
-from Source.TrainingConfig import _path
-from Source.TrainingMetrics import _identifier
-from Source.TrainingRun import _with_cleanup
-from Source.TrainingRunStore import _output_root
+from source.TrainingConfig import _path
+from source.TrainingMetrics import _identifier
+from source.TrainingRun import _with_cleanup
+from source.TrainingRunStore import _output_root
 
 
 @dataclass(frozen=True)

@@ -10,8 +10,8 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from Source import TrainingRun as run
-from Source.TrainingMetrics import encode_epoch_metrics
+from source import TrainingRun as run
+from source.TrainingMetrics import encode_epoch_metrics
 from test_training_metrics import accepted, record_for
 
 
@@ -408,7 +408,7 @@ def check(state):
 
 assert 'tensorboard' not in sys.modules and 'matplotlib.pyplot' not in sys.modules
 state = snapshot()
-from Source import TrainingRun as run
+from source import TrainingRun as run
 check(state)
 assert 'tensorboard' not in sys.modules and 'matplotlib.pyplot' not in sys.modules
 from test_training_metrics import accepted, record_for

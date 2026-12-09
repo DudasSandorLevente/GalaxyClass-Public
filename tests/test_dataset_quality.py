@@ -4,11 +4,11 @@ import cv2
 import numpy as np
 import pytest
 
-from Source.DatasetQuality import (
+from source.DatasetQuality import (
     ExclusionRecord, constant_rgb_value, filter_quality_splits,
     validate_exclusion_records, validate_quality_splits,
 )
-from Source.DatasetSplits import save_dataset_splits
+from source.DatasetSplits import save_dataset_splits
 
 
 @pytest.mark.parametrize("rgb", [(32, 32, 32), (4, 17, 95), (0, 0, 0), (255, 255, 255)])

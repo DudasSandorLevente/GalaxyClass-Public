@@ -2,7 +2,7 @@ import csv
 import numpy as np
 import pytest
 
-from Source.FeatureExtraction import (
+from source.FeatureExtraction import (
     extract_galaxy_features, save_feature_vectors
 )
 
@@ -23,7 +23,7 @@ def test_save_feature_vectors_overwrites_existing_file(tmp_path):
     np.testing.assert_array_equal(result, new_data)
 
 def test_export_galaxy_features(monkeypatch, tmp_path):
-    from Source import FeatureExtraction
+    from source import FeatureExtraction
 
     images = np.zeros((2, 4, 4, 3), dtype=np.uint8)
     labels = np.array([2, 3])

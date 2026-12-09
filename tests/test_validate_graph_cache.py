@@ -220,9 +220,9 @@ def test_reader_and_writer_processes(tmp_path):
 
 @pytest.fixture
 def synthetic_inputs(migration_project, reference):
-    from Source.DataHandler import DataHandler
-    from Source.GalaxyGraphBuilder import create_cache_fingerprint
-    from Source.QualityArtifacts import load_quality_artifacts
+    from source.DataHandler import DataHandler
+    from source.GalaxyGraphBuilder import create_cache_fingerprint
+    from source.QualityArtifacts import load_quality_artifacts
 
     settings, quality, old = migration_project
     canonical = settings.root / "Cache/splits"

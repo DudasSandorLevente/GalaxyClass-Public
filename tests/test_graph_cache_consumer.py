@@ -9,9 +9,9 @@ from scripts import graph_cache_audit as audit
 from scripts import graph_cache_consumer as consumer
 from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
-from Source.BatchAwareSampler import BatchAwareSampler
-from Source.CachedGalaxyDataset import CachedGalaxyDataset
-from Source.GalaxyGNN import GalaxyGNN
+from source.BatchAwareSampler import BatchAwareSampler
+from source.CachedGalaxyDataset import CachedGalaxyDataset
+from source.GalaxyGNN import GalaxyGNN
 from test_graph_cache_audit import complete, physical_snapshot, set_physical
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
 

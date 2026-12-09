@@ -14,7 +14,7 @@ from typing import Iterator
 from scripts.graph_cache_integrity import _check_reader_handle, entry_type, read_snapshot
 from scripts.validate_graph_cache import plain_path
 from scripts import project_paths
-from Source.TrainingConfig import (
+from source.TrainingConfig import (
     ResolvedRunConfig, RunManifest, _decode, _digest, _encode, _identifier, _path,
     decode_resolved_run_config, decode_run_manifest,
     encode_resolved_run_config, encode_run_manifest,
@@ -117,7 +117,7 @@ def _output_root(runs_root, repo_root, config=None):
     repo = _check_path(_path(str(repo_root)), "directory")
     protected = [repo / name for name in
                  (project_paths.GALAXY, project_paths.CACHE, "references",
-                  "Source", "scripts", "tests", "docs", ".git")]
+                  "source", "scripts", "tests", "docs", ".git")]
     containers = [repo]
     if config is not None:
         data = config.data_identity.locations

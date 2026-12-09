@@ -26,11 +26,11 @@ import torch
 from scripts.graph_cache_integrity import entry_type, invalid_constant, read_snapshot, unique_keys
 from scripts.validate_graph_cache import load_references, plain_path
 from scripts import project_paths
-from Source.TrainingData import TrainingDataContext, TrainingDataSpec
-from Source.TrainingEngine import AdamConfig, LossSpec, _check_max_grad_norm
-from Source.TrainingLoaders import TrainingLoaderConfig, _MAX_SEED
-from Source.TrainingMetrics import _convert, _identifier, _record_fields
-from Source.TrainingRun import MonitorConfig, TensorBoardMode
+from source.TrainingData import TrainingDataContext, TrainingDataSpec
+from source.TrainingEngine import AdamConfig, LossSpec, _check_max_grad_norm
+from source.TrainingLoaders import TrainingLoaderConfig, _MAX_SEED
+from source.TrainingMetrics import _convert, _identifier, _record_fields
+from source.TrainingRun import MonitorConfig, TensorBoardMode
 
 
 @dataclass(frozen=True)
@@ -522,7 +522,7 @@ def _git(root, *args):
 
 
 def _provenance_file(name):
-    return (re.fullmatch(r"(?:Source|scripts)/[A-Za-z0-9_./-]+\.py", name) is not None
+    return (re.fullmatch(r"(?:source|scripts)/[A-Za-z0-9_./-]+\.py", name) is not None
             or name in ("requirements.txt", "requirements-win-amd64-py313-cpu.freeze.txt"))
 
 
@@ -539,7 +539,7 @@ def _check_source(source):
 
 
 def collect_source_provenance(repo_root: Path) -> SourceProvenance:
-    """Inventory tracked Source/scripts Python and dependency pins in a clean tree."""
+    """Inventory tracked source/scripts Python and dependency pins in a clean tree."""
     root = plain_path(Path.cwd(), _path(str(repo_root)), "directory")
     if Path(_git(root, "rev-parse", "--show-toplevel")) != root:
         raise ValueError("Expected the Git worktree root")

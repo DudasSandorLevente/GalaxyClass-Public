@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from scripts import train_galaxy_gnn as cli
-from Source import TrainingConfig as config, TrainingTrainer as trainer
+from source import TrainingConfig as config, TrainingTrainer as trainer
 from test_training_config import clean_git, monitoring_inputs, reference
 from test_training_resume import inventory, paths, run_root, spec_run
 from test_training_trainer import proposal_for, status
@@ -36,7 +36,7 @@ def test_standalone_argument_gate(arguments, expected):
 
 def test_import_does_not_load_torch_or_training_modules(tmp_path):
     code = ("import sys; import scripts.train_galaxy_gnn; "
-            "assert 'torch' not in sys.modules and 'Source.TrainingTrainer' not in sys.modules")
+            "assert 'torch' not in sys.modules and 'source.TrainingTrainer' not in sys.modules")
     environment = {**os.environ, "PYTHONPATH": str(_REPO)}
     observed = subprocess.run([sys.executable, "-B", "-c", code], cwd=tmp_path, env=environment,
                               capture_output=True, text=True, timeout=30)

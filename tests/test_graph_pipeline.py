@@ -3,12 +3,12 @@ import numpy as np
 import torch
 from torch_geometric.loader import DataLoader
 
-from Source.BatchAwareSampler import BatchAwareSampler
-from Source.CachedGalaxyDataset import CachedGalaxyDataset
-from Source.DataHandler import DataHandler
-from Source.GalaxyGNN import GalaxyGNN
-from Source.GalaxyGraphBuilder import build_and_cache_dataset, create_cache_fingerprint, load_cached_dataset
-from Source.MetadataPreprocessing import fit_metadata_preprocessing, transform_metadata
+from source.BatchAwareSampler import BatchAwareSampler
+from source.CachedGalaxyDataset import CachedGalaxyDataset
+from source.DataHandler import DataHandler
+from source.GalaxyGNN import GalaxyGNN
+from source.GalaxyGraphBuilder import build_and_cache_dataset, create_cache_fingerprint, load_cached_dataset
+from source.MetadataPreprocessing import fit_metadata_preprocessing, transform_metadata
 
 
 def test_synthetic_hdf5_to_v2_cache_and_gnn(tmp_path):

@@ -14,14 +14,14 @@ from torch.optim import Adam
 
 from scripts.graph_cache_integrity import read_snapshot
 from scripts.validate_graph_cache import plain_path
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingConfig import (
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingConfig import (
     DataIdentity, RunConfig, RuntimeProvenance, _digest, _identifier, _path, _verified_data, _wire,
     check_resume_compatibility, encode_run_manifest, make_training_data_spec,
 )
-from Source.TrainingDecisions import DecisionState, decision_from_primitives, decision_to_primitives
-from Source.TrainingEngine import make_adam, validate_optimizer_parameters
-from Source.TrainingLoaders import TrainingLoaders, _validated_generator_state
+from source.TrainingDecisions import DecisionState, decision_from_primitives, decision_to_primitives
+from source.TrainingEngine import make_adam, validate_optimizer_parameters
+from source.TrainingLoaders import TrainingLoaders, _validated_generator_state
 
 
 MAX_CHECKPOINT_BYTES = 16 * 1024 * 1024

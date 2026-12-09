@@ -10,13 +10,13 @@ import pytest
 import torch
 
 from scripts import graph_cache_integrity as integrity
-from Source import TrainingEngine as engine
-from Source import TrainingLoaders as loaders_module
-from Source.CachedGalaxyDataset import CachedGalaxyDataset, CacheStats
-from Source.GalaxyGNN import GalaxyGNN
-from Source.GraphDiagnostics import read_failure_context
-from Source.TrainingData import AuthenticatedBatchLoader, open_training_data
-from Source.TrainingLoaders import EpochPass, TrainingLoaderConfig, make_training_loaders
+from source import TrainingEngine as engine
+from source import TrainingLoaders as loaders_module
+from source.CachedGalaxyDataset import CachedGalaxyDataset, CacheStats
+from source.GalaxyGNN import GalaxyGNN
+from source.GraphDiagnostics import read_failure_context
+from source.TrainingData import AuthenticatedBatchLoader, open_training_data
+from source.TrainingLoaders import EpochPass, TrainingLoaderConfig, make_training_loaders
 from test_graph_cache_audit import complete
 from test_training_batch_loader import flip, spec_for
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs

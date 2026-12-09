@@ -5,14 +5,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from Source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
-from Source.EvaluationEngine import evaluate_test
-from Source.EvaluationModel import EvaluationRunReference, open_evaluation
-from Source.EvaluationReport import build_evaluation_report
-from Source.EvaluationReportStore import PublishedEvaluationReport, _output_path, publish_evaluation_report
-from Source.TrainingConfig import _digest, _path, collect_runtime_provenance
-from Source.TrainingLoaders import _integer
-from Source.TrainingMetrics import _identifier
+from source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
+from source.EvaluationEngine import evaluate_test
+from source.EvaluationModel import EvaluationRunReference, open_evaluation
+from source.EvaluationReport import build_evaluation_report
+from source.EvaluationReportStore import PublishedEvaluationReport, _output_path, publish_evaluation_report
+from source.TrainingConfig import _digest, _path, collect_runtime_provenance
+from source.TrainingLoaders import _integer
+from source.TrainingMetrics import _identifier
 
 
 @dataclass(frozen=True)

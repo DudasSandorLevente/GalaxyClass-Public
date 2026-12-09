@@ -15,12 +15,12 @@ from scripts import graph_cache_audit as audit
 from scripts.graph_cache_integrity import read_snapshot
 from scripts.validate_graph_cache import plain_path
 from scripts import project_paths
-from Source.CachedGalaxyDataset import CachedGalaxyDataset
-from Source.TrainingConfig import DataConfig, DataIdentity, _check_identity, _reference_data_identity
-from Source.TrainingData import (
+from source.CachedGalaxyDataset import CachedGalaxyDataset
+from source.TrainingConfig import DataConfig, DataIdentity, _check_identity, _reference_data_identity
+from source.TrainingData import (
     TrainingDataSpec, TrainingSplit, _checked_cache, _freeze, _load_authenticated_batch,
 )
-from Source.TrainingLoaders import CacheActivity, DeliveredBatch, EpochPass, _IndexedSamples, _integer
+from source.TrainingLoaders import CacheActivity, DeliveredBatch, EpochPass, _IndexedSamples, _integer
 
 if TYPE_CHECKING:
     from torch_geometric.data import Data

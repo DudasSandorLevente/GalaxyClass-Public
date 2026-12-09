@@ -25,6 +25,8 @@ def complete(synthetic_inputs):
         history, source_ledger = inputs["historical"]["manifest"], inputs["historical"]["ledger"]["batches"]
         ref["historical"]["migrated_ranges"][0]["source_fingerprint"] = history["splits"]["train"]["fingerprint"]
         writer = dict(history, git_commit=ref["cache"]["origins"]["generated"]["commit"], splits=configs)
+        writer["source_files"] = {"source/" + name.removeprefix("Source/") if name.startswith("Source/")
+                                  else name: digest for name, digest in writer["source_files"].items()}
         del writer["diagnostics"]
         population = dict(canonical_size=8, active_size=6, excluded_indices=[2, 1],
                           split_sizes={name: len(indices) for name, (indices, _) in active.items()})

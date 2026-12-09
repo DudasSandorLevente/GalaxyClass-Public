@@ -10,9 +10,9 @@ from torch import nn
 from torch.nn import functional as F
 from torch_geometric.data import Batch, Data
 
-from Source import TrainingEngine as engine
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingLoaders import EpochPass
+from source import TrainingEngine as engine
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingLoaders import EpochPass
 
 
 class SyntheticLoader:

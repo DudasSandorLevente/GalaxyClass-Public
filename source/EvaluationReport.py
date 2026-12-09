@@ -4,21 +4,21 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import hashlib
 
-from Source.CachedGalaxyDataset import CacheStats
-from Source.EvaluationCompatibility import (
+from source.CachedGalaxyDataset import CacheStats
+from source.EvaluationCompatibility import (
     EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION, RELEVANT_SOURCES,
     EvaluationCompatibility, _check_runtime_compatibility, _check_source_compatibility,
 )
-from Source.EvaluationData import TestCoverage
-from Source.EvaluationEngine import EvaluationResult
-from Source.EvaluationModel import EvaluationContext, EvaluationRunReference
-from Source.TrainingCommit import CommittedHead, FileReference, _check_head, _check_reference
-from Source.TrainingConfig import (
+from source.EvaluationData import TestCoverage
+from source.EvaluationEngine import EvaluationResult
+from source.EvaluationModel import EvaluationContext, EvaluationRunReference
+from source.TrainingCommit import CommittedHead, FileReference, _check_head, _check_reference
+from source.TrainingConfig import (
     DataIdentity, SourceFile, _check_identity, _check_runtime, _check_source, _decode, _digest, _encode,
 )
-from Source.TrainingEngine import ClassificationMetrics
-from Source.TrainingLoaders import _integer
-from Source.TrainingMetrics import _check_classification, _close, _identifier
+from source.TrainingEngine import ClassificationMetrics
+from source.TrainingLoaders import _integer
+from source.TrainingMetrics import _check_classification, _close, _identifier
 
 
 # Two full source/runtime inventories plus fixed-size scientific fields.

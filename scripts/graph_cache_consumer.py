@@ -8,7 +8,7 @@ from time import perf_counter
 from scripts import graph_cache_audit as audit
 from scripts.graph_cache_integrity import strict_equal
 from scripts.graph_cache_migration import _verify_preserved_fields
-from Source.GraphDiagnostics import failure_context
+from source.GraphDiagnostics import failure_context
 
 
 SEED = 42
@@ -213,9 +213,9 @@ def probe_consumers(paths, inputs, sample_rss):
     """Run all mandatory consumer probes on the already audited, locked inputs."""
     import torch
     from torch_geometric.loader import DataLoader
-    from Source.BatchAwareSampler import BatchAwareSampler
-    from Source.CachedGalaxyDataset import CachedGalaxyDataset
-    from Source.GalaxyGNN import GalaxyGNN
+    from source.BatchAwareSampler import BatchAwareSampler
+    from source.CachedGalaxyDataset import CachedGalaxyDataset
+    from source.GalaxyGNN import GalaxyGNN
 
     start = perf_counter()
     global_rng = torch.random.get_rng_state()

@@ -58,14 +58,14 @@ def main(argv=None):
     try:
         args = _parser().parse_args(argv)
         if args.action == "status":
-            from Source.TrainingResume import inspect_resume
+            from source.TrainingResume import inspect_resume
 
             inspection = inspect_resume(args.runs_root.absolute(), args.run_id, repo_root=_REPO_ROOT)
             print(json.dumps(asdict(inspection), ensure_ascii=False, sort_keys=True))
             return 0 if inspection.detail is None else 1
 
-        from Source.TrainingConfig import load_run_config
-        from Source.TrainingTrainer import resume_training, start_training
+        from source.TrainingConfig import load_run_config
+        from source.TrainingTrainer import resume_training, start_training
 
         config = load_run_config(args.config.absolute())
         common = {"repo_root": _REPO_ROOT, "reference_sha256": args.reference_sha256}

@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import math
-from Source.ImageProcess import ImageProcess
+from source.ImageProcess import ImageProcess
 
 from IPython.display import clear_output
 import time

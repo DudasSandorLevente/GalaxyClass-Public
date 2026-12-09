@@ -1,6 +1,6 @@
 import numpy as np
 
-from Source.DataHandler import split_dataset_indices
+from source.DataHandler import split_dataset_indices
 
 
 def test_train_and_test_indices_do_not_overlap():
@@ -46,8 +46,8 @@ def test_split_dataset_indices_is_reproducible():
 import pytest
 from sklearn.model_selection import train_test_split
 
-from Source.DatasetSplits import create_stratified_split_indices, load_dataset_splits, save_dataset_splits
-import Source.DatasetSplits as splits_module
+from source.DatasetSplits import create_stratified_split_indices, load_dataset_splits, save_dataset_splits
+import source.DatasetSplits as splits_module
 
 
 def test_three_way_split_matches_ordered_sklearn_reference():

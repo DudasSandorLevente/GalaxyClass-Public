@@ -6,14 +6,14 @@ import math
 import pytest
 import torch
 
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingConfig import EarlyStoppingConfig
-from Source.TrainingDecisions import (
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingConfig import EarlyStoppingConfig
+from source.TrainingDecisions import (
     EarlyStoppingState, StopReason, decision_from_primitives, decision_to_primitives, initial_decision,
     update_decision,
 )
-from Source.TrainingEngine import ClassificationAggregator, LossResult, LossTotal, SplitResult
-from Source.TrainingLoaders import CacheActivity, Coverage
+from source.TrainingEngine import ClassificationAggregator, LossResult, LossTotal, SplitResult
+from source.TrainingLoaders import CacheActivity, Coverage
 from test_training_engine_observer import assert_rng, rng_snapshot
 
 

@@ -3,10 +3,10 @@ from dataclasses import replace
 import pytest
 import torch
 
-from Source import TrainingEngine as engine
-from Source import TrainingRun as run
-from Source.TrainingLoaders import Coverage
-from Source.TrainingMetrics import build_epoch_metrics
+from source import TrainingEngine as engine
+from source import TrainingRun as run
+from source.TrainingLoaders import Coverage
+from source.TrainingMetrics import build_epoch_metrics
 from test_training_engine_observer import assert_rng, rng_snapshot, sized
 from test_training_engine_train import SyntheticLoader, setup
 from test_training_engine_validation import ValidationLoader, ValidationModel

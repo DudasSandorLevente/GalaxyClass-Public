@@ -9,9 +9,9 @@ from torch.utils.data import Dataset
 from torch_geometric.data import Batch
 from torch_geometric.loader import DataLoader
 
-from Source.BatchAwareSampler import BatchAwareSampler
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingData import TrainingDataContext, make_training_dataset
+from source.BatchAwareSampler import BatchAwareSampler
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingData import TrainingDataContext, make_training_dataset
 
 
 _MAX_SEED = 2**64 - 1

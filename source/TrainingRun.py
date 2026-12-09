@@ -17,11 +17,11 @@ from time import perf_counter
 from typing import ContextManager, Literal, TextIO
 
 from scripts.graph_cache_integrity import entry_type
-from Source.TrainingEngine import BatchTelemetry, SplitResult
-from Source.TrainingMetrics import (
+from source.TrainingEngine import BatchTelemetry, SplitResult
+from source.TrainingMetrics import (
     AcceptedEpochEvent, EpochRuntime, MemorySample, SplitRuntime, _event_bytes, _identifier,
 )
-from Source.TrainingLoaders import Coverage
+from source.TrainingLoaders import Coverage
 
 
 class TensorBoardMode(StrEnum):

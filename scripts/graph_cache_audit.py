@@ -9,7 +9,7 @@ from time import perf_counter
 from scripts import build_graph_cache as build
 from scripts import graph_cache_integrity as integrity
 from scripts import graph_cache_migration as migration
-from Source.GraphDiagnostics import failure_context
+from source.GraphDiagnostics import failure_context
 
 
 class AuditError(ValueError):
@@ -110,7 +110,7 @@ def _verify_admin_snapshot(files, reference):
 
 
 def _historical_configs(inputs, manifest):
-    from Source.GalaxyGraphBuilder import create_cache_fingerprint
+    from source.GalaxyGraphBuilder import create_cache_fingerprint
 
     arrays, configs = {}, {}
     for split, key in build.SPLITS.items():
@@ -147,12 +147,17 @@ def _validate_provenance(root, inputs, files):
                               artifact_hashes["hdf5"],
                               {name: len(indices) for name, (indices, _) in original.items()},
                               graph_params=ref["cache"]["graph_params"], batch_size=ref["cache"]["batch_size"])
-    build.validate_manifest(settings, historical)
+    build.validate_manifest(settings, historical, historical_source_keys=True)
     _equal(historical["git_commit"], ref["historical"]["commit"], "historical_writer_commit")
     _equal(writer.get("splits"), configs, "quality_writer_configs")
     require("diagnostics" not in writer, "quality_writer_fields", "portable writer provenance", sorted(writer))
+    # Only the independently pinned production manifest carries the old writer keys.
+    legacy_writer = ref["cache"]["manifest_sha256"] == (
+        "6f7f7a970ad7e6d268c3847fd1287ebb0c52a7f8c0eecbb4634b9a210e47349a"
+    )
     build.validate_manifest(replace(settings, counts=population["split_sizes"]),
-                            dict(writer, diagnostics={"psutil": "", "origins": {}}))
+                            dict(writer, diagnostics={"psutil": "", "origins": {}}),
+                            historical_source_keys=legacy_writer)
     for origin in ref["cache"]["origins"].values():
         _equal(writer["git_commit"], origin["commit"], "quality_writer_commit")
     expected = migration.quality_manifest(configs, population, inputs["quality_manifest"], historical, digests, writer)

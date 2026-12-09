@@ -16,20 +16,20 @@ import pytest
 import torch
 
 from scripts import graph_cache_integrity as integrity
-from Source import EvaluationCompatibility as compatibility
-from Source import EvaluationModel as evaluator
-from Source import TrainingCheckpoint as checkpoint
-from Source import TrainingCommit as commit
-from Source import TrainingConfig as config
-from Source import TrainingEngine as engine
-from Source import TrainingMetrics as metrics
-from Source import TrainingRunStore as store
-from Source.CachedGalaxyDataset import CacheStats
-from Source.EvaluationModel import EvaluationRunReference, open_evaluation
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingData import open_training_data
-from Source.TrainingDecisions import initial_decision, update_decision
-from Source.TrainingLoaders import CacheActivity, Coverage, make_training_loaders
+from source import EvaluationCompatibility as compatibility
+from source import EvaluationModel as evaluator
+from source import TrainingCheckpoint as checkpoint
+from source import TrainingCommit as commit
+from source import TrainingConfig as config
+from source import TrainingEngine as engine
+from source import TrainingMetrics as metrics
+from source import TrainingRunStore as store
+from source.CachedGalaxyDataset import CacheStats
+from source.EvaluationModel import EvaluationRunReference, open_evaluation
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingData import open_training_data
+from source.TrainingDecisions import initial_decision, update_decision
+from source.TrainingLoaders import CacheActivity, Coverage, make_training_loaders
 from test_training_checkpoint import assert_exact
 from test_training_config import make_config
 from test_training_monitoring_integration import monitoring_inputs
@@ -54,11 +54,11 @@ def training_checkout(tmp_path_factory):
     root = tmp_path_factory.mktemp("training-source")
     git(root, "init")
     git(root, "config", "core.autocrlf", "false")
-    python_files = {name for name in git(REPO, "ls-files", "--", "Source", "scripts").splitlines()
+    python_files = {name for name in git(REPO, "ls-files", "--", "source", "scripts").splitlines()
                     if name.endswith(".py")}
     files = python_files | set(compatibility.RELEVANT_SOURCES) | {
-        "Source/EvaluationData.py", "Source/EvaluationCompatibility.py", "Source/EvaluationModel.py",
-        "Source/EvaluationEngine.py",
+        "source/EvaluationData.py", "source/EvaluationCompatibility.py", "source/EvaluationModel.py",
+        "source/EvaluationEngine.py",
     }
     for name in sorted(files):
         path = root / name
@@ -408,9 +408,9 @@ def test_runtime_profile_and_closed_source_inventory(scenario, monkeypatch):
         with pytest.raises(ValueError, match=expected):
             compatibility._check_runtime_compatibility(training, current, approved)
     incomplete = replace(s.manifest.source, files=tuple(record for record in s.manifest.source.files
-                                                         if record.path != "Source/GraphDataset.py"))
+                                                         if record.path != "source/GraphDataset.py"))
     monkeypatch.setattr(compatibility, "collect_source_provenance", lambda _: incomplete)
-    with pytest.raises(ValueError, match="Source/GraphDataset.py"):
+    with pytest.raises(ValueError, match="source/GraphDataset.py"):
         with open_run(s):
             pytest.fail()
     check_locks(s)
@@ -432,11 +432,11 @@ import json
 from pathlib import Path
 import sys
 import torch
-from Source.EvaluationCompatibility import check_evaluation_compatibility
-from Source.EvaluationModel import open_evaluation
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingConfig import check_resume_compatibility
-from Source.TrainingRunStore import read_run
+from source.EvaluationCompatibility import check_evaluation_compatibility
+from source.EvaluationModel import open_evaluation
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingConfig import check_resume_compatibility
+from source.TrainingRunStore import read_run
 
 torch.set_num_interop_threads(1)
 torch.set_num_threads(1)
@@ -452,7 +452,7 @@ GalaxyGNN.forward = forbidden
 root = Path.cwd()
 runs, run_id, reference, outcome = Path(sys.argv[1]), *sys.argv[2:]
 definition = read_run(runs, run_id, repo_root=root)
-if outcome.startswith("Source/"):
+if outcome.startswith("source/"):
     try:
         check_evaluation_compatibility(definition.manifest, repo_root=root)
     except ValueError as error:
@@ -486,16 +486,16 @@ else:
         assert result.returncode == 0, result.stdout + result.stderr
         print(result.stdout.strip())
 
-    for path, label in (("README.md", "docs-only"), ("Source/EvaluationData.py", "evaluator-only"),
-                        ("Source/GalaxyGNN.py", "Source/GalaxyGNN.py"),
-                        ("Source/GraphDataset.py", "Source/GraphDataset.py")):
+    for path, label in (("README.md", "docs-only"), ("source/EvaluationData.py", "evaluator-only"),
+                        ("source/GalaxyGNN.py", "source/GalaxyGNN.py"),
+                        ("source/GraphDataset.py", "source/GraphDataset.py")):
         file = clone / path
         with file.open("ab") as stream:
             stream.write(b"\n# compatibility fixture\n")
         git(clone, "add", "--", path)
         git_commit(clone, label)
         run(label)
-        if label == "Source/GalaxyGNN.py":
+        if label == "source/GalaxyGNN.py":
             # Make the next probe isolate the transitive dependency mismatch.
             shutil.copyfile(training_root / path, file)
             git(clone, "add", "--", path)

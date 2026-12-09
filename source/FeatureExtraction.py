@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from Source.NeuralGas import NeuralGasEpoch
+from source.NeuralGas import NeuralGasEpoch
 
 def feature_vector_length(neuron_count):
 

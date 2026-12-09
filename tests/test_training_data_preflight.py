@@ -15,8 +15,8 @@ from sklearn.preprocessing import StandardScaler
 
 from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
-from Source.DataHandler import DataHandler
-from Source.TrainingData import TrainingDataSpec, open_training_data
+from source.DataHandler import DataHandler
+from source.TrainingData import TrainingDataSpec, open_training_data
 from test_graph_cache_audit import complete, write_ledger
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
 
@@ -203,7 +203,7 @@ def test_source_contract(training, case):
         integrity.atomic_json(quality, manifest)
         ref["quality_artifacts"]["manifest_sha256"] = integrity.sha256(quality)
         # Fingerprints depend on the HDF5 digest, even for an unchanged split.
-        from Source.GalaxyGraphBuilder import create_cache_fingerprint
+        from source.GalaxyGraphBuilder import create_cache_fingerprint
         import numpy as np
 
         with np.load(paths.quality_dir / "dataset_splits.npz", allow_pickle=False) as data:

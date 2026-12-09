@@ -22,18 +22,18 @@ from torch_geometric.data import Data
 from scripts import build_graph_cache as build
 from scripts import graph_cache_integrity as integrity
 from scripts import graph_cache_migration as migration
-from Source import TrainingEngine as engine
-from Source import TrainingMetrics as metrics
-from Source import TrainingRun as monitoring
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import ExclusionRecord
-from Source.DatasetSplits import save_dataset_splits
-from Source.GalaxyGraphBuilder import create_cache_fingerprint
-from Source.GraphCache import FORMAT_VERSION
-from Source.MetadataPreprocessing import fit_metadata_preprocessing, save_metadata_preprocessing, transform_metadata
-from Source.QualityArtifacts import load_quality_artifacts, save_quality_artifacts
-from Source.TrainingData import TrainingDataSpec, open_training_data
-from Source.TrainingLoaders import TrainingLoaderConfig, make_training_loaders
+from source import TrainingEngine as engine
+from source import TrainingMetrics as metrics
+from source import TrainingRun as monitoring
+from source.DataHandler import DataHandler
+from source.DatasetQuality import ExclusionRecord
+from source.DatasetSplits import save_dataset_splits
+from source.GalaxyGraphBuilder import create_cache_fingerprint
+from source.GraphCache import FORMAT_VERSION
+from source.MetadataPreprocessing import fit_metadata_preprocessing, save_metadata_preprocessing, transform_metadata
+from source.QualityArtifacts import load_quality_artifacts, save_quality_artifacts
+from source.TrainingData import TrainingDataSpec, open_training_data
+from source.TrainingLoaders import TrainingLoaderConfig, make_training_loaders
 from test_training_engine_integration import exact, inventory, model_and_optimizer, model_state, observe_data_path
 from test_training_engine_integration import seeded_cpu, verify_split
 from test_training_engine_observer import assert_rng, rng_snapshot

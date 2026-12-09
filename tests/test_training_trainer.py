@@ -7,12 +7,12 @@ import os
 import pytest
 import torch
 
-from Source import TrainingCommit as commit, TrainingConfig as config
-from Source import TrainingEngine as engine, TrainingResume as resume, TrainingRun as monitor, TrainingTrainer as trainer
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingData import AuthenticatedBatchLoader, open_training_data
-from Source.TrainingMetrics import encode_epoch_metrics
-from Source.TrainingRunStore import lock_run, read_status
+from source import TrainingCommit as commit, TrainingConfig as config
+from source import TrainingEngine as engine, TrainingResume as resume, TrainingRun as monitor, TrainingTrainer as trainer
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingData import AuthenticatedBatchLoader, open_training_data
+from source.TrainingMetrics import encode_epoch_metrics
+from source.TrainingRunStore import lock_run, read_status
 from test_training_config import clean_git, monitoring_inputs, reference
 from test_training_resume import immutable, inventory, paths, preserve, run_root, spec_run
 
@@ -58,7 +58,7 @@ def test_real_start_bootstrap_coverage_exports_and_tensorboard(spec_run, monkeyp
     @contextmanager
     def checked_open(spec):
         if contexts:
-            from Source.TrainingRunStore import RunLockBusy
+            from source.TrainingRunStore import RunLockBusy
             with pytest.raises(RunLockBusy):
                 with lock_run(*paths(spec_run), repo_root=spec_run[-1]):
                     pytest.fail("Writer not held at second data opening")

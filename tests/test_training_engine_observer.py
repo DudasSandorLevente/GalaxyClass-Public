@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from Source import TrainingEngine as engine
+from source import TrainingEngine as engine
 from test_training_engine_train import SyntheticLoader, run, setup
 from test_training_engine_validation import ValidationLoader, ValidationModel
 

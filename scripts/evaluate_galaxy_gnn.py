@@ -54,7 +54,7 @@ def bootstrap_evaluation_numerics() -> None:
     """Configure the approved CPU profile before creating evaluation resources."""
     import torch
 
-    from Source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
+    from source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
 
     profile = EVALUATOR_NUMERIC_PROFILE
     if torch.get_num_interop_threads() != profile.interop_threads:
@@ -76,8 +76,8 @@ def main(argv=None):
         args = _parser().parse_args(argv)
         with redirect_stdout(sys.stderr):
             bootstrap_evaluation_numerics()
-            from Source.EvaluationModel import EvaluationRunReference
-            from Source.EvaluationRunner import run_evaluation
+            from source.EvaluationModel import EvaluationRunReference
+            from source.EvaluationRunner import run_evaluation
 
             outcome = run_evaluation(
                 args.runs_root.absolute(), args.run_id, repo_root=_REPO_ROOT, output_root=args.output_root.absolute(),

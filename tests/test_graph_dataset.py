@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from Source.GraphDataset import create_pyg_graph
+from source.GraphDataset import create_pyg_graph
 
 
 def test_graph_converter_preserves_feature_edge_and_payload_contract():

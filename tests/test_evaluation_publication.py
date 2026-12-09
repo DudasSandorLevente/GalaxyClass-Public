@@ -12,16 +12,16 @@ import pytest
 
 from scripts import evaluate_galaxy_gnn as cli
 from scripts import graph_cache_integrity as integrity
-from Source import EvaluationEngine as engine
-from Source import EvaluationReportStore as report_store
-from Source import EvaluationRunner as runner
-from Source.EvaluationData import EvaluationDataContext
-from Source.EvaluationModel import EvaluationContext, EvaluationRunReference
-from Source.EvaluationReport import (
+from source import EvaluationEngine as engine
+from source import EvaluationReportStore as report_store
+from source import EvaluationRunner as runner
+from source.EvaluationData import EvaluationDataContext
+from source.EvaluationModel import EvaluationContext, EvaluationRunReference
+from source.EvaluationReport import (
     MAX_EVALUATION_REPORT_BYTES, build_evaluation_report, decode_evaluation_report, encode_evaluation_report,
 )
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingRunStore import lock_run
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingRunStore import lock_run
 from test_evaluation_engine import REAL_FORWARD, distinct_state
 from test_evaluation_model import (
     REPO, check_locks, git, git_commit, inventory, monitoring_inputs, open_run, publish,
@@ -232,7 +232,7 @@ def test_unsafe_output(evaluated, tmp_path, problem):
     root = tmp_path / "results"
     junction = False
     if problem == "protected":
-        root = REPO / "Source/results"
+        root = REPO / "source/results"
     elif problem == "venv":
         root = REPO / ".venv/results"
     elif problem == "runs":
@@ -325,7 +325,7 @@ def test_runner_rejects_without_output(ready, tmp_path, monkeypatch, fault):
                 monkeypatch.setattr(runner, "collect_runtime_provenance", lambda: replace(
                     s.cfg.environment, numeric=replace(s.cfg.environment.numeric, intraop_threads=2)))
             elif fault == "provenance":
-                from Source import EvaluationCompatibility as compatibility
+                from source import EvaluationCompatibility as compatibility
                 source = s.manifest.source
                 monkeypatch.setattr(compatibility, "collect_source_provenance",
                                     lambda _: replace(source, files=source.files[1:]))
@@ -423,8 +423,8 @@ def test_standalone_help_in_fresh_process(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-APPLICATION_FILES = ("Source/EvaluationReport.py", "Source/EvaluationReportStore.py",
-                     "Source/EvaluationRunner.py", "scripts/evaluate_galaxy_gnn.py")
+APPLICATION_FILES = ("source/EvaluationReport.py", "source/EvaluationReportStore.py",
+                     "source/EvaluationRunner.py", "scripts/evaluate_galaxy_gnn.py")
 
 
 def install_evaluator_application(clone):
@@ -478,12 +478,12 @@ import runpy
 import sys
 import torch
 from scripts import graph_cache_integrity as integrity
-from Source import EvaluationReportStore as store
-from Source.EvaluationEngine import evaluate_test
-from Source.EvaluationModel import open_evaluation, EvaluationRunReference
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingConfig import collect_runtime_provenance
-from Source.TrainingRunStore import lock_run, RunLockBusy
+from source import EvaluationReportStore as store
+from source.EvaluationEngine import evaluate_test
+from source.EvaluationModel import open_evaluation, EvaluationRunReference
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingConfig import collect_runtime_provenance
+from source.TrainingRunStore import lock_run, RunLockBusy
 
 arguments = sys.argv[1:]
 values = dict(zip(arguments[1::2], arguments[2::2], strict=True))

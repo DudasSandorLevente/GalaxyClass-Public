@@ -10,10 +10,10 @@ from torch_geometric.data import Data
 
 from scripts import build_graph_cache as cli
 from scripts import graph_cache_integrity as integrity
-from Source import GalaxyGraphBuilder as builder
-from Source.DataHandler import DataHandler
-from Source.DatasetSplits import save_dataset_splits
-from Source.MetadataPreprocessing import (
+from source import GalaxyGraphBuilder as builder
+from source.DataHandler import DataHandler
+from source.DatasetSplits import save_dataset_splits
+from source.MetadataPreprocessing import (
     fit_metadata_preprocessing, save_metadata_preprocessing, transform_metadata,
 )
 
@@ -53,7 +53,7 @@ def project(tmp_path, monkeypatch):
 
     monkeypatch.setattr(builder, "build_galaxy_graph", fake)
 
-    monkeypatch.setattr(cli, "capture_sources", lambda settings: ("a" * 40, {"Source/example.py": "b" * 64}))
+    monkeypatch.setattr(cli, "capture_sources", lambda settings: ("a" * 40, {"source/example.py": "b" * 64}))
     monkeypatch.setattr(cli, "check_sources", lambda *args: None)
     return cfg, real
 
@@ -83,7 +83,7 @@ def test_cli_exit_codes(monkeypatch):
 def test_provenance_hashes_working_source_and_rejects_dirty_entries(tmp_path):
     import subprocess
 
-    source = tmp_path / "Source"
+    source = tmp_path / "source"
     source.mkdir()
     script = source / "Example.py"
     script.write_bytes(b"VALUE = 1\n")
@@ -93,18 +93,18 @@ def test_provenance_hashes_working_source_and_rejects_dirty_entries(tmp_path):
         subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
 
     git("init")
-    git("add", "--", ".gitattributes", "Source/Example.py")
+    git("add", "--", ".gitattributes", "source/Example.py")
     git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=.git/no-hooks", "commit", "-m", "Fixture")
     script.write_bytes(b"VALUE = 1\r\n")
     settings = cli.Settings(tmp_path)
     snapshot = cli.capture_sources(settings)
-    assert snapshot[1] == {"Source/Example.py": integrity.sha256(script)}
+    assert snapshot[1] == {"source/Example.py": integrity.sha256(script)}
     (source / "Extra.py").touch()
     with pytest.raises(ValueError, match="untracked"):
         cli.capture_sources(settings)
     (source / "Extra.py").unlink()
-    git("update-index", "--assume-unchanged", "Source/Example.py")
+    git("update-index", "--assume-unchanged", "source/Example.py")
     script.write_text("VALUE = 2")
     with pytest.raises(ValueError, match="source changes"):
         cli.capture_sources(settings)

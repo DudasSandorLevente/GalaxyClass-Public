@@ -6,9 +6,9 @@ from fractions import Fraction
 import math
 import re
 
-from Source.TrainingConfig import EarlyStoppingConfig
-from Source.TrainingEngine import SplitResult
-from Source.TrainingMetrics import CacheMetrics, SplitMetrics, _check_split, _close, _convert
+from source.TrainingConfig import EarlyStoppingConfig
+from source.TrainingEngine import SplitResult
+from source.TrainingMetrics import CacheMetrics, SplitMetrics, _check_split, _close, _convert
 
 
 class StopReason(StrEnum):

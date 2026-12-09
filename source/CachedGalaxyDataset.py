@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from torch.utils.data import Dataset
 from collections import OrderedDict
 
-from Source.GraphCache import load_batch, read_config, require_complete_batches
+from source.GraphCache import load_batch, read_config, require_complete_batches
 
 if TYPE_CHECKING:
     from torch_geometric.data import Data

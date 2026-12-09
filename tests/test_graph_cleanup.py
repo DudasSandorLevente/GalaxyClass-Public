@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.GraphProcessing import remove_isolated_nodes
+from source.GraphProcessing import remove_isolated_nodes
 
 
 def test_remove_isolated_nodes():

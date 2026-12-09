@@ -7,14 +7,14 @@ import pytest
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 
-from Source import QualityArtifacts
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import (
+from source import QualityArtifacts
+from source.DataHandler import DataHandler
+from source.DatasetQuality import (
     ExclusionRecord, filter_quality_splits, prepare_quality_metadata, train_indices_sha256,
     validate_quality_metadata, validate_quality_splits,
 )
-from Source.DatasetSplits import save_dataset_splits
-from Source.MetadataPreprocessing import FEATURE_NAMES, fit_metadata_preprocessing, save_metadata_preprocessing
+from source.DatasetSplits import save_dataset_splits
+from source.MetadataPreprocessing import FEATURE_NAMES, fit_metadata_preprocessing, save_metadata_preprocessing
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 from itertools import groupby
 
-from Source.BatchAwareSampler import BatchAwareSampler
+from source.BatchAwareSampler import BatchAwareSampler
 
 
 class Layout:

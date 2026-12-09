@@ -7,15 +7,15 @@ import torch
 from torch_geometric.data import Data
 
 from scripts import graph_cache_integrity as integrity
-from Source.BatchAwareSampler import BatchAwareSampler
-from Source.CachedGalaxyDataset import CachedGalaxyDataset, CacheStats
-from Source.TrainingData import make_training_dataset, open_training_data
+from source.BatchAwareSampler import BatchAwareSampler
+from source.CachedGalaxyDataset import CachedGalaxyDataset, CacheStats
+from source.TrainingData import make_training_dataset, open_training_data
 from test_graph_cache_audit import complete
 from test_training_batch_loader import KEY, flip, forbid, pin, spec_for
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
 
 
-dataset_module = importlib.import_module("Source.CachedGalaxyDataset")
+dataset_module = importlib.import_module("source.CachedGalaxyDataset")
 FIELDS = ("x", "edge_index", "y", "metadata")
 
 
@@ -96,7 +96,7 @@ def test_capacity(complete, capacity, error):
 
 @pytest.mark.parametrize("count,size", [(0, 2), (1, 0)])
 def test_empty_or_invalid_legacy_config(tmp_path, count, size):
-    from Source.GraphCache import GRAPH_PARAMETER_NAMES
+    from source.GraphCache import GRAPH_PARAMETER_NAMES
 
     fp = "a" * 64
     integrity.atomic_json(tmp_path / "config.json", dict(
@@ -116,7 +116,7 @@ def test_empty_or_invalid_legacy_config(tmp_path, count, size):
 
 @pytest.mark.parametrize("fault", ["shape", "short", "interrupt", "error"])
 def test_callback_lru_two_failure_preserves_order(tmp_path, monkeypatch, fault):
-    from Source.GraphCache import GRAPH_PARAMETER_NAMES
+    from source.GraphCache import GRAPH_PARAMETER_NAMES
 
     fp = "a" * 64
     integrity.atomic_json(tmp_path / "config.json", dict(

@@ -18,22 +18,22 @@ from scripts import graph_cache_migration as migration
 from scripts import migrate_graph_cache as command
 from scripts.graph_cache_integrity import validate_quality_records, validate_records
 from scripts.graph_cache_migration import _trusted_json
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import ExclusionRecord
-from Source.DatasetSplits import save_dataset_splits
-from Source.MetadataPreprocessing import (
+from source.DataHandler import DataHandler
+from source.DatasetQuality import ExclusionRecord
+from source.DatasetSplits import save_dataset_splits
+from source.MetadataPreprocessing import (
     fit_metadata_preprocessing, save_metadata_preprocessing, transform_metadata,
 )
-from Source.QualityArtifacts import save_quality_artifacts
+from source.QualityArtifacts import save_quality_artifacts
 
 
 @pytest.fixture
 def migration_project(tmp_path, migration_git_template):
     repository = Path(__file__).resolve().parents[1]
     for name in (*migration.UNCHANGED_ALGORITHM_FILES, "Source/GalaxyGraphBuilder.py"):
-        target = tmp_path / name
+        target = tmp_path / "source" / Path(name).name
         target.parent.mkdir(exist_ok=True)
-        shutil.copyfile(repository / name, target)
+        shutil.copyfile(repository / "source" / Path(name).name, target)
     shutil.copytree(migration_git_template, tmp_path / ".git")
     galaxy = tmp_path / "Galaxy"
     galaxy.mkdir()
@@ -413,7 +413,7 @@ def test_interrupt_between_manifest_and_ledger(quality_command, monkeypatch):
 
 
 def test_interrupt_during_real_graph_generation(quality_command, monkeypatch, capsys):
-    from Source import GalaxyGraphBuilder as builder
+    from source import GalaxyGraphBuilder as builder
 
     _, target, _, _ = quality_command
     command._migrate(*quality_command, "migrate", False, print)
@@ -536,14 +536,14 @@ def test_isolated_git_cli_migration_build_and_resume(migration_project):
                               text=True, timeout=60).stdout.strip()
 
     git("reset", "--mixed", migration.APPROVED_BUILDER_REVISION)
-    for name in ("Source", "scripts"):
+    for name in ("source", "scripts"):
         for source in (repository / name).glob("*.py"):
             destination = root / name / source.name
             destination.parent.mkdir(exist_ok=True)
             shutil.copyfile(source, destination)
             assert integrity.sha256(destination) == integrity.sha256(source)
     git("config", "core.autocrlf", "false")
-    git("add", "--", "Source", "scripts")
+    git("add", "--", "source", "scripts")
     git("-c", "user.name=Isolation fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "core.hooksPath=.git", "commit", "-qm", "Snapshot the D5 test sources")
     revision = git("rev-parse", "HEAD")
@@ -593,10 +593,10 @@ def test_isolated_git_cli_migration_build_and_resume(migration_project):
     assert records["test/batch_00000.pt"]["origin"]["kind"] == "generated"
 
     from torch_geometric.loader import DataLoader
-    from Source.BatchAwareSampler import BatchAwareSampler
-    from Source.CachedGalaxyDataset import CachedGalaxyDataset
-    from Source.GalaxyGNN import GalaxyGNN
-    from Source.GalaxyGraphBuilder import load_cached_dataset
+    from source.BatchAwareSampler import BatchAwareSampler
+    from source.CachedGalaxyDataset import CachedGalaxyDataset
+    from source.GalaxyGNN import GalaxyGNN
+    from source.GalaxyGraphBuilder import load_cached_dataset
 
     with migration.checked_migration(settings, target, quality, refs) as checked:
         _, _, _, active, configs, _, _, historical = checked

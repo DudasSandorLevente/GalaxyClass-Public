@@ -11,8 +11,8 @@ from dataclasses import replace
 
 import pytest
 
-from Source import TrainingConfig as config
-from Source import TrainingRunStore as store
+from source import TrainingConfig as config
+from source import TrainingRunStore as store
 from test_training_config import clean_git, monitoring_inputs, reference, resolved
 
 
@@ -89,7 +89,7 @@ def test_unsafe_run_and_attempt_ids(run, name):
             writer.start(name)
 
 
-@pytest.mark.parametrize("name", ["Source/runs", "cAcHe/runs", "Galaxy", "docs", ".git", "tests", "scripts"])
+@pytest.mark.parametrize("name", ["source/runs", "cAcHe/runs", "Galaxy", "docs", ".git", "tests", "scripts"])
 def test_repository_overlap(run, name):
     proposal = replace(run[0], output=config.OutputConfig(str(run[2] / name)))
     manifest = replace(run[1], resolved_config_sha256=config.resolved_config_sha256(proposal))
@@ -328,7 +328,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from Source.TrainingRunStore import diagnose_run, lock_run, RunLockBusy
+from source.TrainingRunStore import diagnose_run, lock_run, RunLockBusy
 
 mode, root, run_id, repo = sys.argv[1:]
 args = Path(root), run_id

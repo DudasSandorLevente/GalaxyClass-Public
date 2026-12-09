@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from Source import EvaluationReportStore, TrainingRunStore
+from source import EvaluationReportStore, TrainingRunStore
 from scripts import build_graph_cache, graph_cache_migration, project_paths, validate_graph_cache
 from scripts.evaluate_galaxy_gnn import _parser
 
@@ -106,19 +106,26 @@ def test_evaluator_default_and_explicit_paths(layout):
     assert explicit.runs_root == layout.parent / "explicit"
 
 
-@pytest.mark.parametrize("change", ["none", "revision", "blob_hash", "lowercase_key", "missing", "extra",
+@pytest.mark.parametrize("change", ["none", "crlf", "mixed_eol", "revision", "blob_hash", "lowercase_key", "missing", "extra", "wrong_case", "approved_blob",
                                      "import", "algorithm"])
 def test_historical_source_binding(tmp_path, monkeypatch, change):
     # Synthetic Git responses exercise the exact inventory and byte comparisons with no cache access.
-    source = b"from Source.GraphCache import load_batch\n\ndef value():\n    return 17\n"
+    source = b"from source.GraphCache import load_batch\n\ndef value():\n    return 17\n"
     names = (*graph_cache_migration.UNCHANGED_ALGORITHM_FILES, "Source/GalaxyGraphBuilder.py")
     hashes = {name: hashlib.sha256(source).hexdigest() for name in names}
     revision = graph_cache_migration.HISTORICAL_REVISION
     manifest = {"git_commit": revision, "source_files": hashes}
+    active = Path(__file__).resolve().parents[1] / "source"
     for name in names:
-        file = tmp_path / name
+        file = tmp_path / "source" / Path(name).name
         file.parent.mkdir(exist_ok=True)
-        file.write_bytes(source)
+        file.write_bytes((active / file.name).read_bytes())
+
+    historical = {}
+    for name in names:
+        ref = graph_cache_migration.APPROVED_BUILDER_REVISION if name.endswith("GalaxyGraphBuilder.py") else revision
+        key = f"{ref}:{name}"
+        historical[key] = graph_cache_migration._git(active.parent, "show", key)
 
     def fake_git(root, command, *args):
         assert root == tmp_path
@@ -128,34 +135,46 @@ def test_historical_source_binding(tmp_path, monkeypatch, change):
         if command == "cat-file":
             assert args[0] == "blob" and len(args[1]) == 40
             return source
-        approved = graph_cache_migration.APPROVED_BUILDER_REVISION
-        assert command == "show" and args[0] in {
-            f"{approved if name.endswith('GalaxyGraphBuilder.py') else revision}:{name}" for name in names
-        }
-        return source
+        assert command == "show" and len(args) == 1
+        return historical[args[0]]
 
     monkeypatch.setattr(graph_cache_migration, "_git", fake_git)
     name = names[-1]
-    if change == "none":
+    if change == "crlf":
+        file = tmp_path / "source" / Path(name).name
+        file.write_bytes(file.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    if change in ("none", "crlf"):
         graph_cache_migration._historical_sources(tmp_path, manifest)
         return
-    if change == "revision":
+    if change == "approved_blob":
+        key = f"{graph_cache_migration.APPROVED_BUILDER_REVISION}:{name}"
+        historical[key] += b"\n# Unexpected approval blob\n"
+        error = "Unverified approved historical algorithm"
+    elif change == "revision":
         manifest["git_commit"] = "0" * 40
         error = "outside the approved compatibility rule"
     elif change == "blob_hash":
         hashes[name] = "0" * 64
         error = "Historical source digest mismatch"
-    elif change in ("lowercase_key", "missing", "extra"):
+    elif change in ("lowercase_key", "missing", "extra", "wrong_case"):
         if change != "extra":
             del hashes[name]
         if change != "missing":
-            hashes[name.lower() if change == "lowercase_key" else "Source/extra.py"] = "0" * 64
+            bad = {"lowercase_key": name.replace("Source/", "source/"),
+                   "wrong_case": name.replace("Source/", "SOURCE/"), "extra": "Source/extra.py"}
+            hashes[bad[change]] = "0" * 64
         error = "Historical source inventory mismatch"
     else:
-        replacement = source.replace(b"from Source", b"from source") if change == "import" else (
-            source.replace(b"return 17", b"return 18")
-        )
-        (tmp_path / name).write_bytes(replacement)
+        file = tmp_path / "source" / Path(name).name
+        actual = file.read_bytes()
+        if change == "import":
+            replacement = actual.replace(b"from source.", b"from another_source.", 1)
+        elif change == "mixed_eol":
+            replacement = actual.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n", 1)
+        else:
+            replacement = actual + b"\nNEVER_APPROVED = True\n"
+        assert replacement != actual
+        file.write_bytes(replacement)
         error = "Graph algorithm is outside the approved compatibility rule"
     with pytest.raises(ValueError, match=error):
         graph_cache_migration._historical_sources(tmp_path, manifest)

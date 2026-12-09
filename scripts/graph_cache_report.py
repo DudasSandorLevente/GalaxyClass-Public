@@ -8,7 +8,7 @@ import subprocess
 from tempfile import NamedTemporaryFile
 import traceback
 
-from Source.GraphDiagnostics import read_failure_context
+from source.GraphDiagnostics import read_failure_context
 from scripts.graph_cache_integrity import entry_type
 
 

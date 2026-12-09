@@ -7,9 +7,9 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from Source import TrainingEngine as engine
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingLoaders import EpochPass
+from source import TrainingEngine as engine
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingLoaders import EpochPass
 from test_training_engine_train import SyntheticLoader, observe
 
 

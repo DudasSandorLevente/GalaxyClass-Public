@@ -8,23 +8,23 @@ from uuid import uuid4
 import numpy as np
 import torch
 
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingCheckpoint import capture_checkpoint
-from Source.TrainingCommit import (
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingCheckpoint import capture_checkpoint
+from source.TrainingCommit import (
     CommittedHead, publish_epoch_commit, publish_initial_commit, read_committed_head, validate_commit_chain,
 )
-from Source.TrainingConfig import (
+from source.TrainingConfig import (
     RunConfig, build_run_manifest, check_resume_compatibility, encode_run_config, make_training_data_spec,
     resolve_run_config,
 )
-from Source.TrainingData import open_training_data
-from Source.TrainingDecisions import StopReason, initial_decision, update_decision
-from Source.TrainingEngine import evaluate_split, make_adam, train_epoch
-from Source.TrainingLoaders import make_training_loaders
-from Source.TrainingMetrics import build_epoch_metrics, rebuild_metrics_exports
-from Source.TrainingResume import open_resumed_run, restore_resume_rng
-from Source.TrainingRun import TensorBoardMode, open_run_monitor
-from Source.TrainingRunStore import create_run
+from source.TrainingData import open_training_data
+from source.TrainingDecisions import StopReason, initial_decision, update_decision
+from source.TrainingEngine import evaluate_split, make_adam, train_epoch
+from source.TrainingLoaders import make_training_loaders
+from source.TrainingMetrics import build_epoch_metrics, rebuild_metrics_exports
+from source.TrainingResume import open_resumed_run, restore_resume_rng
+from source.TrainingRun import TensorBoardMode, open_run_monitor
+from source.TrainingRunStore import create_run
 
 
 @dataclass(frozen=True)

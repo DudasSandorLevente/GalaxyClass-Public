@@ -1,3 +1,4 @@
+import re
 import json
 from pathlib import Path
 import shutil
@@ -9,12 +10,12 @@ import h5py
 import numpy as np
 import pytest
 
-from Source import GalaxyGraphBuilder as builder
-from Source.DatasetSplits import save_dataset_splits
-from Source.MetadataPreprocessing import (
+from source import GalaxyGraphBuilder as builder
+from source.DatasetSplits import save_dataset_splits
+from source.MetadataPreprocessing import (
     fit_metadata_preprocessing, save_metadata_preprocessing, transform_metadata,
 )
-from Source.NeuralGas import NeuralGasEpoch
+from source.NeuralGas import NeuralGasEpoch
 from scripts import build_graph_cache as cli
 from scripts.graph_cache_integrity import sha256, writer_lock
 from test_robust_sampling import assert_same_graphs
@@ -72,6 +73,7 @@ def test_d4_baseline_preserves_graphtensors_and_rng(monkeypatch):
         ["git", "show", "8db6f27ac78ee22152fe5abe2a1dcaf6f35f3f2b:Source/GalaxyGraphBuilder.py"], cwd=root,
     )
     namespace = {"__name__": "d4_baseline"}
+    code = re.sub(rb"(?m)^(from|import) Source(?=[. ])", rb"\1 source", code)
     exec(compile(code, "D3 GalaxyGraphBuilder.py", "exec"), namespace)
     gray = np.zeros((40, 40), dtype=np.uint8)
     gray[6:18, 6:19] = 210
@@ -99,7 +101,7 @@ def test_log_failure_cannot_replace_processing_exception(tmp_path, monkeypatch):
 @pytest.fixture
 def diagnostic_checkout(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    for area in ("Source", "scripts"):
+    for area in ("source", "scripts"):
         shutil.copytree(root / area, tmp_path / area, ignore=shutil.ignore_patterns("__pycache__"))
     galaxy = tmp_path / "Galaxy"
     galaxy.mkdir()
@@ -125,7 +127,7 @@ def diagnostic_checkout(tmp_path):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
 
     git("init")
-    git("add", "--", "Source", "scripts")
+    git("add", "--", "source", "scripts")
     git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=.git/no-hooks", "commit", "-m", "Fixture")
     return tmp_path
@@ -139,9 +141,9 @@ import sys
 import numpy as np
 import torch
 from torch_geometric.data import Data
-from Source import GalaxyGraphBuilder as builder
-from Source.DataHandler import DataHandler
-from Source.NeuralGas import NeuralGasEpoch
+from source import GalaxyGraphBuilder as builder
+from source.DataHandler import DataHandler
+from source.NeuralGas import NeuralGasEpoch
 from scripts import build_graph_cache as cli, graph_cache_integrity as integrity
 
 case = sys.argv[1]
@@ -300,7 +302,7 @@ def test_cli_subprocess_diagnostics(diagnostic_checkout, case, stage, state):
         if case != "bad_context":
             assert (runs.parent / "train/batch_00000.pt").is_file()
             manifest = json.loads((runs / "manifest.json").read_bytes())
-            assert "Source/GraphDiagnostics.py" in manifest["source_files"]
+            assert "source/GraphDiagnostics.py" in manifest["source_files"]
             ledger = json.loads((runs / "batches.json").read_bytes())["batches"]
             assert sha256(runs.parent / "train/batch_00000.pt") == ledger["train/batch_00000.pt"]["sha256"]
         else:

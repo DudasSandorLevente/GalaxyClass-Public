@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 import torch
 
-from Source import TrainingMetrics as metrics
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingEngine import (
+from source import TrainingMetrics as metrics
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingEngine import (
     BatchLossStats, ClassificationAggregator, EpochResult, LossAggregator, LossSpec, SplitResult,
 )
-from Source.TrainingLoaders import CacheActivity, Coverage
+from source.TrainingLoaders import CacheActivity, Coverage
 
 
 def engine_split(split, weighted):

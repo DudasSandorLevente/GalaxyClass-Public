@@ -7,7 +7,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
-from Source.DatasetSplits import _save_new_artifact
+from source.DatasetSplits import _save_new_artifact
 
 
 FEATURE_NAMES = ("ascension", "declination", "scale", "redshift")

@@ -8,8 +8,8 @@ import torch
 from torch_geometric.data import Data
 
 from scripts import graph_cache_integrity as integrity
-from Source.GraphDiagnostics import read_failure_context
-from Source.TrainingData import AuthenticatedBatchLoader, TrainingDataSpec, open_training_data
+from source.GraphDiagnostics import read_failure_context
+from source.TrainingData import AuthenticatedBatchLoader, TrainingDataSpec, open_training_data
 from test_graph_cache_audit import complete, write_ledger
 from test_validate_graph_cache import migration_project, reference, synthetic_inputs
 

@@ -6,7 +6,7 @@ from sklearn.exceptions import NotFittedError
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 
-from Source.MetadataPreprocessing import (
+from source.MetadataPreprocessing import (
     fit_metadata_preprocessing, load_metadata_preprocessing,
     save_metadata_preprocessing, transform_metadata,
 )

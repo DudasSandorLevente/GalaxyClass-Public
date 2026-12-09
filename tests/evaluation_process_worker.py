@@ -47,16 +47,16 @@ def main(plan_path, case, mode, point="-"):
     import torch
     from scripts import graph_cache_integrity as integrity
     from scripts.evaluate_galaxy_gnn import bootstrap_evaluation_numerics
-    from Source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
-    from Source import EvaluationReportStore as reports
-    from Source.EvaluationEngine import evaluate_test
-    from Source.EvaluationModel import EvaluationRunReference, open_evaluation
-    from Source.EvaluationReport import decode_evaluation_report, encode_evaluation_report
-    from Source.GalaxyGNN import GalaxyGNN
-    from Source.TrainingEngine import make_adam
-    from Source.TrainingLoaders import EpochPass
-    from Source.TrainingMetrics import _export_contents
-    from Source.TrainingRunStore import RunLockBusy, lock_run, read_run, read_status
+    from source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
+    from source import EvaluationReportStore as reports
+    from source.EvaluationEngine import evaluate_test
+    from source.EvaluationModel import EvaluationRunReference, open_evaluation
+    from source.EvaluationReport import decode_evaluation_report, encode_evaluation_report
+    from source.GalaxyGNN import GalaxyGNN
+    from source.TrainingEngine import make_adam
+    from source.TrainingLoaders import EpochPass
+    from source.TrainingMetrics import _export_contents
+    from source.TrainingRunStore import RunLockBusy, lock_run, read_run, read_status
     from torch_geometric.nn import GCNConv
 
     def barrier(name, detail=None):
@@ -243,7 +243,7 @@ def main(plan_path, case, mode, point="-"):
     GalaxyGNN.forward, EpochPass.accept = forward, accept
     GCNConv.forward, reports._write_report, reports._install_report = conv, written, rename
     if train:
-        from Source import TrainingTrainer as trainer
+        from source import TrainingTrainer as trainer
 
         def observe(method, split):
             def call(*args, **kwargs):

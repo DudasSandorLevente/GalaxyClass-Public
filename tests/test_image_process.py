@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.ImageProcess import ImageProcess
+from source.ImageProcess import ImageProcess
 
 
 def test_select_data_is_reproducible():

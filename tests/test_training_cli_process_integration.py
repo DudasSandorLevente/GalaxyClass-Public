@@ -15,10 +15,10 @@ from uuid import uuid4
 import pytest
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from Source import TrainingCheckpoint as checkpoint, TrainingConfig as config
-from Source import TrainingEngine as engine, TrainingMetrics as metrics
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingRun import TensorBoardMode
+from source import TrainingCheckpoint as checkpoint, TrainingConfig as config
+from source import TrainingEngine as engine, TrainingMetrics as metrics
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingRun import TensorBoardMode
 from test_training_checkpoint import assert_exact
 from test_training_config import make_config, monitoring_inputs, reference
 
@@ -46,11 +46,11 @@ sys.path.insert(0, str(repo))
 os.chdir(repo)
 
 from scripts.graph_cache_integrity import reader_lock
-from Source import TrainingCommit as commit, TrainingConfig as config, TrainingEngine as engine
-from Source import TrainingLoaders as loaders, TrainingRun as monitor, TrainingTrainer as trainer
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingData import AuthenticatedBatchLoader, open_training_data
-from Source.TrainingRunStore import RunLockBusy, lock_run, read_status
+from source import TrainingCommit as commit, TrainingConfig as config, TrainingEngine as engine
+from source import TrainingLoaders as loaders, TrainingRun as monitor, TrainingTrainer as trainer
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingData import AuthenticatedBatchLoader, open_training_data
+from source.TrainingRunStore import RunLockBusy, lock_run, read_status
 
 cfg_path = case / "config.json"
 cfg = config.load_run_config(cfg_path)

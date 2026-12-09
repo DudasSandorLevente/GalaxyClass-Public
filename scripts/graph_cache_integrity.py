@@ -217,7 +217,7 @@ def validate_quality_records(records, configs, arrays, canonical_size, excluded_
 
 
 def _validate_records(records, configs, arrays, total):
-    from Source.GraphCache import validate_sha256
+    from source.GraphCache import validate_sha256
 
     if not isinstance(records, dict):
         raise ValueError("Expected batch ledger object")
@@ -276,7 +276,7 @@ def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None
     import torch
     from torch_geometric.data import Data
 
-    from Source.GraphCache import batch_path, load_batch
+    from source.GraphCache import batch_path, load_batch
 
     path = batch_path(directory, batch_id)
     if stream is None and entry_type(path) != "file":
@@ -314,7 +314,7 @@ def validate_batch(directory, config, batch_id, labels, metadata, *, stream=None
 
 
 def batch_record(root, split, batch_id, config, indices, labels, metadata, previous=None):
-    from Source.GraphCache import batch_path
+    from source.GraphCache import batch_path
 
     directory = root / split
     path = batch_path(directory, batch_id)
@@ -347,7 +347,7 @@ def batch_record(root, split, batch_id, config, indices, labels, metadata, previ
 
 
 def inspect_split(root, split, config, indices, labels, metadata, records):
-    from Source.GraphCache import batch_path, read_config
+    from source.GraphCache import batch_path, read_config
 
     directory = root / split
     count = (config["galaxy_count"] + config["batch_size"] - 1) // config["batch_size"]

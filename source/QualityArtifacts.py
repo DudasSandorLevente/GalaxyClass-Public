@@ -11,12 +11,12 @@ import stat
 
 import numpy as np
 
-from Source.DatasetQuality import (
+from source.DatasetQuality import (
     QUALITY_RULE_VERSION, ExclusionRecord, filter_quality_splits, prepare_quality_metadata,
     train_indices_sha256, validate_exclusion_records, validate_quality_metadata,
 )
-from Source.DatasetSplits import _save_new_artifact, load_dataset_splits, save_dataset_splits
-from Source.MetadataPreprocessing import (
+from source.DatasetSplits import _save_new_artifact, load_dataset_splits, save_dataset_splits
+from source.MetadataPreprocessing import (
     FEATURE_NAMES, load_metadata_preprocessing, save_metadata_preprocessing,
 )
 

@@ -13,13 +13,13 @@ import pytest
 import torch
 
 from scripts import graph_cache_integrity as integrity
-from Source.EvaluationData import (
+from source.EvaluationData import (
     AuthenticatedTestBatchLoader, EvaluationDataSpec, make_evaluation_dataset,
     open_evaluation_data, open_test_pass,
 )
-from Source.TrainingConfig import DataConfig, DataIdentity, SplitIdentity
-from Source.TrainingData import AuthenticatedBatchLoader, make_training_dataset, open_training_data
-from Source.TrainingLoaders import DeliveredBatch, TrainingLoaderConfig, TrainingLoaders
+from source.TrainingConfig import DataConfig, DataIdentity, SplitIdentity
+from source.TrainingData import AuthenticatedBatchLoader, make_training_dataset, open_training_data
+from source.TrainingLoaders import DeliveredBatch, TrainingLoaderConfig, TrainingLoaders
 from test_graph_cache_audit import complete
 from test_training_batch_loader import flip, pin, spec_for
 from test_training_monitoring_integration import monitoring_inputs

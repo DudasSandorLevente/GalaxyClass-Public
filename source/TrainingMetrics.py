@@ -24,9 +24,9 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from scripts.graph_cache_integrity import entry_type, invalid_constant, unique_keys
-from Source.CachedGalaxyDataset import CacheStats
-from Source.TrainingEngine import ClassificationMetrics, EpochResult, LossResult, SplitResult
-from Source.TrainingLoaders import CacheActivity, Coverage
+from source.CachedGalaxyDataset import CacheStats
+from source.TrainingEngine import ClassificationMetrics, EpochResult, LossResult, SplitResult
+from source.TrainingLoaders import CacheActivity, Coverage
 
 
 @dataclass(frozen=True)

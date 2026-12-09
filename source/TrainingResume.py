@@ -9,19 +9,19 @@ from uuid import uuid4
 import torch
 
 from scripts.graph_cache_integrity import entry_type
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingCheckpoint import load_verified_checkpoint, restore_checkpoint, restore_rng_state
-from Source.TrainingCommit import CommittedHead, read_committed_head, validate_commit_chain, _read_head
-from Source.TrainingConfig import (
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingCheckpoint import load_verified_checkpoint, restore_checkpoint, restore_rng_state
+from source.TrainingCommit import CommittedHead, read_committed_head, validate_commit_chain, _read_head
+from source.TrainingConfig import (
     RunConfig, RuntimeProvenance, _differences, _digest, _encode, _identifier, _wire,
     build_run_manifest, check_resume_compatibility, collect_runtime_provenance, encode_run_config,
     make_training_data_spec, resolve_attempt_monitoring, resolve_run_config,
 )
-from Source.TrainingData import open_training_data
-from Source.TrainingEngine import make_adam
-from Source.TrainingLoaders import make_training_loaders
-from Source.TrainingMetrics import rebuild_metrics_exports
-from Source.TrainingRunStore import (
+from source.TrainingData import open_training_data
+from source.TrainingEngine import make_adam
+from source.TrainingLoaders import make_training_loaders
+from source.TrainingMetrics import rebuild_metrics_exports
+from source.TrainingRunStore import (
     ResumeEvidence, RunDiagnosis, RunLockBusy, _check_path, _check_resume_evidence, _publish,
     _read_resume_evidence, _read_status, _resume_evidence_name, diagnose_run, lock_run,
 )

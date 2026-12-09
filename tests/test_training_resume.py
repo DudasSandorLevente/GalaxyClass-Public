@@ -12,11 +12,11 @@ import threading
 import pytest
 import torch
 
-from Source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
-from Source import TrainingMetrics as metrics, TrainingResume as resume
-from Source.TrainingData import open_training_data
-from Source.TrainingLoaders import EpochPass
-from Source.TrainingRunStore import lock_run, read_status
+from source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
+from source import TrainingMetrics as metrics, TrainingResume as resume
+from source.TrainingData import open_training_data
+from source.TrainingLoaders import EpochPass
+from source.TrainingRunStore import lock_run, read_status
 from test_training_checkpoint import assert_exact, capture, initial, targets
 from test_training_commit import epoch, make_run, model_args
 from test_training_config import clean_git, make_config, monitoring_inputs, reference
@@ -384,8 +384,8 @@ from pathlib import Path
 import sys
 import torch
 
-from Source.TrainingConfig import decode_run_config
-from Source import TrainingResume as resume
+from source.TrainingConfig import decode_run_config
+from source import TrainingResume as resume
 
 proposal_path, reference, repo, phase = sys.argv[1:]
 proposal = decode_run_config(Path(proposal_path).read_bytes())

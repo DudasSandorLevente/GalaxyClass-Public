@@ -13,10 +13,10 @@ import time
 
 import pytest
 
-from Source import TrainingConfig as config
-from Source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
-from Source.EvaluationModel import EvaluationRunReference
-from Source.EvaluationReport import decode_evaluation_report, encode_evaluation_report
+from source import TrainingConfig as config
+from source.EvaluationCompatibility import EVALUATOR_NUMERIC_PROFILE
+from source.EvaluationModel import EvaluationRunReference
+from source.EvaluationReport import decode_evaluation_report, encode_evaluation_report
 from evaluation_process_worker import inventory, record, science
 from test_training_cli_process_integration import _check_checkout, _clone_pinned
 from test_training_config import make_config

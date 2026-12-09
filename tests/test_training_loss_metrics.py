@@ -7,7 +7,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from Source.TrainingEngine import (
+from source.TrainingEngine import (
     BatchLossStats, ClassificationAggregator, LossAggregator, LossSpec, compute_batch_loss,
 )
 

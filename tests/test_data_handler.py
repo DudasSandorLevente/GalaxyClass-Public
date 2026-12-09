@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.DataHandler import DataHandler
+from source.DataHandler import DataHandler
 from types import SimpleNamespace
 import h5py
 
@@ -144,7 +144,7 @@ def test_data_handler_exposes_dataset_size(monkeypatch):
 def test_data_handler_does_not_load_all_images_on_init(tmp_path, monkeypatch):
 
     import h5py
-    from Source.DataHandler import DataHandler
+    from source.DataHandler import DataHandler
 
     dataset_path = tmp_path / "Galaxy"
     dataset_path.mkdir()
@@ -170,7 +170,7 @@ def test_data_handler_does_not_load_all_images_on_init(tmp_path, monkeypatch):
 def test_data_handler_close_releases_hdf5_file(tmp_path):
 
     import h5py
-    from Source.DataHandler import DataHandler
+    from source.DataHandler import DataHandler
 
     dataset_path = tmp_path / "Galaxy"
     dataset_path.mkdir()
@@ -191,7 +191,7 @@ def test_data_handler_close_releases_hdf5_file(tmp_path):
 def test_data_handler_context_manager_closes_file(tmp_path):
 
     import h5py
-    from Source.DataHandler import DataHandler
+    from source.DataHandler import DataHandler
 
     dataset_path = tmp_path / "Galaxy"
     dataset_path.mkdir()
@@ -210,7 +210,7 @@ def test_data_handler_context_manager_closes_file(tmp_path):
 def test_data_handler_context_manager_closes_file_on_exception(tmp_path):
 
     import h5py
-    from Source.DataHandler import DataHandler
+    from source.DataHandler import DataHandler
 
     dataset_path = tmp_path / "Galaxy"
     dataset_path.mkdir()
@@ -230,7 +230,7 @@ def test_data_handler_context_manager_closes_file_on_exception(tmp_path):
 def test_data_handler_rejects_selection_after_close(tmp_path):
 
     import h5py
-    from Source.DataHandler import DataHandler
+    from source.DataHandler import DataHandler
 
     dataset_path = tmp_path / "Galaxy"
     dataset_path.mkdir()

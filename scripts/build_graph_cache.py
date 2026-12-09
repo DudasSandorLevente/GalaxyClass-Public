@@ -18,7 +18,7 @@ import traceback
 from uuid import uuid4
 
 from scripts import project_paths
-from Source.GraphDiagnostics import add_failure_context, failure_context, read_failure_context
+from source.GraphDiagnostics import add_failure_context, failure_context, read_failure_context
 
 
 SPLITS = {"train": "train", "validation": "val", "test": "test"}
@@ -148,7 +148,7 @@ def source_hashes(settings):
     from scripts.graph_cache_integrity import entry_type
 
     hashes = {}
-    for area in ("Source", "scripts"):
+    for area in ("source", "scripts"):
         directory = settings.root / area
         if entry_type(directory) not in (None, "directory"):
             raise ValueError(f"Invalid source directory: {directory}")
@@ -166,7 +166,7 @@ def capture_sources(settings):
 
     commit = git("rev-parse", "HEAD").decode().strip()
     head = {}
-    for entry in git("ls-tree", "-rz", commit, "--", "Source", "scripts").decode().split("\0"):
+    for entry in git("ls-tree", "-rz", commit, "--", "source", "scripts").decode().split("\0"):
         if entry:
             description, name = entry.split("\t", 1)
             if name.endswith(".py"):
@@ -176,8 +176,8 @@ def capture_sources(settings):
                 head[name] = blob
     hashes = source_hashes(settings)
     if hashes.keys() != head.keys():
-        raise ValueError("Missing or untracked Python source in Source or scripts")
-    if git("diff", "--cached", "--name-only", commit, "--", "Source", "scripts"):
+        raise ValueError("Missing or untracked Python source in source or scripts")
+    if git("diff", "--cached", "--name-only", commit, "--", "source", "scripts"):
         raise ValueError("Commit staged generation source changes before building a persistent cache")
     for name, expected in head.items():
         contents = (settings.root / name).read_bytes()
@@ -193,7 +193,7 @@ def check_sources(settings, snapshot, *, check_imports=True):
         raise ValueError("Generation source files changed during execution")
     if check_imports:
         for name, module in tuple(sys.modules.items()):
-            if name.startswith(("Source.", "scripts.")):
+            if name.startswith(("source.", "scripts.")):
                 origin = getattr(module, "__file__", None)
                 relative = name.replace(".", "/") + ".py"
                 if origin is None or relative not in hashes or Path(origin).resolve() != settings.root / relative:
@@ -228,11 +228,11 @@ def provenance(settings, configs, snapshot):
 
 @contextmanager
 def checked_inputs(settings):
-    from Source.DataHandler import DataHandler
-    from Source.DatasetSplits import load_dataset_splits
-    from Source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
-    from Source.GalaxyGraphBuilder import create_cache_fingerprint, _effective_graph_params
-    from Source.GraphCache import FORMAT_VERSION
+    from source.DataHandler import DataHandler
+    from source.DatasetSplits import load_dataset_splits
+    from source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
+    from source.GalaxyGraphBuilder import create_cache_fingerprint, _effective_graph_params
+    from source.GraphCache import FORMAT_VERSION
     import numpy as np
 
     with failure_context("resource_check"):
@@ -265,9 +265,9 @@ def checked_inputs(settings):
         yield handler, arrays, configs
 
 
-def validate_manifest(settings, value):
+def validate_manifest(settings, value, *, historical_source_keys=False):
     from scripts.graph_cache_integrity import strict_equal
-    from Source.GraphCache import validate_sha256
+    from source.GraphCache import validate_sha256
     import re
 
     fields = {"schema_version", "git_commit", "source_files", "python", "implementation",
@@ -286,10 +286,11 @@ def validate_manifest(settings, value):
             raise ValueError(f"Invalid provenance field: {field}")
     if not value["source_files"]:
         raise ValueError("Missing provenance source files")
+    source_directory = "Source" if historical_source_keys else "source"
     for name, digest in value["source_files"].items():
         path = Path(name)
         if (not path.parts or path.as_posix() != name or path.is_absolute() or path.drive
-                or path.parts[0] not in ("Source", "scripts") or ".." in path.parts
+                or path.parts[0] not in (source_directory, "scripts") or ".." in path.parts
                 or path.suffix != ".py"):
             raise ValueError(f"Invalid provenance source path: {name}")
         validate_sha256(digest, name)
@@ -312,8 +313,8 @@ def validate_manifest(settings, value):
     if (value["source_sha256"] != settings.source_hash
             or value["artifact_sha256"] != settings.artifact_hashes or value["splits"].keys() != SPLITS.keys()):
         raise ValueError("Incompatible provenance input references")
-    from Source.GalaxyGraphBuilder import _effective_graph_params
-    from Source.GraphCache import FORMAT_VERSION
+    from source.GalaxyGraphBuilder import _effective_graph_params
+    from source.GraphCache import FORMAT_VERSION
 
     params = _effective_graph_params(settings.graph_params)
     for name, config in value["splits"].items():
@@ -349,7 +350,9 @@ def read_admin(settings):
             raise ValueError("Missing provenance manifest for existing cache")
         return None, None
     manifest = read_record(manifest_path)
-    validate_manifest(settings, manifest)
+    from scripts.graph_cache_migration import HISTORICAL_REVISION
+
+    validate_manifest(settings, manifest, historical_source_keys=manifest.get("git_commit") == HISTORICAL_REVISION)
     ledger = read_record(ledger_path)
     if (set(ledger) != {"schema_version", "manifest_sha256", "batches"}
             or type(ledger["schema_version"]) is not int or ledger["schema_version"] != 1
@@ -415,7 +418,7 @@ def run_log(settings):
 def note_batch_state(error, settings):
     """Best-effort file/ledger diagnosis, without loading graphs or replacing the error."""
     try:
-        from Source.GraphCache import batch_path
+        from source.GraphCache import batch_path
 
         context = read_failure_context(error)
         if "batch_path" not in context:
@@ -446,7 +449,7 @@ def note_batch_state(error, settings):
 
 
 def _observed_batch_state(settings, path, split, batch_id):
-    from Source.GraphCache import validate_sha256
+    from source.GraphCache import validate_sha256
     from scripts.graph_cache_integrity import entry_type, file_signature
 
     def signature():
@@ -483,7 +486,7 @@ def _observed_batch_state(settings, path, split, batch_id):
 
 
 def build_batches(settings, handler, names, arrays, configs, labels, ledger, report, guard, completed):
-    from Source.GalaxyGraphBuilder import build_and_cache_dataset
+    from source.GalaxyGraphBuilder import build_and_cache_dataset
     from scripts.graph_cache_integrity import atomic_json, batch_record
 
     records = ledger["batches"]

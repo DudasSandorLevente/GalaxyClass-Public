@@ -6,9 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from Source.DataHandler import DataHandler
-from Source.DatasetSplits import load_dataset_splits
-from Source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
+from source.DataHandler import DataHandler
+from source.DatasetSplits import load_dataset_splits
+from source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
 
 
 def test_canonical_artifacts():

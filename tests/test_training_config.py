@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 import torch
 
-from Source import TrainingConfig as config
-from Source.TrainingData import open_training_data
-from Source.TrainingEngine import AdamConfig
-from Source.TrainingLoaders import TrainingLoaderConfig
-from Source.TrainingRun import MonitorConfig, TensorBoardMode
+from source import TrainingConfig as config
+from source.TrainingData import open_training_data
+from source.TrainingEngine import AdamConfig
+from source.TrainingLoaders import TrainingLoaderConfig
+from source.TrainingRun import MonitorConfig, TensorBoardMode
 from test_training_engine_observer import assert_rng, rng_snapshot
 from test_training_monitoring_integration import monitoring_inputs
 from test_validate_graph_cache import reference
@@ -54,11 +54,11 @@ def clean_git(tmp_path):
         return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.PIPE, text=True).strip()
 
     git("init")
-    (root / "Source").mkdir()
-    (root / "Source/model.py").write_text("value = 1\n")
+    (root / "source").mkdir()
+    (root / "source/model.py").write_text("value = 1\n")
     (root / "requirements.txt").write_text("sample==1\n")
     (root / ".gitignore").write_text("ignore.tmp\n")
-    git("add", "--", "Source/model.py", "requirements.txt", ".gitignore")
+    git("add", "--", "source/model.py", "requirements.txt", ".gitignore")
     git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "commit.gpgsign=false", "commit", "-m", "Synthetic source")
     return root, git
@@ -268,7 +268,7 @@ def test_resolved_manifest_canonical_and_deeply_immutable(resolved, clean_git):
     manifest = config.build_run_manifest(resolved, repo_root=root)
     assert_rng(before)
     assert manifest.source.git_head == git("rev-parse", "HEAD")
-    assert {item.path for item in manifest.source.files} == {"Source/model.py", "requirements.txt"}
+    assert {item.path for item in manifest.source.files} == {"source/model.py", "requirements.txt"}
     assert manifest.environment == resolved.environment
     assert manifest.data_identity == resolved.data_identity
     payload = config.encode_resolved_run_config(resolved)
@@ -292,11 +292,11 @@ def test_real_dirty_git_refused(clean_git, where):
     if where == "untracked":
         (root / "untracked.txt").touch()
     elif where == "hidden_index":
-        git("update-index", "--assume-unchanged", "Source/model.py")
+        git("update-index", "--assume-unchanged", "source/model.py")
     else:
-        (root / "Source/model.py").write_text("value = 2\n")
+        (root / "source/model.py").write_text("value = 2\n")
         if where == "staged":
-            git("add", "--", "Source/model.py")
+            git("add", "--", "source/model.py")
     with pytest.raises(ValueError, match="Dirty|index flag"):
         config.collect_source_provenance(root)
 

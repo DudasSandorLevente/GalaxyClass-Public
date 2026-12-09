@@ -17,14 +17,14 @@ import torch
 from torch_geometric.data import Batch
 
 from scripts import graph_cache_integrity as integrity
-from Source import EvaluationEngine as engine
-from Source.EvaluationData import TestPass as HeldOutPass
-from Source.EvaluationData import make_evaluation_dataset, open_test_pass
-from Source.EvaluationModel import open_evaluation
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingCheckpoint import _exact, capture_rng_state
-from Source.TrainingEngine import BatchLoss, BatchLossStats, evaluate_split
-from Source.TrainingRunStore import lock_run, read_run
+from source import EvaluationEngine as engine
+from source.EvaluationData import TestPass as HeldOutPass
+from source.EvaluationData import make_evaluation_dataset, open_test_pass
+from source.EvaluationModel import open_evaluation
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingCheckpoint import _exact, capture_rng_state
+from source.TrainingEngine import BatchLoss, BatchLossStats, evaluate_split
+from source.TrainingRunStore import lock_run, read_run
 from test_evaluation_model import (
     check_locks, inventory, monitoring_inputs, open_run, publish, reference, scenario, training_checkout,
 )
@@ -171,7 +171,7 @@ def run_science(runs, run_id, digest):
             assert_classification(result.metrics, reference)
             # Read the saved training weights from the resolved configuration, never from test fitting.
             config_bytes = (run_root / "config.json").read_bytes()
-            from Source.TrainingConfig import decode_resolved_run_config
+            from source.TrainingConfig import decode_resolved_run_config
             weights = decode_resolved_run_config(config_bytes).loss_origin.loss_spec.class_weights
             assert weights is not None
             weighted = float(np.average(reference["ce"], weights=[weights[label] for label in forwarded]))

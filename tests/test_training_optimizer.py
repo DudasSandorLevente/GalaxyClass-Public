@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch import nn
 
-from Source.TrainingEngine import (
+from source.TrainingEngine import (
     AdamConfig,
     compute_batch_loss,
     make_adam,

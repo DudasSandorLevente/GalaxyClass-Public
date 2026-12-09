@@ -9,11 +9,11 @@ from time import perf_counter
 import cv2
 import numpy as np
 
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import constant_rgb_value
-from Source.DatasetSplits import load_dataset_splits
-from Source.GalaxyGraphBuilder import InsufficientPointSampleError, _sample_graph_points
-from Source.NeuralGas import NeuralGasEpoch
+from source.DataHandler import DataHandler
+from source.DatasetQuality import constant_rgb_value
+from source.DatasetSplits import load_dataset_splits
+from source.GalaxyGraphBuilder import InsufficientPointSampleError, _sample_graph_points
+from source.NeuralGas import NeuralGasEpoch
 from test_robust_sampling import assert_same_graphs, baseline_builder
 
 

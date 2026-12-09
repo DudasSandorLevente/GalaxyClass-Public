@@ -14,9 +14,9 @@ from scripts import graph_cache_audit as audit
 from scripts import graph_cache_integrity as integrity
 from scripts import validate_graph_cache as validator
 from scripts import project_paths
-from Source.CachedGalaxyDataset import CachedGalaxyDataset
-from Source.GraphCache import batch_path
-from Source.GraphDiagnostics import failure_context
+from source.CachedGalaxyDataset import CachedGalaxyDataset
+from source.GraphCache import batch_path
+from source.GraphDiagnostics import failure_context
 
 if TYPE_CHECKING:
     from torch_geometric.data import Data

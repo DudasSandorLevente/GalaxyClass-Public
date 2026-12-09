@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.NeuralGas import NeuralGas, NeuralGasEpoch
+from source.NeuralGas import NeuralGas, NeuralGasEpoch
 from unittest.mock import patch
 
 @pytest.fixture
@@ -1219,7 +1219,7 @@ def test_density_and_strength_accept_selection_boundaries(pixel_value):
 def test_calculate_strength_matches_legacy_method():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(gray_image=np.zeros((5, 5), dtype=np.uint8))
     selection = np.full((5, 5), 255, dtype=np.uint8)
@@ -1239,7 +1239,7 @@ def test_calculate_strength_matches_legacy_method():
 def test_calculate_strength_computes_density_once_per_neuron(monkeypatch):
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1267,7 +1267,7 @@ def test_calculate_strength_computes_density_once_per_neuron(monkeypatch):
 def test_calculate_strength_skips_density_for_unconnected_neurons(monkeypatch):
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1299,7 +1299,7 @@ def test_calculate_strength_skips_density_for_unconnected_neurons(monkeypatch):
 def test_calculate_strength_no_connections_skips_density(monkeypatch):
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1331,7 +1331,7 @@ def test_calculate_strength_no_connections_skips_density(monkeypatch):
 def test_calculate_strength_with_zero_neurons():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1352,7 +1352,7 @@ def test_calculate_strength_with_zero_neurons():
 def test_calculate_density_with_zero_neurons():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1372,7 +1372,7 @@ def test_calculate_density_with_zero_neurons():
 def test_calculate_density_does_not_modify_inputs():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1393,7 +1393,7 @@ def test_calculate_density_does_not_modify_inputs():
 def test_calculate_density_normalizes_rectangular_image_coordinates():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 9), dtype=np.uint8)
@@ -1422,7 +1422,7 @@ def test_calculate_density_normalizes_rectangular_image_coordinates():
 def test_calculate_density_values_on_rectangular_image():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 9), dtype=np.uint8)
@@ -1445,7 +1445,7 @@ def test_calculate_density_values_on_rectangular_image():
 def test_calculate_strength_uses_minimum_density():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 9), dtype=np.uint8)
@@ -1475,7 +1475,7 @@ def test_calculate_strength_uses_minimum_density():
 def test_calculate_strength_zero_when_one_density_is_zero():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((7, 7), dtype=np.uint8)
@@ -1503,7 +1503,7 @@ def test_calculate_strength_zero_when_one_density_is_zero():
 def test_calculate_strength_self_connection_uses_own_density():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1532,7 +1532,7 @@ def test_calculate_strength_self_connection_uses_own_density():
 def test_density_and_strength_use_consistent_local_density():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1563,7 +1563,7 @@ def test_density_and_strength_use_consistent_local_density():
 def test_calculate_local_densities_returns_expected_values():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1589,7 +1589,7 @@ def test_calculate_local_densities_returns_expected_values():
 def test_calculate_local_densities_with_zero_neurons():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1609,7 +1609,7 @@ def test_calculate_local_densities_with_zero_neurons():
 def test_calculate_local_densities_does_not_modify_inputs():
 
     import numpy as np
-    from Source.NeuralGas import NeuralGasEpoch
+    from source.NeuralGas import NeuralGasEpoch
 
     epoch = NeuralGasEpoch(
         gray_image=np.zeros((5, 5), dtype=np.uint8)
@@ -1633,7 +1633,7 @@ def test_calculate_local_densities_does_not_modify_inputs():
 
 import pytest
 import numpy as np
-from Source.NeuralGas import NeuralGas
+from source.NeuralGas import NeuralGas
 
 
 @pytest.mark.parametrize("data", [np.array([1.0, 2.0]), np.zeros((2, 2, 2))])
@@ -1658,7 +1658,7 @@ def test_fit_rejects_non_2d_data(data):
 def test_fit_rejects_empty_data():
     import numpy as np
     import pytest
-    from Source.NeuralGas import NeuralGas
+    from source.NeuralGas import NeuralGas
 
     params = {
         "N": 2,
@@ -1682,7 +1682,7 @@ def test_fit_rejects_zero_feature_dimensions():
 
     import numpy as np
     import pytest
-    from Source.NeuralGas import NeuralGas
+    from source.NeuralGas import NeuralGas
 
     params = {
         "N": 2,
@@ -1706,7 +1706,7 @@ def test_fit_rejects_non_numeric_data():
 
     import numpy as np
     import pytest
-    from Source.NeuralGas import NeuralGas
+    from source.NeuralGas import NeuralGas
 
     params = {
         "N": 2,
@@ -1939,7 +1939,7 @@ def test_fit_does_not_modify_input_data():
 
 def test_schedule_parameter_reaches_exact_endpoints():
 
-    from Source.NeuralGas import NeuralGas
+    from source.NeuralGas import NeuralGas
 
     assert NeuralGas._schedule_parameter(
         initial=0.5, final=0.1, step=0, total_steps=10

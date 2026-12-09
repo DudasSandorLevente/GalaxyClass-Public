@@ -7,13 +7,13 @@ from pathlib import Path
 
 import numpy as np
 
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import (
+from source.DataHandler import DataHandler
+from source.DatasetQuality import (
     ExclusionRecord, filter_quality_splits, prepare_quality_metadata, train_indices_sha256,
     validate_exclusion_records, validate_quality_metadata,
 )
-from Source.DatasetSplits import load_dataset_splits
-from Source.MetadataPreprocessing import load_metadata_preprocessing
+from source.DatasetSplits import load_dataset_splits
+from source.MetadataPreprocessing import load_metadata_preprocessing
 
 
 def test_production_quality_metadata():

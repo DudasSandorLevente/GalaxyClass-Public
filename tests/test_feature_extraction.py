@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from Source.FeatureExtraction import (
+from source.FeatureExtraction import (
     feature_vector_length,
     build_feature_vector,
     extract_galaxy_features,
@@ -47,7 +47,7 @@ def test_build_feature_vector():
 
 def test_extract_galaxy_features(monkeypatch):
 
-    from Source import FeatureExtraction
+    from source import FeatureExtraction
 
     image = np.zeros((4, 4, 3), dtype=np.uint8)
     weight_density = np.array([

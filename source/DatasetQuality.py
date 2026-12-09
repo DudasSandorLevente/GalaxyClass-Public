@@ -6,8 +6,8 @@ from numbers import Integral
 
 import numpy as np
 
-from Source.DatasetSplits import _validate_splits
-from Source.MetadataPreprocessing import fit_metadata_preprocessing, transform_metadata
+from source.DatasetSplits import _validate_splits
+from source.MetadataPreprocessing import fit_metadata_preprocessing, transform_metadata
 
 
 # Stable identifiers for future quality dataset manifests.

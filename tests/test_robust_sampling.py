@@ -1,3 +1,4 @@
+import re
 import subprocess
 from pathlib import Path
 
@@ -6,10 +7,10 @@ import numpy as np
 import pytest
 import torch
 
-from Source import GalaxyGraphBuilder as builder
-from Source.DatasetQuality import constant_rgb_value
-from Source.ImageProcess import ImageProcess
-from Source.NeuralGas import NeuralGasEpoch
+from source import GalaxyGraphBuilder as builder
+from source.DatasetQuality import constant_rgb_value
+from source.ImageProcess import ImageProcess
+from source.NeuralGas import NeuralGasEpoch
 
 
 _BASE = "e10380b9a9710e4af440926063ff6d0e3408be2a"
@@ -25,7 +26,7 @@ def baseline_builder():
     path = "Source/GalaxyGraphBuilder.py"
     code = subprocess.check_output(["git", "show", f"{_BASE}:{path}"], cwd=root)
     namespace = {"__name__": "baseline_galaxy_graph_builder"}
-    exec(compile(code, f"{_BASE}:{path}", "exec"), namespace)
+    exec(compile(re.sub(rb"(?m)^(from|import) Source(?=[. ])", rb"\1 source", code), f"{_BASE}:{path}", "exec"), namespace)
     return namespace["build_galaxy_graph"]
 
 

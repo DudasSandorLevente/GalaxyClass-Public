@@ -17,7 +17,7 @@ if not __package__:
 
 from scripts import graph_cache_integrity as integrity, project_paths
 from scripts.build_graph_cache import SPLITS
-from Source.GraphDiagnostics import failure_context
+from source.GraphDiagnostics import failure_context
 
 
 def fields(value, names):
@@ -242,12 +242,12 @@ def _cache_documents(directory, reference):
 def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
     """Yield authenticated inputs with the source and cooperative locks still open."""
     import numpy as np
-    from Source.DataHandler import DataHandler
-    from Source.DatasetSplits import load_dataset_splits
-    from Source.GalaxyGraphBuilder import create_cache_fingerprint
-    from Source.GraphCache import FORMAT_VERSION
-    from Source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
-    from Source.QualityArtifacts import load_quality_artifacts
+    from source.DataHandler import DataHandler
+    from source.DatasetSplits import load_dataset_splits
+    from source.GalaxyGraphBuilder import create_cache_fingerprint
+    from source.GraphCache import FORMAT_VERSION
+    from source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
+    from source.QualityArtifacts import load_quality_artifacts
 
     if (ref is None) == (expected_reference_sha256 is None):
         raise ValueError("Provide either parsed references or an expected reference SHA-256")
@@ -412,7 +412,7 @@ def _run_cli(state, argv):
     from scripts.graph_cache_audit import audit_cache
     from scripts.graph_cache_consumer import probe_consumers, validate_consumer_result
     from scripts.graph_cache_report import git_head, new_report, record_error
-    from Source.GraphDiagnostics import read_failure_context
+    from source.GraphDiagnostics import read_failure_context
 
     start = perf_counter()
     try:

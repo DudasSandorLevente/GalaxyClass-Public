@@ -7,19 +7,19 @@ from typing import Literal
 
 import torch
 
-from Source.EvaluationCompatibility import (
+from source.EvaluationCompatibility import (
     EVALUATOR_NUMERIC_PROFILE, EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION, EvaluationCompatibility,
 )
-from Source.EvaluationData import TestCoverage, open_test_pass
-from Source.EvaluationModel import EvaluationContext, EvaluationRunIdentity
-from Source.TrainingCheckpoint import _exact, capture_rng_state, restore_rng_state
-from Source.TrainingConfig import collect_runtime_provenance
-from Source.TrainingEngine import (
+from source.EvaluationData import TestCoverage, open_test_pass
+from source.EvaluationModel import EvaluationContext, EvaluationRunIdentity
+from source.TrainingCheckpoint import _exact, capture_rng_state, restore_rng_state
+from source.TrainingConfig import collect_runtime_provenance
+from source.TrainingEngine import (
     ClassificationAggregator, ClassificationMetrics, LossAggregator, LossResult, LossSpec,
     _check_delivered_batch, compute_batch_loss,
 )
-from Source.TrainingLoaders import CacheActivity, _integer
-from Source.TrainingRun import _with_cleanup
+from source.TrainingLoaders import CacheActivity, _integer
+from source.TrainingRun import _with_cleanup
 
 
 @dataclass(frozen=True)

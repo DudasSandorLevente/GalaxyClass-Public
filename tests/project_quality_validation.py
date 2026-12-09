@@ -7,11 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from Source.DataHandler import DataHandler
-from Source.DatasetQuality import (
+from source.DataHandler import DataHandler
+from source.DatasetQuality import (
     ExclusionRecord, filter_quality_splits, validate_exclusion_records, validate_quality_splits,
 )
-from Source.DatasetSplits import load_dataset_splits
+from source.DatasetSplits import load_dataset_splits
 
 
 def test_production_quality_references():

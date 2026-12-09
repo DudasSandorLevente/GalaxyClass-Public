@@ -12,11 +12,11 @@ import numpy as np
 import pytest
 import torch
 
-from Source import TrainingCheckpoint as checkpoint, TrainingConfig as config, TrainingEngine as engine
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingData import open_training_data
-from Source.TrainingDecisions import initial_decision, update_decision
-from Source.TrainingLoaders import EpochPass, make_training_loaders
+from source import TrainingCheckpoint as checkpoint, TrainingConfig as config, TrainingEngine as engine
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingData import open_training_data
+from source.TrainingDecisions import initial_decision, update_decision
+from source.TrainingLoaders import EpochPass, make_training_loaders
 from test_training_config import clean_git, make_config, monitoring_inputs, reference
 from test_training_engine_integration import inventory, seeded_cpu
 from test_training_engine_observer import assert_rng, rng_snapshot

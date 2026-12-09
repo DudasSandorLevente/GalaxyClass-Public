@@ -29,6 +29,36 @@ UNCHANGED_ALGORITHM_FILES = (
 )
 
 
+# Exact 60504 file contents after only the reviewed import spelling changes.
+# Compare LF/CRLF representations consistently with the historical checkout audit.
+APPROVED_ALGORITHM_SHA256 = {
+    "FeatureExtraction.py": (
+        "418cc23ad48a7815d2c68f19f2cabbeeaefe4d744acfacf4c19b9d082bfda5ac",
+        "3c31898f88dca7e7c5018d7dff75652494633ac9a4a2a3e662f3036d24d54aea",
+    ),
+    "GraphDataset.py": (
+        "f669d80d8729cf0197059349e08b34121f2b8b7e2d0c99203db5249359857d3d",
+        "f669d80d8729cf0197059349e08b34121f2b8b7e2d0c99203db5249359857d3d",
+    ),
+    "GraphProcessing.py": (
+        "57202fdd0aaa3be89693b499f1c25b756c36a370134528f2ce79e939dc33da9c",
+        "57202fdd0aaa3be89693b499f1c25b756c36a370134528f2ce79e939dc33da9c",
+    ),
+    "ImageProcess.py": (
+        "3056572839348c82139d0e4940be0004c54242c13785bd82e95af289511ef0fb",
+        "3056572839348c82139d0e4940be0004c54242c13785bd82e95af289511ef0fb",
+    ),
+    "NeuralGas.py": (
+        "d6e902bd7be6891d46812d7266d46da19d435549755a421e3a3b3e057f167f3b",
+        "d0423e5cc4c798f337ccd3d80292c08dc7bab025fb3c9169dca2a935cbfd7165",
+    ),
+    "GalaxyGraphBuilder.py": (
+        "eefb7476c0f3d6e71ca8460348fac143437604662d9fbc44c3051c6d9c9c730c",
+        "e5abdce2dc02c16ef5e7febab9d672b323571adde26f4e0f3a1b16f3809f51f0",
+    ),
+}
+
+
 @dataclass(frozen=True)
 class References:
     historical_manifest: str
@@ -61,14 +91,18 @@ def _historical_sources(root, manifest):
         if not any(hashlib.sha256(data).hexdigest() == manifest["source_files"][name]
                    for data in variants):
             raise ValueError(f"Historical source digest mismatch: {name}")
-    revisions = {name: HISTORICAL_REVISION for name in UNCHANGED_ALGORITHM_FILES}
-    revisions["Source/GalaxyGraphBuilder.py"] = APPROVED_BUILDER_REVISION
-    for name, revision in revisions.items():
-        expected = _git(root, "show", f"{revision}:{name}")
-        path = root / name
-        if (entry_type(path) != "file"
-                or path.read_bytes().replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n")):
-            raise ValueError(f"Graph algorithm is outside the approved compatibility rule: {name}")
+    for name, (historical_digest, active_digest) in APPROVED_ALGORITHM_SHA256.items():
+        revision = APPROVED_BUILDER_REVISION if name == "GalaxyGraphBuilder.py" else HISTORICAL_REVISION
+        historical = _git(root, "show", f"{revision}:Source/{name}")
+        if hashlib.sha256(historical.replace(b"\r\n", b"\n")).hexdigest() != historical_digest:
+            raise ValueError(f"Unverified approved historical algorithm: Source/{name}")
+        path = root / "source" / name
+        if entry_type(path) != "file":
+            raise ValueError(f"Missing approved active algorithm source: source/{name}")
+        raw = path.read_bytes()
+        lf = raw.replace(b"\r\n", b"\n")
+        if raw not in (lf, lf.replace(b"\n", b"\r\n")) or hashlib.sha256(lf).hexdigest() != active_digest:
+            raise ValueError(f"Graph algorithm is outside the approved compatibility rule: source/{name}")
 
 
 def _trusted_json(path, digest):
@@ -121,9 +155,9 @@ def _historical_inventory(settings, configs, records):
 @contextmanager
 def checked_migration(settings, target_settings, quality, references):
     """Yield verified inputs and independently computed V2 configs without publishing files."""
-    from Source.GalaxyGraphBuilder import create_cache_fingerprint
-    from Source.GraphCache import validate_sha256
-    from Source.QualityArtifacts import load_quality_artifacts
+    from source.GalaxyGraphBuilder import create_cache_fingerprint
+    from source.GraphCache import validate_sha256
+    from source.QualityArtifacts import load_quality_artifacts
 
     for name, digest in vars(references).items():
         if validate_sha256(digest, name) != digest:
@@ -131,7 +165,7 @@ def checked_migration(settings, target_settings, quality, references):
     _check_paths(settings, target_settings.cache, quality)
     resources(target_settings)
     manifest = _trusted_json(settings.runs / "manifest.json", references.historical_manifest)
-    validate_manifest(settings, manifest)
+    validate_manifest(settings, manifest, historical_source_keys=True)
     _historical_sources(settings.root, manifest)
     ledger = _trusted_json(settings.runs / "batches.json", references.historical_ledger)
     expected = {"schema_version": 1, "manifest_sha256": references.historical_manifest}
@@ -196,8 +230,8 @@ def prepare_migrated_batch(source_directory, record, source_config, target_confi
     """Return verified serialized batch bytes, changing only metadata."""
     import torch
 
-    from Source.GraphCache import batch_path
-    from Source.GraphDiagnostics import failure_context
+    from source.GraphCache import batch_path
+    from source.GraphDiagnostics import failure_context
 
     batch_id = record["batch_id"]
     path = batch_path(source_directory, batch_id)

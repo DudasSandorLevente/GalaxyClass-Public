@@ -10,20 +10,20 @@ from pathlib import Path
 import torch
 
 from scripts.graph_cache_integrity import read_snapshot
-from Source.EvaluationCompatibility import (
+from source.EvaluationCompatibility import (
     EvaluationCompatibility, _check_import_origins, check_evaluation_compatibility,
 )
-from Source.EvaluationData import EvaluationDataContext, EvaluationDataSpec, open_evaluation_data
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingCheckpoint import _exact, _model_contract
-from Source.TrainingCommit import (
+from source.EvaluationData import EvaluationDataContext, EvaluationDataSpec, open_evaluation_data
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingCheckpoint import _exact, _model_contract
+from source.TrainingCommit import (
     CommittedHead, FileReference, _check_head, _file_id, _load_checkpoint, _read_head,
     _reference, _settings, validate_commit_chain,
 )
-from Source.TrainingConfig import DataIdentity, _digest, _encode, encode_resolved_run_config, encode_run_manifest
-from Source.TrainingEngine import _named_model_state, make_adam
-from Source.TrainingResume import _check_artifacts
-from Source.TrainingRunStore import _check_path, _read_status, _status_bytes, lock_run
+from source.TrainingConfig import DataIdentity, _digest, _encode, encode_resolved_run_config, encode_run_manifest
+from source.TrainingEngine import _named_model_state, make_adam
+from source.TrainingResume import _check_artifacts
+from source.TrainingRunStore import _check_path, _read_status, _status_bytes, lock_run
 
 
 @dataclass(frozen=True)

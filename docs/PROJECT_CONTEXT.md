@@ -10,23 +10,23 @@ Galaxisok osztályozása képi morfológia és csillagászati metaadatok alapjá
 
 A helyi környezet Windows AMD64, PowerShell és CPython 3.13.7 alapú `.venv`. A közvetlen függőségek és a teljes verziópillanatkép verziókövetett. A PyTorch CPU-wheel eredeti forrása és a teljes tiszta újratelepítés igazolása nyitott. [Környezet-helyreállítás](ENVIRONMENT_SETUP.md)
 
-- `Visualization.ipynb`: 11 cellás használati és vizualizációs bemutató az aktuális Source API-kkal. A projekt `.venv` kerneléből a Run All öt train képet jelenít meg, egy Neural Gas gráfot épít, majd ugyanazzal a gráffal modell-forwardot futtat. A kétmintás, ideiglenes V2 bemutató alapértelmezetten kikapcsolt. A korábbi 60 cella a `1182cf1` commitból érhető el. Az automatizált regressziók elsődleges helye a `tests/`.
-- `Source/DataHandler.py`: HDF5-betöltés, sorrendtartó `selectByIndices()`, valamint a címkék és a nyers metaadatok képolvasás nélküli lekérése.
-- `Source/DatasetSplits.py`: rétegzett háromutas felosztás és a hat tömböt tartalmazó NPZ ellenőrzött mentése és betöltése.
-- `Source/MetadataPreprocessing.py`: train-alapú imputálás és standardizálás, transzformáció, valamint a joblib artefaktum ellenőrzött mentése és betöltése.
-- `Source/DatasetQuality.py`: a konstans RGB-képek szabálya, kizárási rekordok és az eredeti indextérben maradó származtatott splitek validálása.
-- `Source/QualityArtifacts.py`: aktív train sorokra illesztett előfeldolgozó és verziózott quality artefaktumok ellenőrzött publikálása és betöltése.
-- `Source/GraphDiagnostics.py`: strukturált gráfépítési és batchkontextus az eredeti kivétel megőrzésével.
-- `Source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
-- `Source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
-- `Source/FeatureExtraction.py`: Neural Gas-paraméterek, jellemzővektorok és CSV-export.
-- `Source/GraphProcessing.py`: izolált csúcsok eltávolítása.
-- `Source/GraphDataset.py`: Neural Gas-gráf konverziója címkézett PyG `Data` objektummá.
-- `Source/GalaxyGraphBuilder.py`: PyG gráfok, datasetek és batch-alapú cache előállítása és betöltése.
-- `Source/GraphCache.py`: közös V2 konfiguráció- és batch-validáció a cache építője, teljes betöltője és lazy betöltője számára.
-- `Source/GalaxyGNN.py`: GNN és MLP osztályozó.
-- `Source/CachedGalaxyDataset.py`: fájlonkénti lazy betöltés, LRU cache és számlálók.
-- `Source/BatchAwareSampler.py`: reprodukálható, cache-batch szerinti mintavételezés PyG DataLoaderhez.
+- `Visualization.ipynb`: 11 cellás használati és vizualizációs bemutató az aktuális source API-kkal. A projekt `.venv` kerneléből a Run All öt train képet jelenít meg, egy Neural Gas gráfot épít, majd ugyanazzal a gráffal modell-forwardot futtat. A kétmintás, ideiglenes V2 bemutató alapértelmezetten kikapcsolt. A korábbi 60 cella a `1182cf1` commitból érhető el. Az automatizált regressziók elsődleges helye a `tests/`.
+- `source/DataHandler.py`: HDF5-betöltés, sorrendtartó `selectByIndices()`, valamint a címkék és a nyers metaadatok képolvasás nélküli lekérése.
+- `source/DatasetSplits.py`: rétegzett háromutas felosztás és a hat tömböt tartalmazó NPZ ellenőrzött mentése és betöltése.
+- `source/MetadataPreprocessing.py`: train-alapú imputálás és standardizálás, transzformáció, valamint a joblib artefaktum ellenőrzött mentése és betöltése.
+- `source/DatasetQuality.py`: a konstans RGB-képek szabálya, kizárási rekordok és az eredeti indextérben maradó származtatott splitek validálása.
+- `source/QualityArtifacts.py`: aktív train sorokra illesztett előfeldolgozó és verziózott quality artefaktumok ellenőrzött publikálása és betöltése.
+- `source/GraphDiagnostics.py`: strukturált gráfépítési és batchkontextus az eredeti kivétel megőrzésével.
+- `source/ImageProcess.py`: kép-előfeldolgozás, CLAHE és pontmintavétel.
+- `source/NeuralGas.py`: Neural Gas tanulás és vizualizáció, lokális sűrűség és kapcsolaterősség számítása.
+- `source/FeatureExtraction.py`: Neural Gas-paraméterek, jellemzővektorok és CSV-export.
+- `source/GraphProcessing.py`: izolált csúcsok eltávolítása.
+- `source/GraphDataset.py`: Neural Gas-gráf konverziója címkézett PyG `Data` objektummá.
+- `source/GalaxyGraphBuilder.py`: PyG gráfok, datasetek és batch-alapú cache előállítása és betöltése.
+- `source/GraphCache.py`: közös V2 konfiguráció- és batch-validáció a cache építője, teljes betöltője és lazy betöltője számára.
+- `source/GalaxyGNN.py`: GNN és MLP osztályozó.
+- `source/CachedGalaxyDataset.py`: fájlonkénti lazy betöltés, LRU cache és számlálók.
+- `source/BatchAwareSampler.py`: reprodukálható, cache-batch szerinti mintavételezés PyG DataLoaderhez.
 
 ## Képi és gráfreprezentáció
 

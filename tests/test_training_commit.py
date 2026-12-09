@@ -12,10 +12,10 @@ import threading
 import pytest
 import torch
 
-from Source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
-from Source import TrainingEngine as engine, TrainingMetrics as metrics
-from Source.TrainingDecisions import update_decision
-from Source.TrainingRunStore import create_run, lock_run
+from source import TrainingCheckpoint as checkpoint, TrainingCommit as commit, TrainingConfig as config
+from source import TrainingEngine as engine, TrainingMetrics as metrics
+from source.TrainingDecisions import update_decision
+from source.TrainingRunStore import create_run, lock_run
 from test_training_checkpoint import capture, codecs, initial, setup, targets
 from test_training_config import clean_git, monitoring_inputs, reference
 from test_training_engine_integration import inventory
@@ -88,7 +88,7 @@ def test_chain_best_multiple_attempts_and_exports(setup, clean_git, tmp_path, re
         writer.finish("INTERRUPTED")
 
     # Controlled second-attempt fixture. Recovery/ownership remains outside this API.
-    from Source import TrainingRunStore as store
+    from source import TrainingRunStore as store
     with lock_run(root.parent, root.name, repo_root=repo) as writer:
         status = store._read_status(writer.definition.layout)
         updated = replace(status, state="RUNNING", attempt_id="attempt-2", pid=os.getpid())
@@ -379,10 +379,10 @@ from pathlib import Path
 import sys
 from dataclasses import asdict
 
-from Source import TrainingCheckpoint as checkpoint, TrainingCommit as commit
-from Source import TrainingConfig as config, TrainingEngine as engine, TrainingMetrics as metrics
-from Source.GalaxyGNN import GalaxyGNN
-from Source.TrainingRunStore import create_run, lock_run
+from source import TrainingCheckpoint as checkpoint, TrainingCommit as commit
+from source import TrainingConfig as config, TrainingEngine as engine, TrainingMetrics as metrics
+from source.GalaxyGNN import GalaxyGNN
+from source.TrainingRunStore import create_run, lock_run
 
 folder, repo = map(Path, sys.argv[1:3])
 mode, phase = sys.argv[3:]
