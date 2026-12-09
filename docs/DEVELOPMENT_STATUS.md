@@ -1464,3 +1464,13 @@ Az izolált legacy restore forrásrevíziója az eredeti run manifestben rögzí
 A 305 történeti és 711 quality batch fizikai leltára, a 609 runfájl statadatai, a hat történeti algoritmus-hashpár, a produkciós referencia és a 604 held-out riport egyezett. A hat run-zár és két cache-zár újra megszerezhető volt. A regresszió és a restore nem olvasott produkciós test gráfpayloadot, és nem indított produkciós tanítást vagy új held-out inference-t. A Windows ellenőrzést egzakt névalakú statikus ellenőrzés egészítette ki. Tényleges Linux-futtatás és teljes másik gépes környezet-helyreállítás nem történt.
 
 A 60505B és a korábbi BLOCKED bizonyítékok megmaradtak. A 60506 naplói, a teljes regresszió, az izolált restore és a megőrzési ellenőrzés a `.venv/PRIVATE_EVIDENCE` könyvtárban találhatók. A 605 mérföldkő lezárult. A következő tervezett lépés a 606, a `Save/` törlése és az elavult aktív hivatkozások eltávolítása.
+
+## 606. lépés – A legacy Save könyvtár eltávolítása
+
+A felhasználó jóváhagyásával a közvetlen `PROJECT_ROOT\Save` könyvtár végleg megszűnt. Az öt ignorált CSV összesen 47 449 130 bájt logikai méretű volt. Alkönyvtár és követett fájl nem volt. A törlés előtt az egzakt útvonal, a fizikai azonosság, a folyamatállapot és a Windows DELETE hozzáférés ellenőrzése sikerült. Archívum, mentés és helyettesítő könyvtár nem készült.
+
+A `DataPreparation.ipynb` két elavult, kikommentelt exportpéldája és a hozzájuk tartozó `Save/*.csv` ignore szabály megszűnt. A notebook végrehajtható kódja és mentett kimenetei változatlanok. A `Save` evaluator-kimenetként továbbra is védett, a negatív kontroll és a történeti hivatkozások megmaradtak. A szűkített tesztkör az útvonal- és publikációs védelmet, a `Save` negatív kontrollját, a konfigurációs defaultokat és az önálló evaluator CLI helpjét ellenőrizte. Eredménye 21 PASS, tényleges exit 0. A 60506 teljes regressziója változatlanul a lezárt forrásállapot bizonyítéka.
+
+Az aktív könyvtárak neve `source/`, `galaxy/`, `cache/` és `runs/`. A három produkciós adatgyökér 1649 fájlja, 67 alkönyvtára és 2 905 075 009 bájtja fizikai azonosság, méret és mtime alapján egyezett. A külső `Evaluations/` fizikai leltára, a produkciós referencia és a 604 riport SHA-256 értéke egyezett. A tudományos algoritmusok, a Git-történet és a történeti provenance változatlanok.
+
+A 606 bizonyítékai a `.venv/evidence-606-dd7c0e27c9e84704919552317815dbeb` könyvtárban találhatók. A 606 lezárult. A következő tervezett mérföldkő a 607, a publikus GitHub repository előkészítése.

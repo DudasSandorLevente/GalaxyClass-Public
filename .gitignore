@@ -19,9 +19,6 @@ env/
 # Temporary files
 *.tmp
 
-# Generated training and test data
-Save/*.csv
-
 .pytest_cache/
 
 # Generated GalaxyClass artifacts
