@@ -16,7 +16,7 @@ from source.DatasetSplits import load_dataset_splits
 
 def test_production_quality_references():
     root = Path(__file__).resolve().parents[1]
-    cache = root / "Cache"
+    cache = root / "cache"
     split_bytes = (cache / "splits/dataset_splits.npz").read_bytes()
     assert hashlib.sha256(split_bytes).hexdigest() == (
         "bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375"
@@ -27,7 +27,7 @@ def test_production_quality_references():
         ExclusionRecord(11492, "train", 11863, 6, (32, 32, 32)),
         ExclusionRecord(15422, "validation", 1079, 8, (32, 32, 32)),
     )
-    with DataHandler(root / "Galaxy") as handler:
+    with DataHandler(root / "galaxy") as handler:
         assert handler.size == 17736
         labels = handler.get_labels()
         records = validate_exclusion_records(

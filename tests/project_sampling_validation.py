@@ -19,7 +19,7 @@ from test_robust_sampling import assert_same_graphs, baseline_builder
 
 def test_production_sampling_compatibility(monkeypatch, baseline_builder):
     root = Path(__file__).resolve().parents[1]
-    data = (root / "Cache/splits/dataset_splits.npz").read_bytes()
+    data = (root / "cache/splits/dataset_splits.npz").read_bytes()
     assert hashlib.sha256(data).hexdigest() == "bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375"
     splits = load_dataset_splits(BytesIO(data), dataset_size=17736)
     ids = splits["train_indices"][7625:7650]
@@ -28,7 +28,7 @@ def test_production_sampling_compatibility(monkeypatch, baseline_builder):
         8680, 6291, 11189, 16328, 16524, 750, 2591, 1681, 7939, 4743,
         3035, 1007, 1824, 14430, 17670,
     ]
-    with DataHandler(root / "Galaxy") as handler:
+    with DataHandler(root / "galaxy") as handler:
         active = ids != 12659
         images, labels, *_ = handler.selectByIndices(ids[active])
         rejected, rejected_labels, *_ = handler.selectByIndices([12659, 11492, 15422])

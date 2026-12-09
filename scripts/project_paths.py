@@ -3,6 +3,6 @@
 from pathlib import Path
 
 
-GALAXY = Path("Galaxy")
-CACHE = Path("Cache")
-RUNS = Path("Runs")
+GALAXY = Path("galaxy")
+CACHE = Path("cache")
+RUNS = Path("runs")

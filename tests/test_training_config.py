@@ -25,8 +25,8 @@ def make_config(root, spec=None, *, policy="unweighted"):
     data = config.DataConfig(
         str(root if spec is None else spec.root),
         str(root / "synthetic.json" if spec is None else spec.references),
-        str(root / "Cache/graphs_v2_quality_v1" if spec is None else spec.root / spec.cache_dir),
-        str(root / "Cache/splits/quality_v1" if spec is None else spec.root / spec.quality_dir),
+        str(root / "cache/graphs_v2_quality_v1" if spec is None else spec.root / spec.cache_dir),
+        str(root / "cache/splits/quality_v1" if spec is None else spec.root / spec.quality_dir),
         False,
     )
     return config.RunConfig(

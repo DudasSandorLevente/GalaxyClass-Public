@@ -18,7 +18,7 @@ from source.MetadataPreprocessing import load_metadata_preprocessing
 
 def test_production_quality_metadata():
     root = Path(__file__).resolve().parents[1]
-    cache = root / "Cache"
+    cache = root / "cache"
     canonical = cache / "splits"
     split = (canonical / "dataset_splits.npz").read_bytes()
     joblib = (canonical / "metadata_preprocessing.joblib").read_bytes()
@@ -31,7 +31,7 @@ def test_production_quality_metadata():
         ExclusionRecord(11492, "train", 11863, 6, (32, 32, 32)),
         ExclusionRecord(15422, "validation", 1079, 8, (32, 32, 32)),
     )
-    with DataHandler(root / "Galaxy") as handler:
+    with DataHandler(root / "galaxy") as handler:
         assert handler.size == 17736
         labels = handler.get_labels()
         records = validate_exclusion_records(

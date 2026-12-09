@@ -35,7 +35,7 @@ def migration_project(tmp_path, migration_git_template):
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(repository / "source" / Path(name).name, target)
     shutil.copytree(migration_git_template, tmp_path / ".git")
-    galaxy = tmp_path / "Galaxy"
+    galaxy = tmp_path / "galaxy"
     galaxy.mkdir()
     source = galaxy / "Galaxy10_DECals.h5"
     raw = np.arange(32, dtype=np.float32).reshape(8, 4)
@@ -46,7 +46,7 @@ def migration_project(tmp_path, migration_git_template):
         file["images"], file["ans"] = images, np.arange(8)
         for column, field in enumerate(("ra", "dec", "pxscale", "redshift")):
             file[field] = raw[:, column]
-    canonical = tmp_path / "Cache/splits"
+    canonical = tmp_path / "cache/splits"
     canonical.mkdir(parents=True)
     pre = fit_metadata_preprocessing(raw[[0, 7, 2, 3]])
     splits = {}
@@ -98,7 +98,7 @@ def migration_project(tmp_path, migration_git_template):
 
 
 def _target(settings):
-    return command.Target(settings.root / "Cache/graphs_v2_quality_v1", 0, 0)
+    return command.Target(settings.root / "cache/graphs_v2_quality_v1", 0, 0)
 
 
 def test_migration_fixture_owns_historical_git_objects(migration_project, migration_git_template):
@@ -156,7 +156,7 @@ def test_preflight_rejects_mismatched_inputs(migration_project, field, message):
     settings, quality, refs = migration_project
     target = _target(settings)
     if field == "hdf5":
-        with (settings.root / "Galaxy/Galaxy10_DECals.h5").open("ab") as file:
+        with (settings.root / "galaxy/Galaxy10_DECals.h5").open("ab") as file:
             file.write(b"changed")
     elif field == "overlap":
         target = replace(target, cache=settings.cache)
@@ -536,6 +536,8 @@ def test_isolated_git_cli_migration_build_and_resume(migration_project):
                               text=True, timeout=60).stdout.strip()
 
     git("reset", "--mixed", migration.APPROVED_BUILDER_REVISION)
+    # Clear the historical spelling before staging the active source tree on Windows.
+    git("rm", "-r", "--cached", "--", "Source")
     for name in ("source", "scripts"):
         for source in (repository / name).glob("*.py"):
             destination = root / name / source.name

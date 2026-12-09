@@ -44,7 +44,7 @@ from test_validate_graph_cache import reference
 def monitoring_inputs(tmp_path, reference, request):
     """Expand the authenticated fixture to get unequal train-derived target weights."""
     root = tmp_path / "input"
-    source = root / "Galaxy/Galaxy10_DECals.h5"
+    source = root / "galaxy/Galaxy10_DECals.h5"
     source.parent.mkdir(parents=True)
     labels = np.array([0, 0, 0, 1, 1, 0, 0, 1, 1, 2, 3], dtype=np.int64)
     variant = getattr(request, "param", False)
@@ -69,7 +69,7 @@ def monitoring_inputs(tmp_path, reference, request):
         for column, field in enumerate(("ra", "dec", "pxscale", "redshift")):
             file[field] = raw[:, column]
 
-    canonical = root / "Cache/splits"
+    canonical = root / "cache/splits"
     canonical.mkdir(parents=True)
     groups = {"train": train_indices, "val": np.arange(6, 9), "test": np.arange(9, test_stop)}
     preprocessing = fit_metadata_preprocessing(raw[groups["train"]])
@@ -139,7 +139,7 @@ def monitoring_inputs(tmp_path, reference, request):
     cache_ref.update(graphs=graph_count, batches=batch_count, batch_size=2)
     cache_ref["origins"]["generated"].update(graphs=graph_count, batches=batch_count)
     cache_ref["origins"]["migrated"].update(graphs=0, batches=0)
-    target = root / "Cache/graphs_v2_quality_v1"
+    target = root / "cache/graphs_v2_quality_v1"
     runs = target / "_runs"
     runs.mkdir(parents=True)
     (runs / "writer.lock").touch()

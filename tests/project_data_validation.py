@@ -13,7 +13,7 @@ from source.MetadataPreprocessing import load_metadata_preprocessing, transform_
 
 def test_canonical_artifacts():
     root = Path(__file__).resolve().parents[1]
-    directory = root / "Cache" / "splits"
+    directory = root / "cache" / "splits"
     expected = {
         "dataset_splits.npz": "bb5659dca33e18281273e19cf022a4434d155458d281aa1fd5c9a9de7c44c375",
         "metadata_preprocessing.joblib": "d6e1ae4e4c2f4bd792b6500571f831f0a460734f94b387cc503c8212937935bd",
@@ -24,7 +24,7 @@ def test_canonical_artifacts():
         assert hashlib.sha256(contents[name]).hexdigest() == digest, name
     splits = load_dataset_splits(io.BytesIO(contents["dataset_splits.npz"]), dataset_size=17736)
     preprocessing = load_metadata_preprocessing(io.BytesIO(contents["metadata_preprocessing.joblib"]))
-    with DataHandler(root / "Galaxy") as handler:
+    with DataHandler(root / "galaxy") as handler:
         assert handler.size == 17736
         metadata = handler.get_raw_metadata()
     for split, count in (("train", 12415), ("val", 2660), ("test", 2661)):

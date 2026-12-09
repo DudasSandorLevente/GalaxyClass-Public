@@ -173,7 +173,7 @@ def test_full_hash_and_same_size_corruption(training):
 ])
 def test_untrusted_artifacts_rejected_before_joblib(training, monkeypatch, key, filename, message):
     spec, paths, _, _ = training
-    directory = {"canonical": paths.root / "Cache/splits", "quality": paths.quality_dir,
+    directory = {"canonical": paths.root / "cache/splits", "quality": paths.quality_dir,
                  "admin": paths.cache_dir / "_runs"}[key]
     with (directory / filename).open("ab") as stream:
         stream.write(b"altered")
@@ -184,7 +184,7 @@ def test_untrusted_artifacts_rejected_before_joblib(training, monkeypatch, key, 
 @pytest.mark.parametrize("case", ["missing", "hash", "class"])
 def test_source_contract(training, case):
     spec, paths, ref, _ = training
-    source = paths.root / "Galaxy/Galaxy10_DECals.h5"
+    source = paths.root / "galaxy/Galaxy10_DECals.h5"
     if case == "missing":
         source.unlink()
         _reject(spec, "Unexpected path type")
@@ -306,7 +306,7 @@ def test_path_alias_and_overlap(training):
     spec, paths, _, _ = training
     _reject(replace(spec, cache_dir=paths.cache_dir / ".." / paths.cache_dir.name), "Unsafe path")
     _reject(replace(spec, cache_dir=paths.quality_dir), "Overlapping artifact directories")
-    _reject(replace(spec, cache_dir=paths.root / "Cache/splits"), "Overlapping artifact directories")
+    _reject(replace(spec, cache_dir=paths.root / "cache/splits"), "Overlapping artifact directories")
 
 
 def test_lock_conflict_stops_preflight(training, monkeypatch):

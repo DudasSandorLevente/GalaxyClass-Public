@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows writer lock")
 @pytest.fixture
 def run(resolved, clean_git):
     repo, _ = clean_git
-    proposal = replace(resolved, output=config.OutputConfig(str(repo / "Runs")))
+    proposal = replace(resolved, output=config.OutputConfig(str(repo / "runs")))
     manifest = config.build_run_manifest(proposal, repo_root=repo)
     return proposal, manifest, repo
 
@@ -89,7 +89,7 @@ def test_unsafe_run_and_attempt_ids(run, name):
             writer.start(name)
 
 
-@pytest.mark.parametrize("name", ["source/runs", "cAcHe/runs", "Galaxy", "docs", ".git", "tests", "scripts"])
+@pytest.mark.parametrize("name", ["source/runs", "cAcHe/runs", "galaxy", "docs", ".git", "tests", "scripts"])
 def test_repository_overlap(run, name):
     proposal = replace(run[0], output=config.OutputConfig(str(run[2] / name)))
     manifest = replace(run[1], resolved_config_sha256=config.resolved_config_sha256(proposal))
@@ -101,7 +101,7 @@ def test_repository_overlap(run, name):
 @pytest.mark.parametrize("field", ["root", "cache_dir", "quality_dir", "references", "cache_sibling"])
 def test_data_overlap(run, field):
     data = run[0].data_identity.locations
-    destination = str(Path(data.root) / "Cache/other") if field == "cache_sibling" else getattr(data, field)
+    destination = str(Path(data.root) / "cache/other") if field == "cache_sibling" else getattr(data, field)
     proposal = replace(run[0], output=config.OutputConfig(destination))
     manifest = run[1]
     if field in ("root", "cache_sibling"):

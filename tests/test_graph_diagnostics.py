@@ -103,9 +103,9 @@ def diagnostic_checkout(tmp_path):
     root = Path(__file__).resolve().parents[1]
     for area in ("source", "scripts"):
         shutil.copytree(root / area, tmp_path / area, ignore=shutil.ignore_patterns("__pycache__"))
-    galaxy = tmp_path / "Galaxy"
+    galaxy = tmp_path / "galaxy"
     galaxy.mkdir()
-    assets = tmp_path / "Cache" / "splits"
+    assets = tmp_path / "cache" / "splits"
     assets.mkdir(parents=True)
     raw = np.arange(36, dtype=np.float32).reshape(9, 4)
     with h5py.File(galaxy / "Galaxy10_DECals.h5", "w") as file:
@@ -148,9 +148,9 @@ from scripts import build_graph_cache as cli, graph_cache_integrity as integrity
 
 case = sys.argv[1]
 root = Path.cwd()
-assets = root / "Cache/splits"
+assets = root / "cache/splits"
 settings = cli.Settings(root, {p.name: integrity.sha256(p) for p in assets.iterdir()},
-                        integrity.sha256(root / "Galaxy/Galaxy10_DECals.h5"),
+                        integrity.sha256(root / "galaxy/Galaxy10_DECals.h5"),
                         dict(train=5, validation=2, test=2),
                         {**cli.GRAPH_PARAMS, "neuron_count": 8}, 2, 0, 0)
 cli.Settings = lambda _: settings
@@ -284,7 +284,7 @@ raise SystemExit(result)
 @pytest.mark.skipif(sys.platform != "win32", reason="CLI uses the Windows writer lock")
 def test_cli_subprocess_diagnostics(diagnostic_checkout, case, stage, state):
     root = diagnostic_checkout
-    runs = root / "Cache/graphs_v2/_runs"
+    runs = root / "cache/graphs_v2/_runs"
     if case == "lock":
         runs.mkdir(parents=True)
     result = subprocess.run([sys.executable, "-B", "-c", _CHILD, case],

@@ -11,14 +11,14 @@ from scripts import build_graph_cache, graph_cache_migration, project_paths, val
 from scripts.evaluate_galaxy_gnn import _parser
 
 
-@pytest.fixture(params=[False, True], ids=["current", "lowercase"])
+@pytest.fixture(params=[False, True], ids=["current", "legacy_spelling"])
 def layout(request, tmp_path, monkeypatch):
     root = tmp_path / "project"
     root.mkdir()
     if request.param:
-        # Exercise only the next checkout's explicit constants. There is no runtime fallback.
+        # Exercise only the former checkout's explicit constants. There is no runtime fallback.
         for name in ("GALAXY", "CACHE", "RUNS"):
-            monkeypatch.setattr(project_paths, name, Path(name.lower()))
+            monkeypatch.setattr(project_paths, name, Path(name.title()))
     for relative in (
         project_paths.GALAXY, project_paths.CACHE / "splits/quality_v1",
         project_paths.CACHE / "graphs_v2_quality_v1", "custom/cache",

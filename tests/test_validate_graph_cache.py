@@ -115,16 +115,16 @@ def test_paths(tmp_path, monkeypatch):
     root = tmp_path / "project"
     root.mkdir()
     (root / "reference.json").touch()
-    cache = root / "Cache/graphs_v2_quality_v1"
+    cache = root / "cache/graphs_v2_quality_v1"
     cache.mkdir(parents=True)
-    (root / "Cache/splits/quality_v1").mkdir(parents=True)
+    (root / "cache/splits/quality_v1").mkdir(parents=True)
     args = ["--root", "project", "--references", str(root / "reference.json")]
     report = root / "report.json"
     paths = validator.resolve_paths(validator.parse_arguments([*args, "--report-file", "report.json"]))
     assert paths.root == root and paths.cache_dir == cache and paths.report_file == report
     assert not report.exists()
-    for path in ("Cache/splits/out.json", "Cache/graphs_v2_quality_v1/out.json", "reference.json",
-                 "absent/out.json", "Cache/../report.json"):
+    for path in ("cache/splits/out.json", "cache/graphs_v2_quality_v1/out.json", "reference.json",
+                 "absent/out.json", "cache/../report.json"):
         with pytest.raises(ValueError):
             validator.resolve_paths(validator.parse_arguments([*args, "--report-file", path]))
 
@@ -225,8 +225,8 @@ def synthetic_inputs(migration_project, reference):
     from source.QualityArtifacts import load_quality_artifacts
 
     settings, quality, old = migration_project
-    canonical = settings.root / "Cache/splits"
-    target = settings.root / "Cache/graphs_v2_quality_v1/_runs"
+    canonical = settings.root / "cache/splits"
+    target = settings.root / "cache/graphs_v2_quality_v1/_runs"
     target.mkdir(parents=True)
     settings.runs.joinpath("writer.lock").touch()
     target.joinpath("writer.lock").touch()
@@ -238,11 +238,11 @@ def synthetic_inputs(migration_project, reference):
     ])
     paths = validator.resolve_paths(args)
     canonical_ref = {"hdf5": settings.source_hash, **settings.artifact_hashes}
-    with DataHandler(settings.root / "Galaxy") as handler:
+    with DataHandler(settings.root / "galaxy") as handler:
         arrays, _, _ = load_quality_artifacts(quality, handler, canonical, canonical_sha256=canonical_ref,
                                                manifest_sha256=old.quality_manifest)
     reference["canonical"].update(
-        graphs=8, hdf5_size_bytes=(settings.root / "Galaxy/Galaxy10_DECals.h5").stat().st_size,
+        graphs=8, hdf5_size_bytes=(settings.root / "galaxy/Galaxy10_DECals.h5").stat().st_size,
         hdf5_sha256=settings.source_hash, split_sha256=settings.artifact_hashes["dataset_splits.npz"],
         preprocessing_sha256=settings.artifact_hashes["metadata_preprocessing.joblib"],
     )

@@ -20,9 +20,9 @@ from source.MetadataPreprocessing import (
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    galaxy = tmp_path / "Galaxy"
+    galaxy = tmp_path / "galaxy"
     galaxy.mkdir()
-    artifacts = tmp_path / "Cache" / "splits"
+    artifacts = tmp_path / "cache" / "splits"
     artifacts.mkdir(parents=True)
     source = galaxy / "Galaxy10_DECals.h5"
     images = np.random.default_rng(160).integers(90, 256, (7, 48, 48, 3), dtype=np.uint8)
@@ -131,7 +131,7 @@ def test_preflight_rejects_bad_inputs(project, failure):
     if failure == "count":
         cfg = replace(cfg, counts={**cfg.counts, "train": 4})
     if failure == "metadata":
-        path = cfg.root / "Cache/splits/dataset_splits.npz"
+        path = cfg.root / "cache/splits/dataset_splits.npz"
         with np.load(path, allow_pickle=False) as saved:
             arrays = dict(saved)
         arrays["train_metadata"][0, 0] += 1

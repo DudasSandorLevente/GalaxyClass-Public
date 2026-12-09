@@ -14,7 +14,7 @@ env/
 .vscode/
 
 # Large dataset
-Galaxy/*.h5
+/galaxy/*.h5
 
 # Temporary files
 *.tmp
@@ -25,6 +25,6 @@ Save/*.csv
 .pytest_cache/
 
 # Generated GalaxyClass artifacts
-/Cache/
-/Runs/
+/cache/
+/runs/
 /Evaluations/
