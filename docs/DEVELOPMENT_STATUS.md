@@ -2,7 +2,7 @@
 
 ## Átadási állapot
 
-Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A [602 kontrollált produkciós tanítási kísérletei](#602-lépés--kontrollált-produkciós-tanítási-kísérletek) lezárultak. A [603 produkciós baseline](#603-lépés--produkciós-galaxygnn-baseline) lezárult. A következő, még el nem kezdett munkacsomag a 604.
+Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A [602 kontrollált produkciós tanítási kísérletei](#602-lépés--kontrollált-produkciós-tanítási-kísérletek) lezárultak. A [603 produkciós baseline](#603-lépés--produkciós-galaxygnn-baseline) lezárult. A [604 független produkciós held-out értékelés](#604-lépés--független-produkciós-held-out-értékelés) lezárult.
 
 ## Komponensek és dokumentált eredmények
 
@@ -1253,7 +1253,71 @@ A felhasználó tényleges fel- és visszatöltés után `PASS: 9 files, 9064906
 
 ### Következő mérföldkő
 
-A 604 független held-out testértékelés még nem indult. A kijelölt modell a 603 baseline epoch 94 best checkpointja, az értékelő a meglévő `scripts/evaluate_galaxy_gnn.py`. A held-out test checkpoint- és hiperparaméter-választásra tilos. A megkezdésig a test gráfbatch-payload megnyitása, deszerializációja, inference, predikció és metrikaszámítás tilos. A korábban jóváhagyott adminisztratív preflight-hatókör érvényes. A részletes protokoll a 60401 tervezési lépésben készül.
+A 603 lezárásakor a 604 független held-out testértékelés még nem indult. A kijelölt modell a 603 baseline epoch 94 best checkpointja, az értékelő a meglévő `scripts/evaluate_galaxy_gnn.py`. A held-out test checkpoint- és hiperparaméter-választásra tilos. A megkezdésig a test gráfbatch-payload megnyitása, deszerializációja, inference, predikció és metrikaszámítás tilos. A korábban jóváhagyott adminisztratív preflight-hatókör érvényes. A részletes protokoll a 60401 tervezési lépésben készül.
+
+## 604. lépés – Független produkciós held-out értékelés
+
+A 60407 dokumentációs lezárásával a 604 teljesült. A következő mérföldkő még nem indult.
+
+| Lépés | Eredmény | Helyi bizonyíték |
+|---|---|---|
+| 60401 | PASS · protokoll és checkpoint befagyasztása | `.venv/PRIVATE_EVIDENCE` |
+| 60402 | PASS · technikai preflight | `.venv/PRIVATE_EVIDENCE` |
+| 60403 | Történeti technikai FAIL · launcher exit 1, nulla natív evaluator-indítás | `.venv/PRIVATE_EVIDENCE` |
+| 60403A | PASS · Windows venv redirector folyamatkapu javítása, 21/21 célzott ellenőrzés | `.venv/PRIVATE_EVIDENCE` |
+| 60403B | PASS · első és egyetlen produkciós held-out értékelés | `.venv/PRIVATE_EVIDENCE/attempt-60403` |
+| 60404 | PASS · független offline eredményaudit | `.venv/PRIVATE_EVIDENCE` |
+| 60405 | PASS · tudományos elemzés | `.venv/PRIVATE_EVIDENCE` |
+| 60406 | PASS · helyi mentés, izolált restore és külső visszatöltés | `.venv/PRIVATE_EVIDENCE` |
+| 60407 | Dokumentációs lezárás és célzott konzisztencia-ellenőrzés | Ez a szakasz |
+
+Az eredeti 9568-as PID pontos azonossága nyitott. A Windows venv redirector önazonosítási mechanizmusa ártalmatlan diagnosztikával reprodukálható volt. A célzott folyamatkapu-javítás megtartotta a független konkurens folyamatok blokkolását. A produkciós értékelési célt a 60403B teljesítette.
+
+### Befagyasztott modell és tudományos eredmény
+
+A `603-baseline-d-seed42` GalaxyGNN 6954 tanítható paraméteres, seed 42, 100 befejezett epoch. A kizárólag validation alapján kiválasztott best checkpoint indexe 94 (nullától), global step 73 720. Train batch 16, train-only balanced osztálysúlyok, Adam 0,001 learning rate, gradient clipping 1,0, scheduler nélkül. A testhalmaz a modell és checkpoint kiválasztása után került az értékelőhöz.
+
+| Független referencia | SHA-256 |
+|---|---|
+| Baseline bemeneti config | `18fed9b6f8c22f20cb94846b032a2319e41982934b63084a3e5b829db08497b1` |
+| Baseline manifest | `6a43eed670a078ee335fb42bf203eefd474971b3d1c76fc3a0c5d268181f8d81` |
+| Baseline HEAD | `ac4552aae0f6e4823ef735f48ec8708e9717be928122c43c3c653acbdbc331c3` |
+| Best checkpoint | `32fb0cdd1ca68045dc79aab9a67869773d51cf0d0b378a83f1ca67a643a7ba3f` |
+| Produkciós referencia | `b00ac5ee646ba1d0881c579012d000b1599404fe4adbd9a208b1f664ec0903fb` |
+
+| Metrika | Validation | Held-out test | Test − validation |
+|---|---:|---:|---:|
+| Macro F1 (elsődleges) | 0.39321821880833324 | 0.38404505496814456 | −0.917316 százalékpont |
+| Accuracy | 0.3956374576908612 | 0.3919579105599399 | −0.367955 százalékpont |
+| Balanced accuracy | 0.40925082240453914 | 0.39419899399712605 | −1.505183 százalékpont |
+| Súlyozatlan cross-entropy | 1.6616238868771167 | 1.647477653591548 | −0.014146233285568632 |
+
+Validationön 2659 mintából 1052 helyes és 1607 hibás, testen 2661 mintából 1043 helyes és 1618 hibás predikció született. A test macro F1 relatív eltérése −2.332843%. A közeli összmetrikák leíró generalizációs eredményt adnak egy seedre és egy rögzített splitre. A validation a checkpointválasztást is szolgálta. A túlilleszkedés mértéke és a különbségek statisztikai szignifikanciája nyitott.
+
+Mind a tíz osztályban volt helyes testpredikció, minden metrikaérvényességi jelző `true`. A 8-as Edge-on without bulge F1-e a legmagasabb (0.630072), a 0-s Disturbed F1-e a legalacsonyabb (0.210526). A 4-es Cigar shaped smooth supportja 50, TP 20, FP 57, FN 30, recall 40%, precision 20/77. A 6 → 5 a leggyakoribb irányított hiba mindkét spliten, validation 81/274 és test 83/275. A train-only class weighting mellett jelentős osztálykülönbségek maradtak.
+
+A train-majority test accuracy 0.14919203, macro F1 0.02596468. Az egyenletes véletlen referencia accuracyje és balanced accuracyje 0.1. A várható confusion matrixból számított macro F1 0.09556919, amely általánosan eltérhet a véletlen macro F1 egzakt várható értékétől. A részletes osztálymetrikákat és tévesztéseket a 60405 `report.md` fájlja tartalmazza. A `figures/` alkönyvtárban mind a 15 vizuálisan ellenőrzött PNG elérhető. A confusion matrix diagramok mindkét tengelyén a [Galaxy10 DECaLS adatgazda](https://github.com/henrysky/Galaxy10#introduction) és az [astroNN](https://astronn.readthedocs.io/en/stable/galaxy10.html#introduction) alapján hitelesített angol nevek szerepelnek.
+
+### Technikai eredmény és offline hitelesítés
+
+Egyetlen natív értékelés, launcher/evaluator exit 0/0. CPU float32, intra-op/inter-op 1/1, batch 4, LRU 1. A 2661 elfogadott minta 666 inference batchben érkezett, nulla hiány és duplikáció mellett. A cache 107 sikeres és 0 sikertelen betöltést, 2554 találatot és 95.978955% hit ratio-t adott. A subprocess-idő 32.656 s, a testbejárás és a végső integritás együtt 5.397 s, 493.09 minta/s. Ez összetett mérési szakasz. A minimum elérhető RAM 6.18 GiB, maximum commit 39.06%, mintavételezett working set/private bytes maximum 448.17/894.34 MiB, WARNING/CRITICAL 0/0. A külön CPU-számláló a redirectort mérte, így az evaluator CPU-kihasználtsága ebből nem állapítható meg. A natív stderr sikeres futás mellett `torch.jit.script` elavulási figyelmeztetést tartalmazott.
+
+Az autoritatív v1 riport `PROJECT_ROOT\baseline-604\603-baseline-d-seed42\adf4006db4ab4c999f24e72ec0b109e3.json`, 33 185 bájt, SHA-256 `9d9b39622d9583b932f349377c73572a97819e09ff5980c31997782b5edb4e57`. A 60404 auditban 100/100 mátrixcella, mindkét CSV, és 33/33 újraszámítható metrika egyezett. A maximális float eltérés 0, az átlagok toleranciája 1 ULP. A sorrenddigest és a cache-minta függetlenül ellenőrzött. A CE aggregátuma konzisztens, a mintaszintű újraszámításhoz szükséges logitok és CE-értékek nem részei a riportnak. Az offline auditban nulla új evaluator indult. Egzakt inference-reprodukció nem igazolt.
+
+### Külső mentés
+
+A 60406 inkrementális készlet négy ZIP-ben 135 eredeti fájlt és 4 951 471 tömörítetlen bájtot őriz. A helyi izolált restore 135/135 méret- és hash-egyezést, bájtazonos riportot, 33/33 offline metrikaegyezést, konzisztens CE-aggregátumot és 15/15 megnyitható PNG-t adott. Mind a négy negatív kontrollt helyesen utasította el a visszatöltés-ellenőrző.
+
+A hét fájl `held_out_604_report.zip`, `evidence_604_protocol_execution.zip`, `evidence_604_offline_audit.zip`, `evidence_604_scientific_analysis.zip`, `backup_manifest.json`, `RESTORE.md` és `SHA256SUMS.txt`. A teljes csomag 3 922 977 bájt. A manifest SHA-256 értéke `9cc958aabb7ea3a5f610204f7ce2a93a6fbcfb6449cda5f3e6c0fa0efb19ac55`. A checksumlista független SHA-256 értéke `335b5e089bb8e1bea070ff7ffd3c665ddb468537a0aa42f1fdd5ebcc9e1f33f8`.
+
+A felhasználó 2026-12-09-én a Google Drive-ról ténylegesen visszatöltött csomagon `PASS: 7 files, 3922977 bytes` és exit `0` eredményt közölt. A külső visszatöltés-ellenőrzés PASS. A `PRIVATE_BACKUP` javasolt cél, a tényleges Drive-mappát külön nem igazolták vissza. A mentés az 581, 589, 594 és 603 csomagokra épül. Ezek jelenlegi külső elérhetősége, a teljes másik gépes visszaállítás és a tiszta környezet újratelepítése nyitott.
+
+### A held-out halmaz használata
+
+Az első produkciós testeredmény ismert és változatlanul megőrzendő. A jelenlegi testhalmaz ismétlődő hiperparaméter-hangolásra és modellkiválasztásra nem használható. Ha a megismert eredmények későbbi fejlesztési döntést befolyásolnak, az új modell végső független értékeléséhez új, érintetlen értékelési adatok szükségesek.
+
+A 603 validation alapján nyitva maradt a többseedes reprodukálhatóság és tréningvariancia, a konvergencia, a hosszabb C–D összevetés, a learning rate, scheduler és clipping kontrollált vizsgálata, a modellkapacitás, gráfreprezentáció, node feature és metadata ablation. A morfológiai jellemzőtanulás közvetlen bizonyítása, a más felmérésre generalizálás és az egzakt inference-reprodukció külön vizsgálatot igényel. A 60407 új modellkonfiguráció kiválasztása nélkül zárult.
+
 
 ## Git-rendezés és célzott validációk
 

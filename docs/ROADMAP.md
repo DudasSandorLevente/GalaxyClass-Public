@@ -35,7 +35,7 @@ Az 584–588. refaktorálási szakasz lezárult.
 593. **Lezárva.** A produkciós CLI-validáció mindhárom bizonyítási szintje és a fogyasztói integráció PASS. Az 59308 dokumentáció commitja és push-a teljesült. [CLI, eredmény és bizonyítékok](DEVELOPMENT_STATUS.md#593-lépés--produkciós-gráfcache-validáció)
 594. **Lezárva.** A privát külső mentés, a hitelesített visszatöltés és az 1208 fájlos izolált, funkcionális visszaállítás PASS. Az 59407 dokumentáció commitja és push-a teljesült a `PRIVATE_HISTORY_REVISION` commiton. [Mentési referenciák és restore](DEVELOPMENT_STATUS.md#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás)
 
-Az 595 tréningarchitektúrája, az 596 hitelesített tréningadat-infrastruktúrája, az 597 ellenőrzött tréningmotor és az 598 tréningmonitorozás lezárult. Az 599 checkpoint, resume és tréning CLI lezárult a vizsgált szintetikus hatókörben. A 600 evaluator és integráció lezárult szintetikus hatókörben. A 601 produkciós CPU-benchmark lezárult. A 602 kontrollált produkciós kísérletei lezárultak. A 603 produkciós baseline lezárult. A következő, még el nem kezdett munkacsomag a 604.
+Az 595 tréningarchitektúrája, az 596 hitelesített tréningadat-infrastruktúrája, az 597 ellenőrzött tréningmotor és az 598 tréningmonitorozás lezárult. Az 599 checkpoint, resume és tréning CLI lezárult a vizsgált szintetikus hatókörben. A 600 evaluator és integráció lezárult szintetikus hatókörben. A 601 produkciós CPU-benchmark lezárult. A 602 kontrollált produkciós kísérletei lezárultak. A 603 produkciós baseline lezárult. A 604 első független produkciós held-out értékelése és dokumentációja lezárult. A következő mérföldkő még nem indult.
 
 A privát GitHub-integráció elkészült. A felhasználó a `c29901c` commitnál ellenőrizte a helyi és távoli `master` egyezését. [Integrációs eredmények](DEVELOPMENT_STATUS.md#github-integráció--2026-11-26)
 
@@ -63,7 +63,7 @@ Az [elfogadott tréningarchitektúra](DEVELOPMENT_STATUS.md#595-lépés--végleg
 | 59503 – Architekturális döntések véglegesítése | Teljesítve |
 | 59504 – Dokumentáció és Git-lezárás | Teljesítve |
 
-A 600–603 lezárult, a 604 még nem kezdődött meg. A 604 belépési feltétele a befagyasztott baseline, az integritási és splitizolációs kapuk, valamint a külön futtatási jóváhagyás.
+A 600–604 lezárult. A 604 a befagyasztott baseline és az integritási és splitizolációs kapuk teljesülése után, külön jóváhagyással futott.
 
 | Lépés és cél | Függőség és fő hatókör | Elfogadási kapu és szükséges teszt | Fő kockázat |
 |---|---|---|---|
@@ -75,27 +75,29 @@ A 600–603 lezárult, a 604 még nem kezdődött meg. A 604 belépési feltéte
 | 601 – Első teljes produkciós epoch és CPU-benchmark | **Lezárult.** Egy teljes produkciós train+validation epoch elfogadva (25,307 s, teljes CLI 67,349 s), ellenőrzött checkpointtal és required TensorBoarddal. | Lefedettség, véges mutatók, idő, throughput, memória és cache-számlálók tényleges mérése. | Környezeti zaj, memória- vagy I/O-korlát, túl korai extrapoláció. |
 | 602 – Rövid kontrollált próba-tréning | **Lezárult.** Négy friss, 20 epochos produkciós train/validation run a batchméret és a train-only balanced loss 2×2 mátrixához. | Véges epochmetrikák, változatlan input, visszatöltés, megismételhető döntések és elfogadható erőforrás-használat. | Instabilitás, túlillesztés, resume-eltérés vagy hibás kiválasztás. |
 | 603 – Produkciós baseline tréning | **Lezárult.** D-alapú baseline, 100 elfogadott epoch, epoch 94 best checkpoint, hitelesített export és külső mentés. | Lezárt run, visszaolvasható checkpoint és metrikatörténet, teljes lefedettség, megőrzési ellenőrzés. | Hosszú futás megszakadása, erőforráskimerülés, adatszivárgás. |
-| 604 – Végső held-out test értékelés | **Következő, még nem indult.** A lezárt 603 epoch 94 best checkpointja és a külön evaluator belépési pont. | Teljes test lefedettség, fagyasztott modell, 10×10 confusion matrix, teljes split és osztályonkénti metrikák. | Test-visszacsatolás, hibás checkpoint vagy mintaelhagyás. |
+| 604 – Független produkciós held-out értékelés | **Lezárva.** Epoch 94, 2661 testminta, macro F1 0.38404505496814456. | Egyszeri natív értékelés, offline audit és visszatöltéssel igazolt külső mentés. | Az eredeti testeredmény befagyasztott. |
 
-A 601 teljesítményajánlása a vizsgált jelöltek között 2/1 CPU szál, 64/64 batch, LRU=1, workers=0, determinisztikus CPU float32 és required TensorBoard. A 602 teljes 2×2 mátrixa alapján a best validation macro F1 rangsor D > C > B > A. A 603 a D-alapú konfigurációval, 100-as epochlimittel, 20-as patience és 0,001 min_delta mellett lezárult. [A 602 eredményei és a 603 előzetes iránya](DEVELOPMENT_STATUS.md#602-lépés--kontrollált-produkciós-tanítási-kísérletek) A 600 evaluatorának fejlesztése szintetikus ellenőrzésre terjed ki. A produkciós test split tudományos kiértékelése a 604 feladata.
+A 601 teljesítményajánlása a vizsgált jelöltek között 2/1 CPU szál, 64/64 batch, LRU=1, workers=0, determinisztikus CPU float32 és required TensorBoard. A 602 teljes 2×2 mátrixa alapján a best validation macro F1 rangsor D > C > B > A. A 603 a D-alapú konfigurációval, 100-as epochlimittel, 20-as patience és 0,001 min_delta mellett lezárult. [A 602 eredményei és a 603 előzetes iránya](DEVELOPMENT_STATUS.md#602-lépés--kontrollált-produkciós-tanítási-kísérletek) A 600 evaluatorának fejlesztése szintetikus ellenőrzésre terjed ki. A produkciós test split értékelése a 60403B-ben teljesült.
 
 Az 598 és 599 közös elsődleges adata a commitált epochrekord. Az 598 a megjelenítést és a származtatott exportokat, az 599 az elfogadási commitpontot kezeli. A 600 integrációja lezárult a vizsgált szintetikus hatókörben. A 603 tényleges CLI-ideje 2277,198 s. [Baseline és külső mentés](DEVELOPMENT_STATUS.md#603-lépés--produkciós-galaxygnn-baseline)
 
-A 604 javasolt részlépései az alábbiak. A végleges végrehajtási protokoll a 60401-ben készül el.
+A 604 teljesítése a 60401-ben előzetesen rögzített protokoll alapján történt. [Részletes bizonyítékok](DEVELOPMENT_STATUS.md#604-lépés--független-produkciós-held-out-értékelés).
 
-| Lépés | Tervezett feladat |
+| Lépés | Eredmény |
 |---|---|
 | 60401 | Tesztelési protokoll és az epoch 94 checkpoint véglegesítése |
 | 60402 | Evaluator preflight, integritás és erőforráskapuk |
-| 60403 | Független produkciós held-out testértékelés |
+| 60403 | Történeti technikai FAIL, nulla natív evaluator-indítás |
+| 60403A | PASS, Windows venv redirector folyamatkapu javítása, 21/21 célzott ellenőrzés |
+| 60403B | PASS, az első és egyetlen natív produkciós értékelés |
 | 60404 | Eredményhitelesítés és reprodukálhatósági audit |
 | 60405 | Tudományos elemzés |
-| 60406 | Külső mentés és ellenőrzés |
+| 60406 | PASS, izolált restore és a Google Drive-ról visszatöltött hét fájl hitelesítése |
 | 60407 | Dokumentációs lezárás |
 
-A 604 a meglévő `scripts/evaluate_galaxy_gnn.py` evaluatort használja. A held-out test nem használható checkpoint- vagy hiperparaméter-választásra.
+Az első produkciós held-out eredmény ismert, az eredeti riport változatlanul megőrzendő. A jelenlegi testhalmaz ismétlődő hiperparaméter-hangolásra és modellkiválasztásra nem használható. Ha a megismert eredmények későbbi fejlesztést befolyásolnak, az új modell végső független értékeléséhez új, érintetlen értékelési adatok szükségesek.
 
-A 603 igazolta a baseline végrehajtását és a D-pálya első 20 epochjának egzakt reprodukcióját a vizsgált CPU-környezetben. Nyitott a held-out teljesítmény, a többseedes és eltérő környezetű reprodukálhatóság, valamint a monitorozás stabil nettó többletköltsége.
+A 603 igazolta a baseline végrehajtását és a D-pálya első 20 epochjának egzakt reprodukcióját a vizsgált CPU-környezetben. A 604 rögzítette a held-out teljesítményt. Nyitott a többseedes és eltérő környezetű reprodukálhatóság, valamint a monitorozás stabil nettó többletköltsége.
 
 ## Későbbi összehasonlító kísérletek
 
