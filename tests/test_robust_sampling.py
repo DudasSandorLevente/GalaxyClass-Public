@@ -13,7 +13,8 @@ from source.ImageProcess import ImageProcess
 from source.NeuralGas import NeuralGasEpoch
 
 
-_BASE = "e10380b9a9710e4af440926063ff6d0e3408be2a"
+# Parent tree of the bounded-retry change, before _sample_graph_points.
+_BASE = "cc4dd0350017f8541182f45c05897a57fe69bbb4"
 _PAIR = np.array([[2.0, 3.0], [4.0, 3.0]])
 _SINGLE = _PAIR[:1]
 _EMPTY = _PAIR[:0]
@@ -24,7 +25,7 @@ _REPEATED = np.repeat(_SINGLE, 4, axis=0)
 def baseline_builder():
     root = Path(__file__).resolve().parents[1]
     path = "Source/GalaxyGraphBuilder.py"
-    code = subprocess.check_output(["git", "show", f"{_BASE}:{path}"], cwd=root)
+    code = subprocess.check_output(["git", "cat-file", "blob", _BASE], cwd=root)
     namespace = {"__name__": "baseline_galaxy_graph_builder"}
     exec(compile(re.sub(rb"(?m)^(from|import) Source(?=[. ])", rb"\1 source", code), f"{_BASE}:{path}", "exec"), namespace)
     return namespace["build_galaxy_graph"]

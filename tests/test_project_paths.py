@@ -1,6 +1,7 @@
 
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import subprocess
 
@@ -106,49 +107,38 @@ def test_evaluator_default_and_explicit_paths(layout):
     assert explicit.runs_root == layout.parent / "explicit"
 
 
-@pytest.mark.parametrize("change", ["none", "crlf", "mixed_eol", "revision", "blob_hash", "lowercase_key", "missing", "extra", "wrong_case", "approved_blob",
+@pytest.mark.parametrize("change", ["none", "crlf", "missing_object", "mixed_eol", "revision", "blob_hash", "lowercase_key", "missing", "extra", "wrong_case", "approved_blob",
                                      "import", "algorithm"])
-def test_historical_source_binding(tmp_path, monkeypatch, change):
-    # Synthetic Git responses exercise the exact inventory and byte comparisons with no cache access.
-    source = b"from source.GraphCache import load_batch\n\ndef value():\n    return 17\n"
-    names = (*graph_cache_migration.UNCHANGED_ALGORITHM_FILES, "Source/GalaxyGraphBuilder.py")
-    hashes = {name: hashlib.sha256(source).hexdigest() for name in names}
+def test_historical_source_binding(tmp_path, monkeypatch, change, migration_git_template):
+    template, hashes = migration_git_template
+    shutil.copytree(template, tmp_path / ".git")
     revision = graph_cache_migration.HISTORICAL_REVISION
     manifest = {"git_commit": revision, "source_files": hashes}
     active = Path(__file__).resolve().parents[1] / "source"
-    for name in names:
+    for name in hashes:
         file = tmp_path / "source" / Path(name).name
         file.parent.mkdir(exist_ok=True)
         file.write_bytes((active / file.name).read_bytes())
 
-    historical = {}
-    for name in names:
-        ref = graph_cache_migration.APPROVED_BUILDER_REVISION if name.endswith("GalaxyGraphBuilder.py") else revision
-        key = f"{ref}:{name}"
-        historical[key] = graph_cache_migration._git(active.parent, "show", key)
-
-    def fake_git(root, command, *args):
-        assert root == tmp_path
-        if command == "ls-tree":
-            assert args == ("-rz", revision, "--", "Source", "scripts")
-            return b"".join(f"100644 blob {i:040x}\t{name}\0".encode() for i, name in enumerate(names))
-        if command == "cat-file":
-            assert args[0] == "blob" and len(args[1]) == 40
-            return source
-        assert command == "show" and len(args) == 1
-        return historical[args[0]]
-
-    monkeypatch.setattr(graph_cache_migration, "_git", fake_git)
-    name = names[-1]
+    name = "Source/GalaxyGraphBuilder.py"
+    if change == "missing_object":
+        missing = "0" * 40
+        monkeypatch.setattr(graph_cache_migration, "APPROVED_BUILDER_REVISION", missing)
+        with pytest.raises(subprocess.CalledProcessError) as failure:
+            graph_cache_migration._historical_sources(tmp_path, manifest)
+        assert failure.value.cmd[-1] == f"{missing}:{name}"
+        return
     if change == "crlf":
         file = tmp_path / "source" / Path(name).name
+        blob = graph_cache_migration._git(tmp_path, "show", f"{revision}:{name}")
+        hashes[name] = hashlib.sha256(blob.replace(b"\n", b"\r\n")).hexdigest()
         file.write_bytes(file.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     if change in ("none", "crlf"):
         graph_cache_migration._historical_sources(tmp_path, manifest)
         return
     if change == "approved_blob":
-        key = f"{graph_cache_migration.APPROVED_BUILDER_REVISION}:{name}"
-        historical[key] += b"\n# Unexpected approval blob\n"
+        # The earlier, genuine builder blob has a different algorithm digest.
+        monkeypatch.setattr(graph_cache_migration, "APPROVED_BUILDER_REVISION", revision)
         error = "Unverified approved historical algorithm"
     elif change == "revision":
         manifest["git_commit"] = "0" * 40

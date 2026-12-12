@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from scripts import graph_cache_integrity as integrity
+from scripts import graph_cache_migration as migration
 from scripts import validate_graph_cache as validator
 from test_migrate_graph_cache import migration_project
 
@@ -262,7 +263,10 @@ def synthetic_inputs(migration_project, reference):
         )
     cache["origins"]["migrated"].update(graphs=2, batches=1)
     cache["origins"]["generated"].update(graphs=4, batches=3)
-    reference["historical"].update(manifest_sha256=old.historical_manifest, ledger_sha256=old.historical_ledger)
+    reference["historical"].update(
+        commit=migration.HISTORICAL_REVISION,
+        manifest_sha256=old.historical_manifest, ledger_sha256=old.historical_ledger,
+    )
     reference["historical"]["migrated_ranges"][0]["last_batch"] = 0
     return paths, reference
 

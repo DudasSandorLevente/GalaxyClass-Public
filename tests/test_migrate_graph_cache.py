@@ -34,7 +34,8 @@ def migration_project(tmp_path, migration_git_template):
         target = tmp_path / "source" / Path(name).name
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(repository / "source" / Path(name).name, target)
-    shutil.copytree(migration_git_template, tmp_path / ".git")
+    template, hashes = migration_git_template
+    shutil.copytree(template, tmp_path / ".git")
     galaxy = tmp_path / "galaxy"
     galaxy.mkdir()
     source = galaxy / "Galaxy10_DECals.h5"
@@ -68,9 +69,6 @@ def migration_project(tmp_path, migration_git_template):
         )
     with cli.checked_inputs(settings) as (handler, arrays, configs):
         revision = migration.HISTORICAL_REVISION
-        paths = migration._git(repository, "ls-tree", "-r", "--name-only", revision, "Source", "scripts")
-        hashes = {name: hashlib.sha256(migration._git(repository, "show", f"{revision}:{name}")).hexdigest()
-                  for name in paths.decode().splitlines() if name.endswith(".py")}
         manifest = cli.provenance(settings, configs, (revision, hashes))
         directory = settings.cache / "train"
         directory.mkdir(parents=True)
@@ -103,17 +101,20 @@ def _target(settings):
 
 def test_migration_fixture_owns_historical_git_objects(migration_project, migration_git_template):
     settings, _, _ = migration_project
-    repository = Path(__file__).resolve().parents[1]
+    template, _ = migration_git_template
     git_dir = settings.root / ".git"
     assert git_dir.is_dir() and not git_dir.is_symlink()
     assert not (git_dir / "objects/info/alternates").exists()
     assert not (git_dir / "objects/info/http-alternates").exists()
     assert migration._git(settings.root, "rev-parse", "--show-toplevel").strip().decode() == settings.root.as_posix()
+    assert not migration._git(settings.root, "remote")
+    assert migration._git(settings.root, "rev-list", "--count", "HEAD").strip() == b"2"
+    assert migration._git(settings.root, "rev-parse", "HEAD^").decode().strip() == migration.HISTORICAL_REVISION
     for revision in (migration.HISTORICAL_REVISION, migration.APPROVED_BUILDER_REVISION):
         args = ("ls-tree", "-rz", revision)
-        assert migration._git(settings.root, *args) == migration._git(repository, *args)
+        assert migration._git(settings.root, *args) == migration._git(template.parent, *args)
     migration._git(settings.root, "update-ref", "refs/heads/isolation-probe", migration.HISTORICAL_REVISION)
-    assert not migration._git(migration_git_template.parent, "for-each-ref", "refs/heads/isolation-probe")
+    assert not migration._git(template.parent, "for-each-ref", "refs/heads/isolation-probe")
 
 
 def test_preflight_and_batch_round_trip(migration_project):
@@ -559,8 +560,17 @@ def test_isolated_git_cli_migration_build_and_resume(migration_project):
         "--split-counts", "4", "2", "2", "--batch-size", "2",
     ]
 
+    # Limit the synthetic revision bindings to this isolated CLI process.
+    launch = (
+        "import sys; from scripts import graph_cache_migration as m; "
+        "m.HISTORICAL_REVISION, m.APPROVED_BUILDER_REVISION = sys.argv[1:3]; "
+        "del sys.argv[1:3]; "
+        "from scripts.migrate_graph_cache import main; sys.exit(main())"
+    )
+
     def run(*action, expected=0):
-        result = subprocess.run([sys.executable, "-B", "-m", "scripts.migrate_graph_cache", *action, *args],
+        result = subprocess.run([sys.executable, "-B", "-c", launch, migration.HISTORICAL_REVISION,
+                                 migration.APPROVED_BUILDER_REVISION, *action, *args],
                                 cwd=root, capture_output=True, text=True, timeout=90)
         assert result.returncode == expected, result.stdout + result.stderr
         if target.runs.exists():

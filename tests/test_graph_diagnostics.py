@@ -69,8 +69,9 @@ def test_interrupt_and_system_exit_are_not_annotated(monkeypatch, error):
 
 def test_d4_baseline_preserves_graphtensors_and_rng(monkeypatch):
     root = Path(__file__).resolve().parents[1]
+    # Builder with bounded retries, before diagnostic exception handling.
     code = subprocess.check_output(
-        ["git", "show", "8db6f27ac78ee22152fe5abe2a1dcaf6f35f3f2b:Source/GalaxyGraphBuilder.py"], cwd=root,
+        ["git", "cat-file", "blob", "56402c4952367ad465bdd9e2c359daa8f21760f1"], cwd=root,
     )
     namespace = {"__name__": "d4_baseline"}
     code = re.sub(rb"(?m)^(from|import) Source(?=[. ])", rb"\1 source", code)
