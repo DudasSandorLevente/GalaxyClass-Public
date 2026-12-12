@@ -36,13 +36,27 @@ def hex_value(value, name, length=64):
         raise ValueError(f"Invalid hexadecimal reference: {name}")
 
 
-def validate_references(ref):
-    fields(ref, "schema_version reference_id quality canonical quality_artifacts cache historical")
-    integer(ref["schema_version"], "schema_version", 1, 1)
+PUBLIC_PROFILE = "quality-v1-generated-v1"
+PUBLIC_CACHE = project_paths.CACHE / "graphs_v2_quality_v1_public"
+
+
+def validate_references(ref, *, plan=False):
+    if not isinstance(ref, dict):
+        raise ValueError("Invalid reference")
+    public = ref.get("profile") == PUBLIC_PROFILE
+    if public:
+        fields(ref, "schema_version profile git_commit reference_id quality canonical quality_artifacts cache")
+        integer(ref["schema_version"], "schema_version", 2, 2)
+        hex_value(ref["git_commit"], "public writer commit", 40)
+    elif plan or "profile" in ref:
+        raise ValueError("Unsupported provenance profile")
+    else:
+        fields(ref, "schema_version reference_id quality canonical quality_artifacts cache historical")
+        integer(ref["schema_version"], "schema_version", 1, 1)
     if not isinstance(ref["reference_id"], str) or not ref["reference_id"].strip():
         raise ValueError("Invalid reference_id")
-    quality, canonical, artifacts, cache, history = (
-        ref[key] for key in ("quality", "canonical", "quality_artifacts", "cache", "historical")
+    quality, canonical, artifacts, cache = (
+        ref[key] for key in ("quality", "canonical", "quality_artifacts", "cache")
     )
     fields(quality, "dataset_version rule_version excluded_indices")
     if quality["dataset_version"] != "quality_v1" or quality["rule_version"] != "constant-rgb-v1":
@@ -59,13 +73,28 @@ def validate_references(ref):
         raise ValueError("Duplicate excluded index")
 
     fields(artifacts, "manifest_sha256 split_sha256 preprocessing_sha256")
-    fields(cache, "manifest_sha256 ledger_sha256 graphs batches batch_size graph_params splits origins")
-    fields(history, "commit manifest_sha256 ledger_sha256 migrated_ranges")
+    if public:
+        fields(cache, "graphs batches batch_size graph_params splits" +
+               ("" if plan else " manifest_sha256 ledger_sha256 run_ids"))
+        if not plan:
+            runs = cache["run_ids"]
+            if not isinstance(runs, list) or not runs:
+                raise ValueError("Missing generation runs")
+            for run in runs:
+                hex_value(run, "generated run", 32)
+            if sorted(set(runs)) != runs:
+                raise ValueError("Invalid generation run inventory")
+        history = {}
+    else:
+        history = ref["historical"]
+        fields(cache, "manifest_sha256 ledger_sha256 graphs batches batch_size graph_params splits origins")
+        fields(history, "commit manifest_sha256 ledger_sha256 migrated_ranges")
     for section in (canonical, artifacts, cache, history):
         for key in section:
             if key.endswith("_sha256"):
                 hex_value(section[key], key)
-    hex_value(history["commit"], "historical.commit", 40)
+    if not public:
+        hex_value(history["commit"], "historical.commit", 40)
     batch_size = integer(cache["batch_size"], "batch_size", 1)
     totals = tuple(integer(cache[key], f"cache.{key}", 1) for key in ("graphs", "batches"))
     if totals[0] != population - len(excluded):
@@ -80,9 +109,8 @@ def validate_references(ref):
     for key in ("window_half_size", "density_window"):
         integer(params[key], key, 1)
 
-    splits, origins = cache["splits"], cache["origins"]
+    splits = cache["splits"]
     fields(splits, "train validation test")
-    fields(origins, "migrated generated")
     for name, split in splits.items():
         fields(split, "graphs batches fingerprint")
         graphs = integer(split["graphs"], f"{name}.graphs", 1)
@@ -90,6 +118,12 @@ def validate_references(ref):
         if batches != (graphs + batch_size - 1) // batch_size:
             raise ValueError(f"Incorrect batch count: {name}")
         hex_value(split["fingerprint"], f"{name}.fingerprint")
+    if public:
+        if tuple(sum(item[key] for item in splits.values()) for key in ("graphs", "batches")) != totals:
+            raise ValueError("Public split totals do not match cache totals")
+        return
+    origins = cache["origins"]
+    fields(origins, "migrated generated")
     for name, origin in origins.items():
         fields(origin, "graphs batches run_id commit")
         for key in ("graphs", "batches"):
@@ -130,6 +164,8 @@ def load_references(path, *, expected_sha256=None):
     data, digest = integrity.read_snapshot(path, expected_sha256)
     ref = integrity.decode_json_snapshot(data, path)
     validate_references(ref)
+    if "profile" in ref and expected_sha256 is None:
+        raise ValueError("Public profile requires an independent reference SHA-256")
     return ref, digest
 
 
@@ -161,6 +197,7 @@ def plain_path(base, value, kind, *, missing_is_unavailable=False):
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--references", required=True, type=Path)
+    parser.add_argument("--reference-sha256")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--cache-dir", type=Path, default=project_paths.CACHE / "graphs_v2_quality_v1")
     parser.add_argument("--quality-dir", type=Path, default=project_paths.CACHE / "splits" / "quality_v1")
@@ -241,14 +278,6 @@ def _cache_documents(directory, reference):
 @contextmanager
 def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
     """Yield authenticated inputs with the source and cooperative locks still open."""
-    import numpy as np
-    from source.DataHandler import DataHandler
-    from source.DatasetSplits import load_dataset_splits
-    from source.GalaxyGraphBuilder import create_cache_fingerprint
-    from source.GraphCache import FORMAT_VERSION
-    from source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
-    from source.QualityArtifacts import load_quality_artifacts
-
     if (ref is None) == (expected_reference_sha256 is None):
         raise ValueError("Provide either parsed references or an expected reference SHA-256")
     runs = paths.cache_dir / "_runs"
@@ -259,6 +288,14 @@ def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
         reference_digest = None
         if ref is None:
             ref, reference_digest = load_references(paths.references, expected_sha256=expected_reference_sha256)
+        if "profile" in ref:
+            if reference_digest is None:
+                raise ValueError("Public profile requires an independent reference SHA-256")
+            if (paths.cache_dir != paths.root / PUBLIC_CACHE or historical is not None
+                    or paths.physical_inventory is not None or paths.references.is_relative_to(paths.cache_dir)):
+                raise ValueError("Mixed public and legacy profile or embedded reference")
+        elif paths.cache_dir == paths.root / PUBLIC_CACHE:
+            raise ValueError("Legacy reference cannot authenticate public cache")
         cache = _cache_documents(runs, ref["cache"])
         history = physical = None
         if historical is not None:
@@ -267,68 +304,82 @@ def checked_inputs(paths, ref=None, *, expected_reference_sha256=None):
         if paths.physical_inventory is not None:
             with failure_context("physical_continuity"):
                 physical = integrity.read_verified_json(paths.physical_inventory, paths.physical_inventory_sha256)
-        canonical, quality = ref["canonical"], ref["quality_artifacts"]
-        canonical_dir = paths.root / project_paths.CACHE / "splits"
-        names = {"dataset_splits.npz": "split_sha256", "metadata_preprocessing.joblib": "preprocessing_sha256"}
-        canonical_hashes = {"hdf5": canonical["hdf5_sha256"], **{name: canonical[key] for name, key in names.items()}}
-        quality_manifest = integrity.read_verified_json(
-            plain_path(paths.quality_dir, "dataset_manifest.json", "file"), quality["manifest_sha256"],
+        with checked_dataset(paths, ref) as dataset:
+            yield dict(dataset, cache=cache, historical=history, physical_inventory=physical,
+                       lock_streams=lock_streams, reference_digest=reference_digest)
+
+
+@contextmanager
+def checked_dataset(paths, ref):
+    """Authenticate canonical and quality inputs independently of cache existence."""
+    import numpy as np
+    from source.DataHandler import DataHandler
+    from source.DatasetSplits import load_dataset_splits
+    from source.GalaxyGraphBuilder import create_cache_fingerprint
+    from source.GraphCache import FORMAT_VERSION
+    from source.MetadataPreprocessing import load_metadata_preprocessing, transform_metadata
+    from source.QualityArtifacts import load_quality_artifacts
+
+    canonical, quality = ref["canonical"], ref["quality_artifacts"]
+    canonical_dir = paths.root / project_paths.CACHE / "splits"
+    names = {"dataset_splits.npz": "split_sha256", "metadata_preprocessing.joblib": "preprocessing_sha256"}
+    canonical_hashes = {"hdf5": canonical["hdf5_sha256"], **{name: canonical[key] for name, key in names.items()}}
+    quality_manifest = integrity.read_verified_json(
+        plain_path(paths.quality_dir, "dataset_manifest.json", "file"), quality["manifest_sha256"],
+    )
+    if quality_manifest.get("artifact_sha256") != {name: quality[key] for name, key in names.items()}:
+        raise ValueError("Quality manifest artifact digests differ from independent references")
+    originals = {}
+    for name in names:
+        plain_path(paths.quality_dir, name, "file")
+        data, _ = integrity.read_snapshot(plain_path(canonical_dir, name, "file"), canonical_hashes[name])
+        originals[name] = BytesIO(data)
+    source = plain_path(paths.root, project_paths.GALAXY / "Galaxy10_DECals.h5", "file")
+    if source.stat().st_size != canonical["hdf5_size_bytes"]:
+        raise ValueError("HDF5 source size mismatch")
+    with DataHandler(source.parent) as handler:
+        digest = handler.get_source_sha256()
+        if digest != canonical["hdf5_sha256"] or handler.size != canonical["graphs"]:
+            raise ValueError("HDF5 SHA-256 or population mismatch")
+        original = load_dataset_splits(originals["dataset_splits.npz"], dataset_size=handler.size)
+        final, preprocessing, manifest = load_quality_artifacts(
+            paths.quality_dir, handler, canonical_dir, canonical_sha256=canonical_hashes,
+            manifest_sha256=quality["manifest_sha256"],
         )
-        if quality_manifest.get("artifact_sha256") != {name: quality[key] for name, key in names.items()}:
-            raise ValueError("Quality manifest artifact digests differ from independent references")
-        originals = {}
-        for name in names:
-            plain_path(paths.quality_dir, name, "file")
-            data, _ = integrity.read_snapshot(plain_path(canonical_dir, name, "file"), canonical_hashes[name])
-            originals[name] = BytesIO(data)
-        source = plain_path(paths.root, project_paths.GALAXY / "Galaxy10_DECals.h5", "file")
-        if source.stat().st_size != canonical["hdf5_size_bytes"]:
-            raise ValueError("HDF5 source size mismatch")
-        with DataHandler(source.parent) as handler:
-            digest = handler.get_source_sha256()
-            if digest != canonical["hdf5_sha256"] or handler.size != canonical["graphs"]:
-                raise ValueError("HDF5 SHA-256 or population mismatch")
-            original = load_dataset_splits(originals["dataset_splits.npz"], dataset_size=handler.size)
-            final, preprocessing, manifest = load_quality_artifacts(
-                paths.quality_dir, handler, canonical_dir, canonical_sha256=canonical_hashes,
-                manifest_sha256=quality["manifest_sha256"],
-            )
-            previous_preprocessing = load_metadata_preprocessing(originals["metadata_preprocessing.joblib"])
-            if [record["global_index"] for record in manifest["exclusions"]] != ref["quality"]["excluded_indices"]:
-                raise ValueError("Quality exclusions differ from references")
-            raw = handler.get_raw_metadata()
-            active, configs = {}, {}
-            params, batch_size = ref["cache"]["graph_params"], ref["cache"]["batch_size"]
-            for name, key in SPLITS.items():
-                previous_indices = original[key + "_indices"]
-                if not np.array_equal(transform_metadata(raw[previous_indices], previous_preprocessing),
-                                      original[key + "_metadata"]):
-                    raise ValueError(f"Canonical transformed metadata mismatch: {name}")
-                indices = final[key + "_indices"]
-                metadata = transform_metadata(raw[indices], preprocessing)
-                expected = ref["cache"]["splits"][name]
-                if len(indices) != expected["graphs"] or not np.array_equal(metadata, final[key + "_metadata"]):
-                    raise ValueError(f"Quality split size or metadata mismatch: {name}")
-                fingerprint = create_cache_fingerprint(indices, metadata, batch_size, params, source_sha256=digest)
-                if fingerprint != expected["fingerprint"]:
-                    raise ValueError(f"Independent fingerprint mismatch: {name}")
-                active[name] = (indices, metadata)
-                configs[name] = dict(format_version=FORMAT_VERSION, source_sha256=digest, batch_size=batch_size,
-                                     graph_params=params, galaxy_count=len(indices), fingerprint=fingerprint)
-            handler.check_source_unchanged()
+        previous_preprocessing = load_metadata_preprocessing(originals["metadata_preprocessing.joblib"])
+        if [record["global_index"] for record in manifest["exclusions"]] != ref["quality"]["excluded_indices"]:
+            raise ValueError("Quality exclusions differ from references")
+        raw = handler.get_raw_metadata()
+        active, configs = {}, {}
+        params, batch_size = ref["cache"]["graph_params"], ref["cache"]["batch_size"]
+        for name, key in SPLITS.items():
+            previous_indices = original[key + "_indices"]
+            if not np.array_equal(transform_metadata(raw[previous_indices], previous_preprocessing),
+                                  original[key + "_metadata"]):
+                raise ValueError(f"Canonical transformed metadata mismatch: {name}")
+            indices = final[key + "_indices"]
+            metadata = transform_metadata(raw[indices], preprocessing)
+            expected = ref["cache"]["splits"][name]
+            if len(indices) != expected["graphs"] or not np.array_equal(metadata, final[key + "_metadata"]):
+                raise ValueError(f"Quality split size or metadata mismatch: {name}")
+            fingerprint = create_cache_fingerprint(indices, metadata, batch_size, params, source_sha256=digest)
+            if fingerprint != expected["fingerprint"]:
+                raise ValueError(f"Independent fingerprint mismatch: {name}")
+            active[name] = (indices, metadata)
+            configs[name] = dict(format_version=FORMAT_VERSION, source_sha256=digest, batch_size=batch_size,
+                                 graph_params=params, galaxy_count=len(indices), fingerprint=fingerprint)
+        handler.check_source_unchanged()
+        try:
+            yield dict(handler=handler, labels=handler.get_labels(), original=original, active=active,
+                       configs=configs, quality_manifest=manifest, references=ref)
+        except (Exception, KeyboardInterrupt) as error:
             try:
-                yield dict(handler=handler, labels=handler.get_labels(), original=original, active=active,
-                           configs=configs, quality_manifest=manifest, cache=cache, historical=history,
-                           physical_inventory=physical, references=ref, lock_streams=lock_streams,
-                           reference_digest=reference_digest)
-            except (Exception, KeyboardInterrupt) as error:
-                try:
-                    handler.check_source_unchanged()
-                except (Exception, KeyboardInterrupt) as preservation_error:
-                    error.add_note(f"Final HDF5 preservation check also failed: {preservation_error}")
-                raise
-            else:
                 handler.check_source_unchanged()
+            except (Exception, KeyboardInterrupt) as preservation_error:
+                error.add_note(f"Final HDF5 preservation check also failed: {preservation_error}")
+            raise
+        else:
+            handler.check_source_unchanged()
 
 
 @dataclass
@@ -450,10 +501,14 @@ def _run_cli(state, argv):
             report["validator"]["git_head"] = git_head(paths.root)
             state.stage = "inputs"
             sample_rss()
-            ref, digest = load_references(paths.references)
+            pin = args.reference_sha256
+            ref, digest = (load_references(paths.references) if pin is None else
+                           load_references(paths.references, expected_sha256=pin))
             report["references"] = {"reference_id": ref["reference_id"], "sha256": digest}
             before_inputs = perf_counter()
-            with checked_inputs(paths, ref) as inputs:
+            context = (checked_inputs(paths, ref) if pin is None else
+                       checked_inputs(paths, expected_reference_sha256=pin))
+            with context as inputs:
                 report["timings_seconds"]["inputs"] = perf_counter() - before_inputs
                 sample_rss()
                 state.stage = "audit"

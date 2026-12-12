@@ -57,23 +57,40 @@ def _same_graph(expected, actual, *, collated=False):
     audit.require(equal, "lazy_metadata", expected.metadata.tolist(), actual.metadata.tolist())
 
 
-def _reference_graphs(paths, inputs, split):
+def _spans(inputs):
+    ref = inputs["references"]
+    return () if "profile" in ref else ref["historical"]["migrated_ranges"]
+
+
+def _authenticated_loader(paths, inputs, split):
     cfg = inputs["configs"][split]
     indices, rows = inputs["active"][split]
-    records = inputs["cache"]["ledger"]["batches"]
+    entries = inputs["cache"]["ledger"]["batches"]
+
+    def validate(_, graph, label, row):
+        audit._graph_values(graph, label, row, cfg["graph_params"]["neuron_count"])
+
+    def load(batch_id):
+        key = f"{split}/batch_{batch_id:05d}.pt"
+        record = entries[key]["record"]
+        start = batch_id * cfg["batch_size"]
+        section = slice(start, start + record["graph_count"])
+        return audit._verified_batch(paths.cache_dir, key, record, cfg, inputs["labels"][indices[section]],
+                                     rows[section], validate if "profile" in inputs["references"] else None)
+    return load
+
+
+def _reference_graphs(paths, inputs, split):
+    cfg = inputs["configs"][split]
+    load = _authenticated_loader(paths, inputs, split)
     loaded_id, graphs = None, None
 
     def reference(position):
         nonlocal loaded_id, graphs
         batch_id, offset = divmod(position, cfg["batch_size"])
         if batch_id != loaded_id:
-            key = f"{split}/batch_{batch_id:05d}.pt"
-            record = records[key]["record"]
-            start = batch_id * cfg["batch_size"]
-            end = start + record["graph_count"]
             graphs = None
-            graphs = audit._verified_batch(paths.cache_dir, key, record, cfg, inputs["labels"][indices[start:end]],
-                                           rows[start:end])
+            graphs = load(batch_id)
             loaded_id = batch_id
         return graphs[offset]
 
@@ -226,14 +243,17 @@ def probe_consumers(paths, inputs, sample_rss):
         baseline = _model_state(model)
         for split, cfg in inputs["configs"].items():
             with failure_context("consumer_integration", split=split):
+                options = {}
+                if "profile" in inputs["references"]:
+                    options = dict(batch_loader=_authenticated_loader(paths, inputs, split), copy_samples=True)
                 dataset = CachedGalaxyDataset(paths.cache_dir / split, max_cached_batches=1,
-                                              expected_fingerprint=cfg["fingerprint"])
+                                              expected_fingerprint=cfg["fingerprint"], **options)
                 size, batch_size = cfg["galaxy_count"], cfg["batch_size"]
                 audit.require(len(dataset) == size and dataset.batch_size == batch_size
                               and dataset.batch_count == (size + batch_size - 1) // batch_size
                               and strict_equal(dataset._config, cfg),
                               "lazy_config", cfg, dataset._config)
-                positions = sample_positions(size, batch_size, split, inputs["references"]["historical"]["migrated_ranges"])
+                positions = sample_positions(size, batch_size, split, _spans(inputs))
                 reference = _reference_graphs(paths, inputs, split)
                 lazy = probe_lazy(dataset, reference, positions, indices=inputs["active"][split][0])
                 sampler = BatchAwareSampler(dataset, seed=SEED)
@@ -275,7 +295,7 @@ def validate_consumer_result(results, inputs):
             try:
                 lazy, sampler, loader, model = (result[key] for key in ("lazy", "sampler", "loader", "model"))
                 size, batch_size = config["galaxy_count"], config["batch_size"]
-                positions = sample_positions(size, batch_size, split, inputs["references"]["historical"]["migrated_ranges"])
+                positions = sample_positions(size, batch_size, split, _spans(inputs))
                 shapes = [[min(LOADER_SIZE, size - start), 10] for start in range(0, min(size, 2 * LOADER_SIZE), LOADER_SIZE)]
                 final_loads, final_hits, cached = result["cache_final"]
                 valid = (lazy["initialization"] == "PASS" and lazy["initial_cache"] == [0, 0, []]

@@ -133,6 +133,9 @@ def _validate_provenance(root, inputs, files):
     population = {"canonical_size": ref["canonical"]["graphs"], "active_size": ref["cache"]["graphs"],
                   "split_sizes": {name: len(indices) for name, (indices, _) in active.items()},
                   "excluded_indices": ref["quality"]["excluded_indices"]}
+    if "profile" in ref:
+        from scripts.public_quality import validate_public
+        return validate_public(root, inputs, files, population)
     digests = migration.References(ref["historical"]["manifest_sha256"], ref["historical"]["ledger_sha256"],
                                   ref["quality_artifacts"]["manifest_sha256"])
     if not isinstance(manifest.get("historical"), dict):
@@ -353,6 +356,8 @@ def _verified_batch(root, key, record, config, labels, rows, validate_graph=None
 
 def _stream(paths, inputs, records, sources, original, configs, compare_history, report, sample_rss):
     stats = {name: Statistics() for name in ("total", *build.SPLITS, "train_migrated", "train_generated")}
+    if "profile" in inputs["references"]:
+        del stats["train_migrated"]
     for key in sorted(records):
         entry = records[key]
         record, kind = entry["record"], entry["origin"]["kind"]
@@ -409,8 +414,11 @@ def audit_cache(paths, inputs, report, sample_rss, *, before_final_check=None):
     with failure_context("provenance"):
         records, sources, original, configs, summary = _validate_provenance(paths.cache_dir, inputs, files)
     report["provenance"] = {"writer": inputs["cache"]["manifest"]["writer"],
-                            "historical_writer": inputs["cache"]["manifest"]["historical"]["provenance"],
                             "origins": summary}
+    if "profile" in inputs["references"]:
+        report["provenance"]["profile"] = inputs["references"]["profile"]
+    else:
+        report["provenance"]["historical_writer"] = inputs["cache"]["manifest"]["historical"]["provenance"]
     if history is not None:
         with failure_context("historical_comparison"):
             _check_history(paths.historical_cache_dir, history, inputs, sources, original, configs)

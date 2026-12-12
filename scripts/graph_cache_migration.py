@@ -67,7 +67,12 @@ class References:
 
 
 def _git(root, *args):
-    return subprocess.check_output(["git", "--no-optional-locks", *args], cwd=root)
+    try:
+        return subprocess.check_output(["git", "--no-optional-locks", *args], cwd=root)
+    except subprocess.CalledProcessError as error:
+        if args[0] in ("ls-tree", "cat-file", "show"):
+            error.add_note("Legacy migration requires readable historical Git objects.")
+        raise
 
 
 def _historical_sources(root, manifest):

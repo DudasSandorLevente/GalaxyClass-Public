@@ -251,7 +251,7 @@ def test_lifecycle_handoffs(complete, monkeypatch, capsys, phase, stage, publica
     locations = {
         "parsed": (validator._run_cli, "state.publication = "),
         "initialized": (validator._run_cli, "paths = None"),
-        "context_exit": (validator.checked_inputs.__wrapped__, "handler.check_source_unchanged()", True),
+        "context_exit": (validator.checked_dataset.__wrapped__, "handler.check_source_unchanged()", True),
         "locks_released": (validator._run_cli, 'state.stage = "audit_complete"'),
         "audit_accepted": (validator._run_cli, "return _finalize_report(state, paths"),
         "main_return": (validator.main, "return code"),

@@ -264,7 +264,7 @@ def writer_lock(path):
         except OSError as error:
             raise RuntimeError(f"Cache writer lock unavailable: {path}") from error
         try:
-            yield
+            yield stream
         finally:
             stream.seek(0)
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
