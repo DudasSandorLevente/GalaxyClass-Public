@@ -39,44 +39,54 @@ def git(root, *args):
 @pytest.fixture(scope="module")
 def project(tmp_path_factory):
     root = tmp_path_factory.mktemp("public")
+    return prepare_project(root, np.arange(8), ([0, 7, 2, 3], [1, 4], [6, 5]), [
+        ExclusionRecord(2, "train", 2, 2, (32, 32, 32)),
+        ExclusionRecord(1, "validation", 0, 1, (32, 32, 32))], batch_size=2)
+
+
+def prepare_project(root, labels, partitions, exclusions, *, batch_size):
     repo = Path(__file__).resolve().parents[1]
     for folder in ("scripts", "source"):
         (root / folder).mkdir()
         for path in (repo / folder).glob("*.py"):
             shutil.copyfile(path, root / folder / path.name)
     shutil.copyfile(repo / ".gitignore", root / ".gitignore")
+    requirements = [path.name for path in repo.glob("requirements*.txt")]
+    for name in requirements:
+        shutil.copyfile(repo / name, root / name)
     git(root, "init", "-q")
     git(root, "config", "core.autocrlf", "false")
-    git(root, "add", "source", "scripts", ".gitignore")
+    git(root, "add", "source", "scripts", ".gitignore", *requirements)
     git(root, "commit", "-qm", "Synthetic public checkout")
     head = git(root, "rev-parse", "HEAD")
     assert git(root, "rev-list", "--count", "HEAD") == "1"
     assert not git(root, "remote") and not (root / ".git/objects/info/alternates").exists()
     source = root / "galaxy/Galaxy10_DECals.h5"
     source.parent.mkdir()
-    raw = np.arange(32, dtype=np.float32).reshape(8, 4)
-    images = np.random.default_rng(160).integers(90, 256, (8, 48, 48, 3), dtype=np.uint8)
-    images[1:3] = 32
+    count = len(labels)
+    raw = np.arange(count * 4, dtype=np.float32).reshape(count, 4)
+    images = np.random.default_rng(160).integers(90, 256, (count, 48, 48, 3), dtype=np.uint8)
+    excluded = [record.global_index for record in exclusions]
+    images[excluded] = 32
     with h5py.File(source, "w") as file:
-        file["images"], file["ans"] = images, np.arange(8)
+        file["images"], file["ans"] = images, labels
         for column, field in enumerate(("ra", "dec", "pxscale", "redshift")):
             file[field] = raw[:, column]
     canonical = root / "cache/splits"
     canonical.mkdir(parents=True)
     quality = canonical / "quality_v1"
-    pre = fit_metadata_preprocessing(raw[[0, 7, 2, 3]])
+    pre = fit_metadata_preprocessing(raw[partitions[0]])
     splits = {}
-    for name, ids in (("train", [0, 7, 2, 3]), ("val", [1, 4]), ("test", [6, 5])):
+    for name, ids in zip(("train", "val", "test"), partitions, strict=True):
         splits[name + "_indices"] = np.array(ids, dtype=np.int64)
         splits[name + "_metadata"] = transform_metadata(raw[ids], pre)
-    save_dataset_splits(canonical / "dataset_splits.npz", splits, dataset_size=8)
+    save_dataset_splits(canonical / "dataset_splits.npz", splits, dataset_size=count)
     save_metadata_preprocessing(canonical / "metadata_preprocessing.joblib", pre)
     digest = integrity.sha256(source)
     pins = dict(hdf5=digest, **{p.name: integrity.sha256(p) for p in canonical.iterdir()})
     with DataHandler(source.parent) as handler:
-        save_quality_artifacts(quality, handler, canonical, [
-            ExclusionRecord(2, "train", 2, 2, (32, 32, 32)),
-            ExclusionRecord(1, "validation", 0, 1, (32, 32, 32))], canonical_sha256=pins, creator_revision=head)
+        save_quality_artifacts(quality, handler, canonical, exclusions, canonical_sha256=pins,
+                               creator_revision=head)
         quality_digest = integrity.sha256(quality / "dataset_manifest.json")
         final, _, _ = load_quality_artifacts(quality, handler, canonical, canonical_sha256=pins,
                                              manifest_sha256=quality_digest)
@@ -84,16 +94,17 @@ def project(tmp_path_factory):
     expected = {}
     for split, prefix in build.SPLITS.items():
         ids, rows = final[prefix + "_indices"], final[prefix + "_metadata"]
-        expected[split] = dict(graphs=len(ids), batches=(len(ids) + 1) // 2,
-                               fingerprint=create_cache_fingerprint(ids, rows, 2, params, source_sha256=digest))
+        expected[split] = dict(graphs=len(ids), batches=(len(ids) + batch_size - 1) // batch_size,
+                               fingerprint=create_cache_fingerprint(ids, rows, batch_size, params, source_sha256=digest))
     plan = dict(schema_version=2, profile=validator.PUBLIC_PROFILE, git_commit=head, reference_id="synthetic",
-                quality=dict(dataset_version="quality_v1", rule_version="constant-rgb-v1", excluded_indices=[2, 1]),
-                canonical=dict(graphs=8, hdf5_size_bytes=source.stat().st_size, hdf5_sha256=digest,
+                quality=dict(dataset_version="quality_v1", rule_version="constant-rgb-v1", excluded_indices=excluded),
+                canonical=dict(graphs=count, hdf5_size_bytes=source.stat().st_size, hdf5_sha256=digest,
                                split_sha256=pins["dataset_splits.npz"], preprocessing_sha256=pins["metadata_preprocessing.joblib"]),
                 quality_artifacts=dict(manifest_sha256=quality_digest,
                                        split_sha256=integrity.sha256(quality / "dataset_splits.npz"),
                                        preprocessing_sha256=integrity.sha256(quality / "metadata_preprocessing.joblib")),
-                cache=dict(graphs=6, batches=4, batch_size=2, graph_params=params, splits=expected))
+                cache=dict(graphs=count - len(excluded), batches=sum(v["batches"] for v in expected.values()),
+                           batch_size=batch_size, graph_params=params, splits=expected))
     integrity.atomic_json(root / "cache/plan.json", plan)
     return root
 

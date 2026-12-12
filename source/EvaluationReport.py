@@ -6,7 +6,7 @@ import hashlib
 
 from source.CachedGalaxyDataset import CacheStats
 from source.EvaluationCompatibility import (
-    EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION, RELEVANT_SOURCES,
+    EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION, relevant_sources,
     EvaluationCompatibility, _check_runtime_compatibility, _check_source_compatibility,
 )
 from source.EvaluationData import TestCoverage
@@ -151,18 +151,19 @@ def _check_run(report):
         raise ValueError("Report external run reference mismatch")
 
 
-def _relevant_sources(compatibility):
-    return tuple(file for file in compatibility.evaluator_source.files if file.path in RELEVANT_SOURCES)
+def _relevant_sources(compatibility, identity):
+    paths = relevant_sources(identity)
+    return tuple(file for file in compatibility.evaluator_source.files if file.path in paths)
 
 
-def _check_provenance(provenance):
+def _check_provenance(provenance, identity):
     compatibility = provenance.compatibility
     if (compatibility.policy_id, compatibility.policy_version) != (EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION):
         raise ValueError("Unsupported report compatibility policy")
     _check_source(compatibility.training_source)
     _check_source(compatibility.evaluator_source)
-    _check_source_compatibility(compatibility.training_source, compatibility.evaluator_source)
-    if provenance.relevant_sources != _relevant_sources(compatibility):
+    _check_source_compatibility(compatibility.training_source, compatibility.evaluator_source, identity)
+    if provenance.relevant_sources != _relevant_sources(compatibility, identity):
         raise ValueError("Report relevant source inventory mismatch")
     training, evaluator = compatibility.training_runtime, compatibility.evaluator_runtime
     _check_runtime(training)
@@ -213,7 +214,7 @@ def _check_report(report):
     if (report.data.evaluator_verification != "inventory_and_consumed_batch_hashes"
             or report.data.test_fingerprint != report.data.identity.test.fingerprint):
         raise ValueError("Inconsistent report test data identity")
-    _check_provenance(report.provenance)
+    _check_provenance(report.provenance, report.data.identity)
     _check_results(report)
 
 
@@ -257,7 +258,7 @@ def _context_identity(context, expected_run):
                     identity.best_commit_id, identity.best_commit, identity.last_checkpoint_id,
                     identity.head.last_checkpoint, context.model_state_sha256),
         ReportData(data, data.test.fingerprint, "inventory_and_consumed_batch_hashes"),
-        ReportProvenance(context.compatibility, _relevant_sources(context.compatibility)),
+        ReportProvenance(context.compatibility, _relevant_sources(context.compatibility, data)),
     )
 
 

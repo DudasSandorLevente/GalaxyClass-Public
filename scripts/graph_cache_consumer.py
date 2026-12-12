@@ -262,21 +262,25 @@ def probe_consumers(paths, inputs, sample_rss):
                 loader = DataLoader(dataset, batch_size=LOADER_SIZE, sampler=sampler, shuffle=False,
                                     drop_last=False, num_workers=0, generator=torch.Generator().manual_seed(SEED))
                 count = min(2, (size + LOADER_SIZE - 1) // LOADER_SIZE)
-                shapes = []
+                structural = split == "test" and "profile" in inputs["references"]
+                sizes, shapes = [], []
                 indices = iter(sampler)
                 for batch in islice(loader, count):
                     positions = list(islice(indices, LOADER_SIZE))
                     expected = [reference(position) for position in positions]
                     check_pyg_batch(batch, expected)
-                    shapes.append(check_forward(model, baseline, batch))
+                    sizes.append(batch.num_graphs)
+                    if not structural:
+                        shapes.append(check_forward(model, baseline, batch))
                     sample_rss()
                     del expected, batch
-                audit.require(len(shapes) == count, "loader_batches", count, len(shapes))
+                audit.require(len(sizes) == count, "loader_batches", count, len(sizes))
                 results[split] = dict(lazy=lazy, sampler=sampler_result, cache_final=cache_state(dataset),
                                       loader=dict(batch_size=LOADER_SIZE, num_workers=0,
-                                                  batches=count, graphs=sum(shape[0] for shape in shapes)),
-                                      model=dict(config=dict(MODEL_CONFIG), seed=SEED, device="cpu",
-                                                 shapes=shapes, finite=True, state_unchanged=True))
+                                                  batches=count, graphs=sum(sizes)),
+                                      model=({"forward": "EVALUATOR_ONLY"} if structural else
+                                             dict(config=dict(MODEL_CONFIG), seed=SEED, device="cpu",
+                                                  shapes=shapes, finite=True, state_unchanged=True)))
                 del reference, dataset, loader, sampler
     preserved = torch.equal(global_rng, torch.random.get_rng_state())
     audit.require(preserved, "consumer_rng", True, False)
@@ -298,6 +302,12 @@ def validate_consumer_result(results, inputs):
                 positions = sample_positions(size, batch_size, split, _spans(inputs))
                 shapes = [[min(LOADER_SIZE, size - start), 10] for start in range(0, min(size, 2 * LOADER_SIZE), LOADER_SIZE)]
                 final_loads, final_hits, cached = result["cache_final"]
+                if split == "test" and "profile" in inputs["references"]:
+                    model_ok = strict_equal(model, {"forward": "EVALUATOR_ONLY", "rng_unchanged": True})
+                else:
+                    model_ok = (model["config"] == MODEL_CONFIG and model["shapes"] == shapes
+                                and model["seed"] == SEED and model["device"] == "cpu"
+                                and all(model[key] is True for key in ("finite", "state_unchanged", "rng_unchanged")))
                 valid = (lazy["initialization"] == "PASS" and lazy["initial_cache"] == [0, 0, []]
                          and lazy["positions"] == positions
                          and strict_equal(lazy["transitions"], list(_lazy_transitions(size, batch_size, positions)))
@@ -314,9 +324,7 @@ def validate_consumer_result(results, inputs):
                          and type(final_hits) is int and final_hits >= lazy["transitions"][-1]["hits"]
                          and final_loads + final_hits == len(lazy["transitions"]) + loader["graphs"]
                          and len(cached) == 1 and type(cached[0]) is int and 0 <= cached[0] <= (size - 1) // batch_size
-                         and model["config"] == MODEL_CONFIG and model["shapes"] == shapes
-                         and model["seed"] == SEED and model["device"] == "cpu"
-                         and all(model[key] is True for key in ("finite", "state_unchanged", "rng_unchanged")))
+                         and model_ok)
             except (TypeError, ValueError, KeyError, IndexError, AttributeError) as error:
                 raise audit.AuditError("consumer_evidence", "complete result", split) from error
             audit.require(valid, "consumer_evidence", "complete result", split)

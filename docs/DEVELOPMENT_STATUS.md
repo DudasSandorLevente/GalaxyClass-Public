@@ -1,5 +1,31 @@
 # GalaxyClass – Development status
 
+## 60702E2A–D
+
+Az önálló publikus fejlesztői és tesztkörnyezet ellenőrzése lezárult. A korábbi produkciós eredmények az eredeti környezetükhöz tartoznak.
+
+### Környezet és történeti tesztek
+
+- **E2A.** A publikus checkout saját `.venv` környezete Windows AMD64, CPython 3.13.7 és PyTorch 2.15.0+cpu alatt futott. Mind a 80 telepített verzió egyezett a CPU freeze fájllal. A projektmodulok a publikus forrásból töltődtek be.
+- **E2B.** A történeti regressziós fixture-ök a publikus Git-objektumokat használják. A teljes fejlesztői tesztkészlethez teljes Git-történet kell. A sekély klónból vagy forrásarchívumból hiányozhatnak a diagnosztikai, sampling- és migrációs próbák bemenetei.
+
+### E2C és E2D adatfolyam
+
+1. A `quality-v1-generated-v1` profil csak új V2 gráfokat fogad el a `cache/graphs_v2_quality_v1_public` alatt. A referencia sémája 2, a manifesté és a ledgeré 3, a writer provenance-é 2. Tiszta checkoutban a `scripts.build_quality_graph_cache` modulnak add át a független tervet a `--plan` és `--plan-sha256` argumentumokkal. Az írást a `--execute` indítja. A kiírt ledgerhasheket a cache-en kívül őrizd meg. Folytatáskor a `--resume` értéke a megfelelő külső, megbízható ledgerhash legyen.
+2. Külön folyamat ellenőrizze a bemeneteket, a writer eredetét, a manifestet, a ledgert és a gráfokat. Csak ezután hagyd jóvá a referenciát és külön rögzítsd a SHA-256 értékét. A `scripts.validate_graph_cache` külön fut a `--cache-dir`, `--references` és `--reference-sha256` argumentumokkal. A publikus test spliten szerkezeti ellenőrzést végez, modellhívás nélkül.
+3. A v1 tréningkonfiguráció `data` részében abszolút útvonalakkal állítsd be a `root`, `references`, `cache_dir` és `quality_dir` mezőket. Az utóbbi a gyökér alatti `cache/splits/quality_v1`. A `full_batch_hash` szabályozza az előzetes teljes hashvizsgálatot. A felhasznált batch bájtjainak hitelesítése mindig kötelező. A `scripts.train_galaxy_gnn start` és az explicit `resume` egyaránt `--config` és `--reference-sha256` értéket kap. A feloldott konfiguráció és a run manifest köti a referencia, a cache-manifest és a ledger hashét a futáshoz. Az azonos splitfingerprint önmagában elégtelen. A resume a mentett forrásleltárt és környezetet is ellenőrzi.
+4. A `scripts.evaluate_galaxy_gnn evaluate` bemenete a `--runs-root`, `--run-id`, `--output-root` és négy függetlenül ellenőrzött érték (`--reference-sha256`, `--manifest-sha256`, `--head-sha256`, `--best-checkpoint-sha256`). Itt a manifest és a HEAD a befejezett run állományai. Az evaluator ellenőrzi a commitláncot és a publikus profilnál a `scripts/public_quality.py` és `scripts/build_quality_graph_cache.py` forrásegyezését is. Csak a jóváhagyott legjobb checkpointtal futtat test inferenciát. Az atomikusan publikált jelentést nem írja felül.
+
+### E2D ellenőrzési eredmények
+
+Az izolált szintetikus HDF5 80 képet és 10 osztályt tartalmazott. A kanonikus train/validation/test felosztás 56/12/12 volt. A preprocessing a train adatokon illeszkedett. Egy konstans train kép kizárása után 55/12/12 minta maradt, mindhárom splitben mind a tíz osztállyal. A külön ellenőrzött és validált cache 79 gráfot tartalmazott 10 batchben.
+
+A folyamatos és a második elfogadott epoch után megszakított tréning három epochot és kilenc optimizerlépést teljesített. Egyezett a bootstrap, a rendezett minta- és batchsorozat, a lefedettség, a veszteség, a metrikák, a gradiensnorma, a modell, az optimizer, az RNG, a loadergenerátorok, a sampler seed és a döntési állapot. A futásazonosító, az időzítés és az attempt monitoring külön kezelendő. A tréning nem olvasott prediktív test payloadot. A legjobb epoch indexe 1 volt. Az evaluator mind a 12 mintát sorrendben feldolgozta, az accuracy és a macro-F1 egyaránt 0 volt. Ez szintetikus integrációs próba.
+
+A célzott körben 811 esetből 805 átment, 6 kimaradt. A teljes Windows-regresszió izolált, commitolt checkoutban 2069 esetet gyűjtött. 2063 átment, 6 kimaradt, 0 bukás, 0 hiba, 11707 pytest-figyelmeztetés, exit 0, 3019,73 s. Mind a hat kihagyás a korábban ismert WinError 1314 miatt történt az evaluation data, evaluation publication, training batch loader, training data preflight, training run store és cache validator szimbolikuslink-próbájában. Ezeket a védelmeket ez a futás nem igazolta. A három másodpercenkénti folyamatfa-monitorozás 1000 mintájában a minimális szabad RAM 2951,95 MiB, a maximális rendszer-commit 54,99% volt. Hat RAM-figyelmeztetés történt, megszakítás nélkül.
+
+Mind a 12 történeti és aktív algoritmushash, valamint a produkciós referencia egyezett. A legacy profil és az eredeti runok provenance-a változatlan. Nincs automatikus profilváltás. A történeti és az új gráfpayloadok azonossága, a publikus profil valódi produkciós működése, a Linux-kompatibilitás és a másik gépes telepítés nincs igazolva. A 60702F licencelési és attribúciós lépés külön feladat.
+
 ## Átadási állapot
 
 Történeti forrás a GalaxyClass_devflow.pdf 514–580. lépése. Az [593 produkciós validációja](#593-lépés--produkciós-gráfcache-validáció), az [594 külső mentése és funkcionális visszaállítása](#594-lépés--ellenőrzött-külső-mentés-és-izolált-visszaállítás), az [595 tréningarchitektúrája](#595-lépés--véglegesített-tréningarchitektúra), az [596 hitelesített tréningadat-infrastruktúrája](#596-lépés--hitelesített-tréningadat-infrastruktúra), az [597 tréningmotor](#597-lépés--ellenőrzött-tréningmotor) és az [598 tréningmonitorozás](#598-lépés--ellenőrzött-tréningmonitorozás) lezárult. Az [599 checkpoint, resume és tréning CLI](#599-lépés--checkpoint-resume-és-tréning-cli) is lezárult a vizsgált szintetikus hatókörben. A [600 független held-out evaluator](#600-lépés--független-held-out-evaluator) lezárult a vizsgált szintetikus hatókörben. A [601 produkciós CPU-benchmark](#601-lépés--produkciós-cpu-benchmark) lezárult. A [602 kontrollált produkciós tanítási kísérletei](#602-lépés--kontrollált-produkciós-tanítási-kísérletek) lezárultak. A [603 produkciós baseline](#603-lépés--produkciós-galaxygnn-baseline) lezárult. A [604 független produkciós held-out értékelés](#604-lépés--független-produkciós-held-out-értékelés) lezárult.

@@ -6,7 +6,7 @@ import sys
 from types import MappingProxyType
 
 from scripts.graph_cache_integrity import read_snapshot
-from scripts.validate_graph_cache import plain_path
+from scripts.validate_graph_cache import PUBLIC_CACHE, plain_path
 from source.TrainingConfig import (
     NumericOptions, PackageVersion, RunManifest, RuntimeProvenance, SourceProvenance,
     _package_name, collect_runtime_provenance, collect_source_provenance, encode_run_manifest,
@@ -71,8 +71,20 @@ class EvaluationCompatibility:
     evaluator_numeric: NumericOptions
 
 
+_PUBLIC_SOURCES = ("scripts/public_quality.py", "scripts/build_quality_graph_cache.py")
+
+
+def relevant_sources(identity):
+    # The authenticated reference enforces the reserved cache path. Keep historical
+    # report inventories independent of modules introduced by the public profile.
+    locations = identity.locations
+    if Path(locations.cache_dir) == Path(locations.root) / PUBLIC_CACHE:
+        return (*RELEVANT_SOURCES, *_PUBLIC_SOURCES)
+    return tuple(RELEVANT_SOURCES)
+
+
 def _check_import_origins(repo_root):
-    for name in (*RELEVANT_SOURCES, "source/EvaluationData.py", "source/EvaluationModel.py",
+    for name in (*RELEVANT_SOURCES, *_PUBLIC_SOURCES, "source/EvaluationData.py", "source/EvaluationModel.py",
                  "source/EvaluationCompatibility.py"):
         if not name.endswith(".py"):
             continue
@@ -81,10 +93,10 @@ def _check_import_origins(repo_root):
             raise ValueError(f"Evaluator import is outside the verified checkout: {name}")
 
 
-def _check_source_compatibility(saved, current):
+def _check_source_compatibility(saved, current, identity):
     training = {item.path: item.sha256 for item in saved.files}
     evaluator = {item.path: item.sha256 for item in current.files}
-    mismatches = [path for path in RELEVANT_SOURCES
+    mismatches = [path for path in relevant_sources(identity)
                   if path not in training or path not in evaluator or training[path] != evaluator[path]]
     if mismatches:
         raise ValueError("Incompatible or missing evaluator source digest: " + ", ".join(mismatches))
@@ -129,7 +141,7 @@ def check_evaluation_compatibility(manifest: RunManifest, *,
             "source/EvaluationCompatibility.py"} <= current_files:
         raise ValueError("Evaluator modules must be tracked in the verified checkout")
     training = manifest.source
-    _check_source_compatibility(training, current)
+    _check_source_compatibility(training, current, manifest.data_identity)
     runtime = collect_runtime_provenance()
     _check_runtime_compatibility(manifest.environment, runtime, _approved_packages(root, current))
     return EvaluationCompatibility(EVALUATOR_POLICY_ID, EVALUATOR_POLICY_VERSION, training,

@@ -260,13 +260,18 @@ def _clone_pinned(source, checkout):
 
 
 class _ProcessSuite:
-    def __init__(self, evidence, data, tmp_path):
+    def __init__(self, evidence, data, tmp_path, *, checkout=None):
         self.evidence = evidence
         self.data = data
         self.data_before = _inventory(data.root)
         _json(evidence / "synthetic-inventory-before.json", self.data_before)
-        self.repo = evidence / "checkout"
-        self.source_head = _clone_pinned(_REPO, self.repo)
+        if checkout is None:
+            self.repo = evidence / "checkout"
+            self.source_head = _clone_pinned(_REPO, self.repo)
+        else:
+            self.repo = checkout
+            self.source_head = _git(checkout, "rev-parse", "HEAD")
+            _check_checkout(checkout, self.source_head)
         _json(evidence / "source-checkout.json",
               {"source_head": self.source_head, "checkout_head": _git(self.repo, "rev-parse", "HEAD")})
         self.harness = evidence / "training_cli_harness.py"

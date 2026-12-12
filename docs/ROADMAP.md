@@ -105,7 +105,9 @@ A 603 igazolta a baseline végrehajtását és a D-pálya első 20 epochjának e
 |---|---|---|
 | 605 | **Lezárva.** | Kisbetűs layout, teljes Windows-regresszió és izolált legacy baseline-audit. [Bizonyítékok](DEVELOPMENT_STATUS.md#605-lépés--a-projekt-könyvtárstruktúrájának-egységesítése) |
 | 606 | **Lezárva.** | A legacy `Save/` archiválás nélküli törlése és az elavult exportpéldák eltávolítása. [Ellenőrzés](DEVELOPMENT_STATUS.md#606-lépés--a-legacy-save-könyvtár-eltávolítása) |
-| 607 | Tervezett. | A publikus GitHub repository előkészítése. |
+| 607 | Folyamatban. | A publikus repository előkészítése. |
+| 60702E2A–D | **Lezárva.** | Önálló Windows CPU-környezet, publikus történeti tesztek, generált quality cache, szintetikus training–resume–evaluation és teljes regresszió. [Eredmények és korlátok](DEVELOPMENT_STATUS.md#60702e2ad) |
+| 60702F | Következő, még nem indult el. | Licencelés és attribúció külön munkacsomagban. |
 | 608 | Tervezett. | Végső ellenőrzés és publikálás. |
 
 ## Későbbi összehasonlító kísérletek
