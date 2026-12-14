@@ -170,6 +170,28 @@ flowchart TD
     N --> O
 ```
 
+### Reprodukálható feldolgozási folyamat
+
+A determinisztikusan előállított, szintetikus RGB spirálgalaxis képét szürkeárnyalatossá alakítjuk, Gauss-szűrővel simítjuk, majd CLAHE-val javítjuk a helyi kontrasztot. A jelenlegi publikus `quality_v1` paraméterekkel ebben a futásban 368 mintapontot kaptunk. A Neural Gas 80 neuront illesztett ezekre a pontokra. Egyik sem volt izolált, így a tisztítás után mind a 80 csúcs és 91 irányítatlan él megmaradt.
+
+[![Nyolc panelen a szintetikus spirálgalaxis, a képfeldolgozás, a mintapontok, a Neural Gas, a képre vetített gráf és a sűrűség szerint színezett végső gráf](docs/images/galaxy-pipeline.png)](docs/images/galaxy-pipeline.png)
+
+*Az utolsó panel csak a gráfot mutatja. A három csúcsjellemző a normalizált x és y koordináta, valamint a helyi mintavételi sűrűség. A PyG minden élet mindkét irányban tárol, így 182 élbejegyzés keletkezik. A külön metaadatbemenet nem szerepel az ábrán.*
+
+### Valódi galaxison alapuló példa
+
+A történeti GalaxyClass-példa a [Galaxy10 DECaLS v1](https://zenodo.org/records/10845026) adatkészlet 9834-es indexű képét dolgozza fel. A Gauss-szűrő mérete itt 3 × 3, a jelenlegi változatban 5 × 5. Az ábra nem a mai `quality_v1` profil hitelesített kimenete.
+
+[![A képfeldolgozás négy állapota alatt két gráfvetület látható. Az elsőn piros keresztek jelölik az öt izolált neuront, a másodikon a tisztított gráf látszik.](docs/images/galaxy-real-example.png)](docs/images/galaxy-real-example.png)
+
+*A Neural Gas 816 mintapontra 80 neuront illesztett. Az 5 izolált neuron eltávolítása után 75 csúcs és 102 irányítatlan él maradt. Az élszín történeti diagnosztikai adatot mutat. A jelenlegi GNN nem kapja meg a kapcsolaterősséget éljellemzőként.*
+
+A [Galaxy10 DECaLS v1, W. Henry Leung és Jo Bovy (2024)](https://doi.org/10.5281/zenodo.10845026) 9834-es indexű képének feldolgozása, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Képforrás [Legacy Surveys / D. Lang (Perimeter Institute)](https://www.legacysurvey.org/acknowledgment/). Az osztályozás a Galaxy Zoo önkénteseinek munkája. A GalaxyClass végezte a szürkeárnyalatos átalakítást, a szűrést, a kontrasztjavítást, a mintavételt, a Neural Gas gráfok rávetítését és a panelek összeállítását. A kód MIT licence erre az ábrára nem terjed ki.
+
+Mindkét ábrára a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licenc vonatkozik. A szintetikus ábra szerzője Sandor Levente Dudas / GalaxyClass, 2026. A forráskódra, a generálóprogramra és a tesztekre az [MIT licenc](LICENSE) vonatkozik.
+
+A bemenetek és a beállítások eltérnek. A példák a feldolgozási lépéseket szemléltetik, kontrollált algoritmikus összehasonlításra és a modell pontosságának igazolására nem alkalmasak. [Az ábrák eredete, paraméterei és a reprodukálás menete](docs/images/README.md)
+
 ### Képek gráfokká alakítása
 
 A képfeldolgozási folyamat minden galaxisképen térbeli információt hordozó pontokat azonosít.

@@ -170,6 +170,28 @@ flowchart TD
     N --> O
 ```
 
+### Reproducible processing pipeline
+
+Follow a deterministic synthetic RGB spiral through grayscale conversion, Gaussian blur and CLAHE contrast enhancement. The current public `quality_v1` parameters yield 368 sampled points in this run. Neural Gas fits 80 neurons to those points. None are isolated, so cleanup retains all 80 nodes and 91 undirected edges.
+
+[![Eight panels showing a synthetic spiral, image processing, sampled points, Neural Gas, a graph overlay and the final graph colored by density](docs/images/galaxy-pipeline.png)](docs/images/galaxy-pipeline.png)
+
+*The final panel shows the graph alone. Its three node features are normalized x and y coordinates and local sampling density. PyG stores both directions of each edge, giving 182 entries. The separate metadata input is omitted.*
+
+### Real-world galaxy example
+
+This historical GalaxyClass example uses image index 9834 from [Galaxy10 DECaLS v1](https://zenodo.org/records/10845026). Its 3 × 3 Gaussian kernel differs from the current 5 × 5 kernel. The figure is not a verified output of today’s `quality_v1` profile.
+
+[![Four stages of image processing above two galaxy overlays showing five isolated neurons marked with red crosses and the cleaned graph](docs/images/galaxy-real-example.png)](docs/images/galaxy-real-example.png)
+
+*Neural Gas fitted 80 neurons to 816 sampled points. Removing 5 isolated neurons left 75 nodes and 102 undirected edges. Edge color shows a historical diagnostic. The current GNN receives no connection-strength feature.*
+
+Adapted from [Galaxy10 DECaLS v1, W. Henry Leung & Jo Bovy (2024)](https://doi.org/10.5281/zenodo.10845026), image index 9834, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Imaging credit [Legacy Surveys / D. Lang (Perimeter Institute)](https://www.legacysurvey.org/acknowledgment/). Classifications by Galaxy Zoo volunteers. GalaxyClass converted the image to grayscale, filtered it, enhanced contrast, sampled points, overlaid Neural Gas graphs and assembled the panels. The repository’s MIT code license does not apply to this figure.
+
+Both figures are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Synthetic figure by Sandor Levente Dudas / GalaxyClass, 2026. The [MIT License](LICENSE) covers the source code, including the renderer and tests.
+
+The inputs and settings differ. These examples illustrate processing steps and support neither a controlled algorithm comparison nor a claim about model accuracy. See [figure sources, parameters and reproduction instructions](docs/images/README.md).
+
 ### Image-to-graph transformation
 
 The image processing pipeline identifies spatially informative points within each galaxy image.
