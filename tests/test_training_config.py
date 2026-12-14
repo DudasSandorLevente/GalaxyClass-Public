@@ -72,6 +72,26 @@ def resolved(monitoring_inputs, tmp_path):
         return config.resolve_run_config(proposal, context, reference_sha256=spec.reference_sha256)
 
 
+@pytest.mark.skipif(not Path("C:/GalaxyClass").is_absolute(), reason="Native absolute Windows paths")
+def test_public_training_example(tmp_path):
+    from scripts.validate_graph_cache import PUBLIC_CACHE
+
+    path = Path(__file__).resolve().parents[1] / "configs/training.public.example.json"
+    example = config.load_run_config(path)
+    assert config.decode_run_config(config.encode_run_config(example)) == example
+    local = tmp_path / "training.json"
+    local.write_bytes(path.read_bytes().replace(b"C:/GalaxyClass", tmp_path.as_posix().encode()))
+    proposal = config.load_run_config(local)
+    spec = config.make_training_data_spec(proposal, reference_sha256="a" * 64)
+    assert spec.root == tmp_path and spec.cache_dir == tmp_path / PUBLIC_CACHE
+    assert spec.quality_dir == tmp_path / "cache/splits/quality_v1"
+    assert spec.references == tmp_path / "cache/reference-candidate.json" and spec.full_batch_hash
+    assert Path(proposal.output.runs_root) == tmp_path / "runs"
+    assert proposal.training.loss_policy == "balanced"
+    assert proposal.training.early_stopping.exact_min_delta == Fraction(1, 1000)
+    assert proposal.reproducibility.numeric.deterministic_algorithms
+
+
 def test_input_explicit_fields_and_canonical_roundtrip(tmp_path, input_config):
     encoded = config.encode_run_config(input_config)
     assert encoded == config.encode_run_config(config.decode_run_config(encoded))

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "run_id": "public-quality-seed42-001",
+  "output": {
+    "runs_root": "C:/GalaxyClass/runs"
+  },
+  "model": {
+    "architecture": "GalaxyGNN",
+    "node_features": 3,
+    "metadata_features": 4,
+    "hidden_channels": 64,
+    "num_classes": 10,
+    "device": "cpu",
+    "dtype": "float32",
+    "trainable_parameters": 6954
+  },
+  "data": {
+    "root": "C:/GalaxyClass",
+    "references": "C:/GalaxyClass/cache/reference-candidate.json",
+    "cache_dir": "C:/GalaxyClass/cache/graphs_v2_quality_v1_public",
+    "quality_dir": "C:/GalaxyClass/cache/splits/quality_v1",
+    "full_batch_hash": true
+  },
+  "training": {
+    "loaders": {
+      "train_batch_size": 16,
+      "validation_batch_size": 64,
+      "sampler_seed": 42,
+      "generator_seed": 42,
+      "train_lru_capacity": 1,
+      "validation_lru_capacity": 1
+    },
+    "adam": {
+      "lr": 0.001,
+      "eps": 1e-8,
+      "weight_decay": 0.0,
+      "betas": [0.9, 0.999]
+    },
+    "loss_policy": "balanced",
+    "max_grad_norm": 1.0,
+    "epoch_limit": 100,
+    "early_stopping": {
+      "enabled": true,
+      "patience": 20,
+      "min_delta": "0.001"
+    },
+    "scheduler": null
+  },
+  "reproducibility": {
+    "model_seed": 42,
+    "python_seed": 42,
+    "numpy_seed": 42,
+    "torch_seed": 42,
+    "numeric": {
+      "intraop_threads": 2,
+      "interop_threads": 1,
+      "deterministic_algorithms": true,
+      "deterministic_warn_only": false,
+      "float32_matmul_precision": "highest",
+      "mkldnn_enabled": true,
+      "mkldnn_deterministic": true
+    }
+  },
+  "monitoring": {
+    "mode": "required",
+    "max_queue": 10,
+    "flush_secs": 30,
+    "batch_every": 25,
+    "progress_seconds": 5.0,
+    "memory_seconds": 5.0,
+    "console_progress": true
+  }
+}
