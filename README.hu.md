@@ -495,7 +495,9 @@ A tesztek az alábbi területekre terjednek ki:
 
 ### Teljes regressziós eredmények
 
-Az önálló publikus implementáció legutóbbi teljes regressziós tesztelése az alábbi eredményeket adta:
+A [használati útmutató](docs/INSTALLATION_AND_USAGE.hu.md) 6. fejezete külön ismerteti a legutóbbi teljes regressziót (60705-R1B, 2286 sikeres, 9 kihagyott teszt) és a 60706 független telepítési próbát.
+
+Az alábbi táblázat egy korábbi teljes regresszió eredményeit őrzi.
 
 | Eredmény | Darabszám |
 | --- | --- |

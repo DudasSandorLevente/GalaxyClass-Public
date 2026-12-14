@@ -22,7 +22,7 @@ A történeti környezet feltárásakor az eredetileg telepített PyTorch wheel 
 - [Hivatalos PyTorch CPU wheel](https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-win_amd64.whl)
 - SHA-256 `086f79c78c941b428410dc15f898ce2420a4580ae6983ea314692d71ce76c619`
 
-A telepítéshez és a CPU-build ellenőrzéséhez kövesd a [publikus útmutató](INSTALLATION_AND_USAGE.hu.md) 4–5. fejezetét a projekt saját interpreterével. A független, tiszta gépes telepítési próba még hátravan. Más platformokat, Python-verziókat és CUDA-környezeteket ez a próba nem igazolt.
+A [publikus útmutató](INSTALLATION_AND_USAGE.hu.md) 3–5. fejezete bemutatja a klónra korlátozott `core.autocrlf=false` beállítást, a wheel telepítés előtti SHA-256 ellenőrzését, a hashhez kötött telepítést és a CPU-build ellenőrzését. A 60706 próba azonos gépen, külön klónban és új virtuális környezetben futott. Másik tiszta gépet, egyéb platformot, Python-verziót vagy CUDA-környezetet nem vizsgáltunk.
 
 ## VS Code és ellenőrzés
 
@@ -87,4 +87,9 @@ $base = New-GalaxyTestBase
 
 A korábbi célzott próbákhoz ugyanígy használj futásonként új alapkönyvtárat. A `tests/test_graph_pipeline.py` a kis szintetikus integrációt futtatja. Az alapértelmezett tesztgyűjtésen kívüli `tests/project_data_validation.py` a helyi HDF5 fájlt és a két kanonikus artifactot csak olvassa és ellenőrzi.
 
-Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A legutóbbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek. A történeti regresszióban 2069 esetből 2063 sikeres volt, 6 kimaradt. A szintetikus tesztekből nem következik a teljes produkciós feldolgozás vagy a történeti tudományos eredmények reprodukálhatósága.
+Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A korábbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek. A történeti regresszióban 2069 esetből 2063 sikeres volt, 6 kimaradt. A szintetikus tesztekből nem következik a teljes produkciós feldolgozás vagy a történeti tudományos eredmények reprodukálhatósága.
+
+Az alábbi két ellenőrzés a `0130a13fce9efa82c1355c15d39d06dfb03b5bd5` commitra vonatkozik.
+
+- **60705-R1B, legutóbbi teljes regresszió.** A pytest 2295 esetet gyűjtött össze. 2286 sikeres volt, 9 a Windows szimbolikuslink-jogosultsága miatt kimaradt (`WinError 1314`). A bukások, hibák és kizárt esetek száma egyaránt 0 volt. 11 751 figyelmeztetés mellett a kilépési kód 0, a futásidő 4198,91 másodperc volt.
+- **60706, független telepítési próba.** Ugyanazon a Windows AMD64 gépen, külön klónban, új virtuális környezetben (CPython 3.13.7, pip 25.2) 80/80 verzió egyezett. A `pip check` és a Quick Start sikerült (6954 tanítható paraméter). A szintetikus CLI-integráció 1 tesztje és a történeti Git-fixture 15 tesztje sikerült. Új P0 vagy P1 probléma nem merült fel.

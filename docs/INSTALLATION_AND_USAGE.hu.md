@@ -28,15 +28,18 @@ A közzététel után a `<REPOSITORY_URL>` helyére a hivatalos URL-t írd. Röv
 
 ```powershell
 $url = Read-Host 'Enter the published URL for <REPOSITORY_URL>'
-git clone $url GalaxyClass
+git clone -c core.autocrlf=false --branch master $url GalaxyClass
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
-Set-Location -LiteralPath .\GalaxyClass
+Set-Location -LiteralPath .\GalaxyClass -ErrorAction Stop
+git config --local --get core.autocrlf
 git rev-parse --is-shallow-repository
 git rev-parse HEAD
 git status --short
 ```
 
-Sorrendben a `false` értéket, egy commitazonosítót és üres állapotlistát kell kapnod. Őrizd meg a teljes Git-történetet a forrás eredetének igazolásához és a korábbi commitok ellenőrzéséhez. A ZIP-archívumokból hiányzik a Git-történet, a sekély klónokból pedig hiányozhatnak szükséges Git-objektumok.
+A 60706 próbában a klónozáskor beállított `core.autocrlf=false` megőrizte a követett fájlok bájtpontos egyezését Windows alatt. Az automatikus sorvégváltás a munkapéldány fizikai bájtjait módosíthatja a tárolt Git-blobok megváltoztatása nélkül. A beállítás csak erre a klónra vonatkozik. Más sorvégkezeléssel is működhet a projekt.
+
+Sorrendben kétszer a `false` értéket, egy commitazonosítót és üres állapotlistát kell kapnod. Őrizd meg a teljes Git-történetet a forrás eredetének igazolásához és a korábbi commitok ellenőrzéséhez. A ZIP-archívumokból hiányzik a Git-történet, a sekély klónokból pedig hiányozhatnak szükséges Git-objektumok.
 
 ## 4. A Windows CPU-környezet telepítése
 
@@ -61,12 +64,25 @@ Ellenőrizd, hogy ebben a környezetben a pip 25.2 fut. A [közvetlen követelm�
 ```powershell
 $wheel = 'https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-win_amd64.whl'
 $wheelHash = '086f79c78c941b428410dc15f898ce2420a4580ae6983ea314692d71ce76c619'
-& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-win-amd64-py313-cpu.freeze.txt $wheel --progress-bar off
+$wheelDir = Join-Path .venv ('wheel-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $wheelDir -ErrorAction Stop | Out-Null
+& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir download --only-binary=:all: --index-url https://pypi.org/simple --no-deps --dest $wheelDir $wheel --progress-bar off
+if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+$archive = Join-Path $wheelDir 'torch-2.15.0+cpu-cp313-cp313-win_amd64.whl'
+$actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actual -ne $wheelHash) { throw 'Wheel SHA-256 mismatch' }
+$pinnedWheel = "${wheel}#sha256=${wheelHash}"
+& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-win-amd64-py313-cpu.freeze.txt $pinnedWheel --progress-bar off
 if ($LASTEXITCODE -ne 0) { throw 'Installation failed' }
 & $py -I -B -c "from importlib.metadata import distribution; import json,sys; d=json.loads(distribution('torch').read_text('direct_url.json')); assert d['url']==sys.argv[1] and d['archive_info']['hashes']['sha256']==sys.argv[2]; print('Recorded torch wheel matches')" $wheel $wheelHash
+if ($LASTEXITCODE -ne 0) { throw 'Wheel record mismatch' }
+& $py -I -B -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+& $py -I -B -c "from importlib.metadata import version; from pathlib import Path; pins=dict(line.split('==') for line in Path('requirements-win-amd64-py313-cpu.freeze.txt').read_text(encoding='utf-8').splitlines() if line.strip() and not line.startswith('#')); assert len(pins)==80 and all(version(k)==v for k,v in pins.items()); print('80/80 versions match')"
+if ($LASTEXITCODE -ne 0) { throw 'Version check failed' }
 ```
 
-Ez a telepítés után ellenőrzi a pip által rögzített archívumhash-t. Őrizd meg a wheel forrását és hashét a környezet adataival együtt. A pillanatkép a verziókat rögzíti, az archívumok hashértékeit nem tartalmazza minden csomaghoz. A helyi freeze kimenetében a torch mellett közvetlen URL szerepelhet.
+Futtasd egyben a blokkot. Ha a letöltött fájl SHA-256 értéke eltér, állj meg. A telepítéskor a pip ismét letölti a wheelt, és az URL `#sha256` része alapján ellenőrzi. Ezután ellenőrizzük a pip által rögzített hashértéket és mind a 80 verziót. Őrizd meg a wheel forrását és hashét a környezet adataival együtt. A pillanatkép a verziókat rögzíti, az archívumok hashértékeit nem tartalmazza minden csomaghoz. A helyi freeze kimenetében a torch mellett közvetlen URL szerepelhet.
 
 ## 5. Gyors kezdés adatkészlet nélkül
 
@@ -109,7 +125,12 @@ $base = New-GalaxyTestBase
 & $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v
 ```
 
-Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A legutóbbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek.
+Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A korábbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek.
+
+Az alábbi két ellenőrzés a `0130a13fce9efa82c1355c15d39d06dfb03b5bd5` commitra vonatkozik.
+
+- **60705-R1B, legutóbbi teljes regresszió.** A pytest 2295 esetet gyűjtött össze. 2286 sikeres volt, 9 a Windows szimbolikuslink-jogosultsága miatt kimaradt (`WinError 1314`). A bukások, hibák és kizárt esetek száma egyaránt 0 volt. 11 751 figyelmeztetés mellett a kilépési kód 0, a futásidő 4198,91 másodperc volt.
+- **60706, független telepítési próba.** Ugyanazon a Windows AMD64 gépen, külön klónban, új virtuális környezetben (CPython 3.13.7, pip 25.2) 80/80 verzió egyezett. A `pip check` és a Quick Start sikerült (6954 tanítható paraméter). A szintetikus CLI-integráció 1 tesztje és a történeti Git-fixture 15 tesztje sikerült. Új P0 vagy P1 probléma nem merült fel.
 
 ## 7. A Galaxy10 DECaLS beszerzése és ellenőrzése
 

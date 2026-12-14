@@ -28,15 +28,18 @@ Replace `<REPOSITORY_URL>` with the official URL once published. From a short, w
 
 ```powershell
 $url = Read-Host 'Enter the published URL for <REPOSITORY_URL>'
-git clone $url GalaxyClass
+git clone -c core.autocrlf=false --branch master $url GalaxyClass
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
-Set-Location -LiteralPath .\GalaxyClass
+Set-Location -LiteralPath .\GalaxyClass -ErrorAction Stop
+git config --local --get core.autocrlf
 git rev-parse --is-shallow-repository
 git rev-parse HEAD
 git status --short
 ```
 
-Expect `false`, a commit ID and empty status. Keep the full history for source provenance and verification of earlier commits. ZIP archives lack Git history and shallow clones can omit required objects.
+In trial 60706, setting `core.autocrlf=false` at clone time preserved byte-for-byte copies of tracked files on Windows. Automatic line-ending conversion can change physical checkout bytes while leaving stored Git blobs intact. This setting applies only to this clone. The project may also run with other line-ending settings.
+
+Expect `false` twice, a commit ID and empty status. Keep the full history for source provenance and verification of earlier commits. ZIP archives lack Git history and shallow clones can omit required objects.
 
 ## 4. Install the Windows CPU environment
 
@@ -61,12 +64,25 @@ Confirm pip 25.2 in this environment. The [direct requirements](../requirements.
 ```powershell
 $wheel = 'https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-win_amd64.whl'
 $wheelHash = '086f79c78c941b428410dc15f898ce2420a4580ae6983ea314692d71ce76c619'
-& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-win-amd64-py313-cpu.freeze.txt $wheel --progress-bar off
+$wheelDir = Join-Path .venv ('wheel-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $wheelDir -ErrorAction Stop | Out-Null
+& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir download --only-binary=:all: --index-url https://pypi.org/simple --no-deps --dest $wheelDir $wheel --progress-bar off
+if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+$archive = Join-Path $wheelDir 'torch-2.15.0+cpu-cp313-cp313-win_amd64.whl'
+$actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actual -ne $wheelHash) { throw 'Wheel SHA-256 mismatch' }
+$pinnedWheel = "${wheel}#sha256=${wheelHash}"
+& $py -I -B -m pip --isolated --disable-pip-version-check --no-cache-dir install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-win-amd64-py313-cpu.freeze.txt $pinnedWheel --progress-bar off
 if ($LASTEXITCODE -ne 0) { throw 'Installation failed' }
 & $py -I -B -c "from importlib.metadata import distribution; import json,sys; d=json.loads(distribution('torch').read_text('direct_url.json')); assert d['url']==sys.argv[1] and d['archive_info']['hashes']['sha256']==sys.argv[2]; print('Recorded torch wheel matches')" $wheel $wheelHash
+if ($LASTEXITCODE -ne 0) { throw 'Wheel record mismatch' }
+& $py -I -B -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+& $py -I -B -c "from importlib.metadata import version; from pathlib import Path; pins=dict(line.split('==') for line in Path('requirements-win-amd64-py313-cpu.freeze.txt').read_text(encoding='utf-8').splitlines() if line.strip() and not line.startswith('#')); assert len(pins)==80 and all(version(k)==v for k,v in pins.items()); print('80/80 versions match')"
+if ($LASTEXITCODE -ne 0) { throw 'Version check failed' }
 ```
 
-This checks pip's recorded archive digest after installation. Keep the wheel source and hash with your environment record. The snapshot pins versions and does not provide archive hashes for every package. A direct URL entry for torch in a local freeze is expected.
+Run the block as a unit. Stop if the downloaded file fails the SHA-256 check. During installation pip downloads the wheel again and verifies it against the `#sha256` URL fragment. The final checks verify the digest recorded by pip and all 80 versions. Keep the wheel source and hash with your environment record. The snapshot pins versions and does not provide archive hashes for every package. A direct URL entry for torch in a local freeze is expected.
 
 ## 5. Quick start without the dataset
 
@@ -109,7 +125,12 @@ $base = New-GalaxyTestBase
 & $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v
 ```
 
-On one verified Windows system the isolated test took about 145 seconds. The latest full regression (60704A7) took about 61 minutes 58 seconds in pytest. Of 2295 cases collected, 2286 passed and 9 symlink tests were skipped due to insufficient privileges (`WinError 1314`). There were no failures, errors or deselections. Times and privilege-dependent skips can vary.
+On one verified Windows system the isolated test took about 145 seconds. The historical full regression (60704A7) took about 61 minutes 58 seconds in pytest. Of 2295 cases collected, 2286 passed and 9 symlink tests were skipped due to insufficient privileges (`WinError 1314`). There were no failures, errors or deselections. Times and privilege-dependent skips can vary.
+
+Both checks below apply to commit `0130a13fce9efa82c1355c15d39d06dfb03b5bd5`.
+
+- **60705-R1B, latest full regression.** Pytest collected 2295 cases. 2286 passed and 9 were skipped due to Windows symlink privileges (`WinError 1314`). There were 0 failures, errors or deselections in total and 11 751 warnings. Exit code was 0 and runtime was 4198.91 seconds.
+- **60706, independent installation trial.** On the same Windows AMD64 machine, a separate clone and fresh virtual environment (CPython 3.13.7, pip 25.2) matched 80/80 versions. `pip check` and Quick Start passed (6954 trainable parameters). The synthetic CLI integration passed 1 test and the historical Git fixture passed 15 tests. No new P0 or P1 issues surfaced.
 
 ## 7. Obtain and verify Galaxy10 DECaLS
 

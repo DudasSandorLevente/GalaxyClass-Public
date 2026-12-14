@@ -495,7 +495,9 @@ The tests cover:
 
 ### Full regression results
 
-The latest full regression of the standalone public implementation produced the following results:
+Section 6 of the [usage guide](docs/INSTALLATION_AND_USAGE.md) reports the latest full regression (60705-R1B, 2286 passed, 9 skipped) separately from the independent installation trial (60706).
+
+The table below preserves the results of an earlier full regression.
 
 | Result | Count |
 | --- | --- |
