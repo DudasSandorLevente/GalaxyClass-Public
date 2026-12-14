@@ -25,7 +25,7 @@ def _migration_history(tmp_path_factory):
         return git(root, "rev-parse", "HEAD").decode().strip()
 
     # Pre-retry builder and its five algorithm dependencies in the public tree.
-    base = "9cd8f9d19b64ce5f388756cdb3fd0cbb114f97d7"
+    base = "701cab285c976ee175b3f97f2ab8c2d2d174ab28"
     hashes = {}
     for name in migration.APPROVED_ALGORITHM_SHA256:
         path = f"Source/{name}"
