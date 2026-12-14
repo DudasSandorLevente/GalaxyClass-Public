@@ -109,8 +109,10 @@ def _build(root):
 def _best(event):
     validation = event.record.validation
     matrix = validation.metrics.confusion_matrix
-    f1 = sum(Fraction(2 * row[i], sum(row) + sum(col))
-             for i, (row, col) in enumerate(zip(matrix, zip(*matrix), strict=True))) / 10
+    # A class absent from both targets and predictions contributes zero to the ten-class mean.
+    f1 = sum(Fraction(2 * row[i], denominator)
+             for i, (row, col) in enumerate(zip(matrix, zip(*matrix), strict=True))
+             if (denominator := sum(row) + sum(col))) / 10
     return f1, -validation.loss.cross_entropy.value
 
 
