@@ -24,10 +24,10 @@ The verified platform is Windows AMD64 with standard 64-bit CPython 3.13.7, pip 
 
 ## 3. Obtain the repository
 
-Replace `<REPOSITORY_URL>` with the official URL once published. From a short, writable parent path, clone into a new directory. Check the revision against your intended release.
+Once the `master` branch is available in the [GalaxyClass repository](https://github.com/DudasSandorLevente/GalaxyClass-Public), clone it into a new directory from a short, writable parent path. Check the revision against your intended release.
 
 ```powershell
-$url = Read-Host 'Enter the published URL for <REPOSITORY_URL>'
+$url = 'https://github.com/DudasSandorLevente/GalaxyClass-Public.git'
 git clone -c core.autocrlf=false --branch master $url GalaxyClass
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
 Set-Location -LiteralPath .\GalaxyClass -ErrorAction Stop

@@ -24,10 +24,10 @@ Az ellenőrzött platform Windows AMD64, szabványos 64 bites CPython 3.13.7-tel
 
 ## 3. A repository beszerzése
 
-A közzététel után a `<REPOSITORY_URL>` helyére a hivatalos URL-t írd. Rövid elérési útvonalú, írható szülőkönyvtárból klónozz egy új könyvtárba. Ellenőrizd, hogy a revízió megfelel-e a használni kívánt kiadásnak.
+Amint a [GalaxyClass repository](https://github.com/DudasSandorLevente/GalaxyClass-Public) `master` ága elérhető, rövid elérési útvonalú, írható szülőkönyvtárból klónozz egy új könyvtárba. Ellenőrizd, hogy a revízió megfelel-e a használni kívánt kiadásnak.
 
 ```powershell
-$url = Read-Host 'Enter the published URL for <REPOSITORY_URL>'
+$url = 'https://github.com/DudasSandorLevente/GalaxyClass-Public.git'
 git clone -c core.autocrlf=false --branch master $url GalaxyClass
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
 Set-Location -LiteralPath .\GalaxyClass -ErrorAction Stop
