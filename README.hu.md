@@ -1,6 +1,6 @@
 # GalaxyClass
 
-[English](README.md) | [Magyar](README.hu.md)
+[English](README.md) | [Magyar](README.hu.md) | **[Telepítési és használati útmutató](docs/INSTALLATION_AND_USAGE.hu.md)**
 
 Galaxisok morfológiai osztályozása Neural Gas és gráfneurális hálózatok alkalmazásával
 

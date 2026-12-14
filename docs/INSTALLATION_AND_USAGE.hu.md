@@ -1,5 +1,7 @@
 # GalaxyClass – Telepítési és használati útmutató
 
+[English](INSTALLATION_AND_USAGE.md) | [Magyar](INSTALLATION_AND_USAGE.hu.md) | [Magyar README](../README.hu.md)
+
 ## 1. Az útmutató hatóköre
 
 Kezdd a CPU-s környezet beállításával és az adatkészlet nélkül elvégezhető ellenőrzésekkel a 2–5. fejezetben. A 6. fejezetben szintetikus adatokkal, hálózati kapcsolat nélkül próbálhatod ki a teljes folyamatot. **Ha csak a működést szeretnéd ellenőrizni, itt állj meg.** A 7–18. fejezet külön kutatási munkafolyamatot ismertet az eredeti Galaxy10 DECaLS fájllal, erőforrás-igényes gráfgenerálással, emberi felülvizsgálattal és az elkülönített teszthalmazon végzett kiértékeléssel. A teljes publikus folyamatot valódi adatokon még nem próbáltuk ki.
@@ -107,7 +109,7 @@ $base = New-GalaxyTestBase
 & $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v
 ```
 
-Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig, a teljes tesztcsomag mintegy 62 percig futott. A 2295 összegyűjtött esetből 2286 sikeres volt, kilenc szimbolikuslink-próba kimaradt. Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek.
+Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A legutóbbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek.
 
 ## 7. A Galaxy10 DECaLS beszerzése és ellenőrzése
 

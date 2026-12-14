@@ -1,6 +1,6 @@
 # GalaxyClass
 
-[English](README.md) | [Magyar](README.hu.md)
+[English](README.md) | [Magyar](README.hu.md) | **[Installation and usage guide](docs/INSTALLATION_AND_USAGE.md)**
 
 Galaxy morphology classification using Neural Gas and Graph Neural Networks
 

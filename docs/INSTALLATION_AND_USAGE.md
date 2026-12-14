@@ -1,5 +1,7 @@
 # GalaxyClass installation and usage guide
 
+[English](INSTALLATION_AND_USAGE.md) | [Magyar](INSTALLATION_AND_USAGE.hu.md) | [English README](../README.md)
+
 ## 1. Scope
 
 Start with the CPU environment and the data-free checks in sections 2–5. Section 6 exercises the pipeline offline with synthetic data. **Stop there for a smoke test.** Sections 7–18 describe a separate research workflow with the original Galaxy10 DECaLS file, expensive graph generation, human review and a held-out evaluation. The complete public workflow on real data remains untested.
@@ -107,7 +109,7 @@ $base = New-GalaxyTestBase
 & $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v
 ```
 
-On one verified Windows system the isolated test took about 145 seconds and the full suite about 62 minutes. The suite collected 2295 cases, with 2286 passes, nine symlink skips and zero failures, errors or deselections. Times and privilege-dependent skips can vary.
+On one verified Windows system the isolated test took about 145 seconds. The latest full regression (60704A7) took about 61 minutes 58 seconds in pytest. Of 2295 cases collected, 2286 passed and 9 symlink tests were skipped due to insufficient privileges (`WinError 1314`). There were no failures, errors or deselections. Times and privilege-dependent skips can vary.
 
 ## 7. Obtain and verify Galaxy10 DECaLS
 

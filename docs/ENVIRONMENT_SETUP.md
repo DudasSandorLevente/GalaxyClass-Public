@@ -17,9 +17,12 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip --version
 ```
 
-A csomagtelepítés előtt gondoskodj a pip 25.2-es verziójáról és a Windows AMD64, CPython 3.13 környezethez illő `torch==2.15.0+cpu` wheel igazolt forrásáról. A jelenlegi telepítés eredeti PyTorch-wheel-forrása nyitott kérdés. A projekt nem rögzít csomagindex-URL-t. A teljes újratelepítés tiszta környezetben még nincs ellenőrizve.
+A történeti környezet feltárásakor az eredetileg telepített PyTorch wheel forrása még nyitott kérdés volt. A későbbi 60702E2A telepítési próba Windows AMD64 rendszeren, CPython 3.13.7 és pip 25.2 mellett igazolta a következő CPU wheel használatát a teljes freeze fájllal. Mind a 80 csomag verziója egyezett, a `pip check` és az alapvető működési próba sikerült.
 
-Az igazolt forrás rendelkezésre állásakor a közvetlen függőségek telepítéséhez a `requirements.txt` használható. A teljes verziókombináció helyreállításakor ugyanezeket a verziókat a freeze fájlhoz kell igazítani. A CPU-buildet külön ellenőrizd a telepítés után. Minden pip és Python parancsot a projekt explicit interpreterével futtass.
+- [Hivatalos PyTorch CPU wheel](https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-win_amd64.whl)
+- SHA-256 `086f79c78c941b428410dc15f898ce2420a4580ae6983ea314692d71ce76c619`
+
+A telepítéshez és a CPU-build ellenőrzéséhez kövesd a [publikus útmutató](INSTALLATION_AND_USAGE.hu.md) 4–5. fejezetét a projekt saját interpreterével. A független, tiszta gépes telepítési próba még hátravan. Más platformokat, Python-verziókat és CUDA-környezeteket ez a próba nem igazolt.
 
 ## VS Code és ellenőrzés
 
@@ -58,29 +61,30 @@ $eventDir = Join-Path $runDir "attempts/$attemptId/tensorboard"
 
 ## Pytest-futtatások
 
-A projekt gyökeréből futtasd. A segédfüggvény minden futáshoz saját ideiglenes könyvtárat hoz létre, a pytest `--basetemp` értéke e könyvtár új alkönyvtára. A könyvtár futás után automatikusan törlődik. A `--basetemp` számára ne adj meg adatokat tartalmazó könyvtárat, mert a pytest kiürítheti.
+A projekt gyökeréből futtasd a [telepítési és használati útmutató](INSTALLATION_AND_USAGE.hu.md) 6. fejezetének példáit. A 60704A7 teljes Windows-regressziójában bevált elrendezés minden futáshoz új `env/a7<egyedi>/t` könyvtárat használ. Az evaluator ideiglenes kimenetei maradjanak a védett `.venv` könyvtáron kívül. **A pytest kiürítheti a `--basetemp` célkönyvtárát.** Meglévő adatokat tartalmazó útvonalat soha ne adj meg.
+
+Az önálló szintetikus integrációhoz használd a projekt interpreterét, kikapcsolt pytest-gyorsítótárral.
 
 ```powershell
-function Invoke-GalaxyPytest {
-    $pytestFiles = $args
-    @'
-import subprocess
-import sys
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-with TemporaryDirectory(dir=Path.cwd(), prefix="galaxy-pytest-") as root:
-    result = subprocess.run([
-        sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-        "--basetemp", str(Path(root) / "cases"), *sys.argv[1:],
-    ])
-raise SystemExit(result.returncode)
-'@ | .\.venv\Scripts\python.exe -B - @pytestFiles
+$py = '.\.venv\Scripts\python.exe'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:PYTHONIOENCODING = 'utf8'
+function New-GalaxyTestBase {
+    $parent = Join-Path $PWD.Path ('env\a7' + [guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $parent -ErrorAction Stop | Out-Null
+    Join-Path $parent 't'
 }
-
-Invoke-GalaxyPytest tests
-Invoke-GalaxyPytest tests/test_graph_pipeline.py
-Invoke-GalaxyPytest tests/project_data_validation.py
+$base = New-GalaxyTestBase
+& $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v tests/test_public_cli_workflow.py
 ```
 
-Az első parancs a teljes alapcsomagot futtatja projektadatok nélkül. A második a kis szintetikus integrációt választja ki külön. A harmadik csak a helyi HDF5 és a két kanonikus artefaktum csak olvasó validációját futtatja. Ez a fájl az alapértelmezett gyűjtésen kívül van.
+A teljes, szűrés nélküli regresszióhoz ugyanebben a munkamenetben kérj új ideiglenes könyvtárat.
+
+```powershell
+$base = New-GalaxyTestBase
+& $py -B -m pytest -p no:cacheprovider --basetemp $base --tb=short -rs -v
+```
+
+A korábbi célzott próbákhoz ugyanígy használj futásonként új alapkönyvtárat. A `tests/test_graph_pipeline.py` a kis szintetikus integrációt futtatja. Az alapértelmezett tesztgyűjtésen kívüli `tests/project_data_validation.py` a helyi HDF5 fájlt és a két kanonikus artifactot csak olvassa és ellenőrzi.
+
+Egy ellenőrzött Windows-rendszeren az önálló teszt körülbelül 145 másodpercig futott. A legutóbbi teljes regresszió (60704A7) pytest-futásideje körülbelül 61 perc 58 másodperc volt. A 2295 összegyűjtött esetből 2286 sikeres volt, 9 szimbolikuslink-próba jogosultság hiányában kimaradt (`WinError 1314`). Nem volt bukás, hiba vagy a kiválasztásból kizárt eset. A futásidők és a jogosultságoktól függő kihagyások eltérhetnek. A történeti regresszióban 2069 esetből 2063 sikeres volt, 6 kimaradt. A szintetikus tesztekből nem következik a teljes produkciós feldolgozás vagy a történeti tudományos eredmények reprodukálhatósága.
